@@ -6,8 +6,15 @@ all derive from that tag in one workflow run.
 
 ## Unreleased
 
+Nothing yet.
+
+## 1.2.0
+
+Released as `v1.2.0`. Notes: [1.2.0](./1.2.0.md). `1.1.0` was never tagged on its own, so 1.2.0 also
+ships everything below that was written for it.
+
 - **1.1.0: post-quantum readiness indicators (SEC-11/12/13).** The rubric grows to 105
-  indicators and the detectors to 34 (28 local), so SEC and headline scores shift. Draft
+  indicators and the detectors to 34 (28 local), so SEC and headline scores shift. Superseded
   notes: [1.1.0](./1.1.0.md). Precision pass and G9 decision:
   [1.1.0-crypto-precision](./1.1.0-crypto-precision.md). Advisory source status:
   [1.1.0-nsa-source-note](./1.1.0-nsa-source-note.md).
