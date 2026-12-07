@@ -88,7 +88,8 @@ Regression references for every fix are the 2026-12-06 trial scans (design.md, E
 - [x] 9.5 Render the repository link and short scanned commit on the gallery row and the identity card for public-repository samples, and keep the illustrative label before the first score. Verify site tests assert the link, commit and label order for `juice-shop__juice-shop`.
 - [x] 9.6 Replace the "real scans of checked-in synthetic fixtures" copy and the metadata description in `apps/site/app/samples/page.tsx` with copy naming both fixtures and public repositories. Verify a site test asserts the new copy and that `npm run build` (site) produces every `/samples/<slug>` page.
   - Also updated the homepage sample line and the coverage-claim version (1.2.0), which the build asserts against the generated manifest.
-- [ ] 9.7 Maintainer review: open each new sample page in the built site and confirm it reads as illustrative and does not read as a verdict on the project. Record the decision per sample here, and swap any rejected sample from the D14 pool (re-run 9.3).
+- [x] 9.7 Maintainer review: open each new sample page in the built site and confirm it reads as illustrative and does not read as a verdict on the project. Record the decision per sample here, and swap any rejected sample from the D14 pool (re-run 9.3).
+  - Maintainer review completed 2026-12-07; the published samples were accepted as illustrative and none was swapped.
 
 ## 10. Release notes and integration
 
