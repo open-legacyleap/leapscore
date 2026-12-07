@@ -1,12 +1,12 @@
 {
   "report": {
-    "id": "ls_mxa5d9cf",
+    "id": "ls_mxaopvx4",
     "snapshot": {
       "repo": "maven-multi-module",
-      "scanned_at": "2026-12-05T08:25:05.679Z",
+      "scanned_at": "2026-12-05T17:26:47.511Z",
       "engine_version": "1.1.0",
       "rubric_version": "docs/rubric@tranche-a",
-      "scanned_commit": "c7bd0eeb5b25d94f30ca826c603265808d2d022d",
+      "scanned_commit": "531596fe00cb984cc4417e7028d4cbe95f9154cf",
       "snapshot_versions": {
         "eol-snapshot": "eol-2026.10-1c0bd1337838",
         "advisory-snapshot": "adv-2026.10-ad855d8189da",
@@ -718,7 +718,7 @@
             "category_id": "TEST",
             "status": "measured",
             "score": 1,
-            "reason": "1/2 skipped (50%, oldest 48d) — per TEST-05 Red flag: >10% skipped or skips aged >6mo — score 1.",
+            "reason": "1/2 skipped (50%, oldest 49d) — per TEST-05 Red flag: >10% skipped or skips aged >6mo — score 1.",
             "evidence": {
               "tool": "test-scan",
               "tool_version": "1.1",
@@ -739,7 +739,7 @@
                 "aged_skips": [
                   {
                     "file": "orders-core/src/test/java/com/acme/orders/LedgerTest.java",
-                    "age_days": 48
+                    "age_days": 49
                   }
                 ],
                 "ci_exclusions": []
@@ -857,7 +857,7 @@
               "pointers": [
                 {
                   "file": "pom.xml",
-                  "detail": "java 1.7 → cycle 7, EOL 2022-07-19 (-1600d)"
+                  "detail": "java 1.7 → cycle 7, EOL 2022-07-19 (-1601d)"
                 },
                 {
                   "endpoint": "eol-snapshot",
@@ -872,7 +872,7 @@
                     "cycle": "7",
                     "pin_source": "pom.xml",
                     "eol_date": "2022-07-19",
-                    "days_until_eol": -1600,
+                    "days_until_eol": -1601,
                     "is_past_eol": true
                   }
                 ],
@@ -1157,7 +1157,7 @@
             "name": "Code Churn vs. Defect Hot Spots",
             "category_id": "ARCH",
             "status": "unknown",
-            "unknown_measure_path": "history too thin: 98 commits / 97d (< 200 commits or < 180d) — run a git hot-spot analysis over ≥200 commits and ≥6 months of history (git log --name-only + bugfix subject correlation)",
+            "unknown_measure_path": "history too thin: 99 commits / 98d (< 200 commits or < 180d) — run a git hot-spot analysis over ≥200 commits and ≥6 months of history (git log --name-only + bugfix subject correlation)",
             "effort": "🔶 ~2–4 h"
           },
           {
@@ -2119,7 +2119,7 @@
         "name": "Skipped / Disabled Tests",
         "points_lost": 2,
         "weight_pp": "2.22pp",
-        "summary": "1/2 skipped (50%, oldest 48d) — per TEST-05 Red flag: >10% skipped or skips aged >6mo — score 1.",
+        "summary": "1/2 skipped (50%, oldest 49d) — per TEST-05 Red flag: >10% skipped or skips aged >6mo — score 1.",
         "evidence_file": "orders-core/src/test/java/com/acme/orders/LedgerTest.java",
         "rule": "test-scan"
       },
@@ -2201,7 +2201,7 @@
       {
         "row": "ARCH-05",
         "name": "Code Churn vs. Defect Hot Spots",
-        "what_it_takes": "history too thin: 98 commits / 97d (< 200 commits or < 180d) — run a git hot-spot analysis over ≥200 commits and ≥6 months of history (git log --name-only + bugfix subject correlation)"
+        "what_it_takes": "history too thin: 99 commits / 98d (< 200 commits or < 180d) — run a git hot-spot analysis over ≥200 commits and ≥6 months of history (git log --name-only + bugfix subject correlation)"
       },
       {
         "row": "TEST-03",
@@ -2276,7 +2276,7 @@
           "pointers": [
             {
               "file": "pom.xml",
-              "detail": "java 1.7 → cycle 7, EOL 2022-07-19 (-1600d)"
+              "detail": "java 1.7 → cycle 7, EOL 2022-07-19 (-1601d)"
             },
             {
               "endpoint": "eol-snapshot",
@@ -2291,7 +2291,7 @@
                 "cycle": "7",
                 "pin_source": "pom.xml",
                 "eol_date": "2022-07-19",
-                "days_until_eol": -1600,
+                "days_until_eol": -1601,
                 "is_past_eol": true
               }
             ],
@@ -2544,7 +2544,7 @@
         "name": "Code Churn vs. Defect Hot Spots",
         "category_id": "ARCH",
         "status": "unknown",
-        "unknown_measure_path": "history too thin: 98 commits / 97d (< 200 commits or < 180d) — run a git hot-spot analysis over ≥200 commits and ≥6 months of history (git log --name-only + bugfix subject correlation)",
+        "unknown_measure_path": "history too thin: 99 commits / 98d (< 200 commits or < 180d) — run a git hot-spot analysis over ≥200 commits and ≥6 months of history (git log --name-only + bugfix subject correlation)",
         "effort": "🔶 ~2–4 h"
       },
       {
@@ -2561,7 +2561,7 @@
         "category_id": "TEST",
         "status": "measured",
         "score": 1,
-        "reason": "1/2 skipped (50%, oldest 48d) — per TEST-05 Red flag: >10% skipped or skips aged >6mo — score 1.",
+        "reason": "1/2 skipped (50%, oldest 49d) — per TEST-05 Red flag: >10% skipped or skips aged >6mo — score 1.",
         "evidence": {
           "tool": "test-scan",
           "tool_version": "1.1",
@@ -2582,7 +2582,7 @@
             "aged_skips": [
               {
                 "file": "orders-core/src/test/java/com/acme/orders/LedgerTest.java",
-                "age_days": 48
+                "age_days": 49
               }
             ],
             "ci_exclusions": []
@@ -3891,8 +3891,8 @@
     "identity": {
       "subject": {
         "repo": "maven-multi-module",
-        "commit": "c7bd0eeb5b25d94f30ca826c603265808d2d022d",
-        "scanned_at": "2026-12-05T08:25:05.679Z"
+        "commit": "531596fe00cb984cc4417e7028d4cbe95f9154cf",
+        "scanned_at": "2026-12-05T17:26:47.511Z"
       },
       "shape": {
         "status": "measured",
@@ -4030,19 +4030,19 @@
     "repo": "maven-multi-module",
     "repoUrl": "file://maven-multi-module",
     "repoSlug": "maven-multi-module",
-    "engineSha7": "unknown",
-    "runId": "maven-multi-module__unknown__2026-12-05T082505-679Z",
-    "ranAt": "2026-12-05T08:25:05.679Z",
-    "durationMs": 1382,
+    "engineSha7": "531596f",
+    "runId": "maven-multi-module__531596f__2026-12-05T172647-511Z",
+    "ranAt": "2026-12-05T17:26:47.511Z",
+    "durationMs": 1425,
     "budgetMs": 240000,
-    "repoSha": "c7bd0eeb5b25d94f30ca826c603265808d2d022d",
+    "repoSha": "531596fe00cb984cc4417e7028d4cbe95f9154cf",
     "score": 10.9,
     "tier": "Critical",
     "tier_legacy": "Critical",
     "status": "degraded",
     "engine_version": "1.1.0",
     "rubric_version": "docs/rubric@tranche-a",
-    "filename": "maven-multi-module__unknown__2026-12-05T082505-679Z.json",
+    "filename": "maven-multi-module__531596f__2026-12-05T172647-511Z.json",
     "coverage": {
       "measured": 14,
       "estimated": 3,
@@ -4056,7 +4056,7 @@
       "not_implemented_pct": "68%"
     },
     "contractVersion": 1,
-    "score_fingerprint": "5f96f418b87aafe76c6bd42c21502bc17115fe5fb0ab183cd2954cfa327f1de9",
+    "score_fingerprint": "a2bbb0a01cff3dba0df694b487761ba5f72b874d124ad2ffd2cc57f4504bb79d",
     "fingerprint_version": 3,
     "requested_indicators": [
       "ARCH-01",
@@ -4110,230 +4110,230 @@
       "type": "meta"
     },
     {
-      "ts": 0,
-      "elapsedMs": 0,
+      "ts": 1,
+      "elapsedMs": 1,
       "label": "Budget 240s · 28 indicators (local, no clone)",
       "type": "trace"
     },
     {
-      "ts": 9,
-      "elapsedMs": 9,
+      "ts": 8,
+      "elapsedMs": 8,
       "label": "Tree walk — 10 files, sampleN full (canonical sorted order)",
       "type": "trace"
     },
     {
-      "ts": 14,
-      "elapsedMs": 14,
+      "ts": 13,
+      "elapsedMs": 13,
       "label": "Sniff — 4 ecosystems (local, no clone)",
       "type": "trace"
     },
     {
-      "ts": 26,
-      "elapsedMs": 26,
+      "ts": 24,
+      "elapsedMs": 24,
       "label": "Archetype — mixed (low)",
       "type": "trace"
     },
     {
-      "ts": 35,
-      "elapsedMs": 35,
+      "ts": 34,
+      "elapsedMs": 34,
       "label": "Identity — 10 files · 64 lines · 1 languages",
       "type": "trace"
     },
     {
-      "ts": 35,
-      "elapsedMs": 35,
+      "ts": 34,
+      "elapsedMs": 34,
       "label": "Skipped not_applicable: PERF-02, PERF-06, DATA-01",
       "type": "trace"
     },
     {
-      "ts": 1375,
-      "elapsedMs": 1375,
+      "ts": 1418,
+      "elapsedMs": 1418,
       "label": "ECOS-01 — 43ms · measured",
       "type": "trace"
     },
     {
-      "ts": 1375,
-      "elapsedMs": 1375,
+      "ts": 1418,
+      "elapsedMs": 1418,
       "label": "ECOS-02 — 21ms · measured",
       "type": "trace"
     },
     {
-      "ts": 1375,
-      "elapsedMs": 1375,
-      "label": "ECOS-03 — 23ms · unknown (cap)",
+      "ts": 1418,
+      "elapsedMs": 1418,
+      "label": "ECOS-03 — 22ms · unknown (cap)",
       "type": "trace"
     },
     {
-      "ts": 1375,
-      "elapsedMs": 1375,
-      "label": "ECOS-05 — 53ms · estimated",
+      "ts": 1418,
+      "elapsedMs": 1418,
+      "label": "ECOS-05 — 52ms · estimated",
       "type": "trace"
     },
     {
-      "ts": 1375,
-      "elapsedMs": 1375,
+      "ts": 1418,
+      "elapsedMs": 1418,
       "label": "ECOS-07 — 46ms · measured",
       "type": "trace"
     },
     {
-      "ts": 1375,
-      "elapsedMs": 1375,
-      "label": "SEC-01 — 24ms · unknown (cap)",
+      "ts": 1418,
+      "elapsedMs": 1418,
+      "label": "SEC-01 — 22ms · unknown (cap)",
       "type": "trace"
     },
     {
-      "ts": 1375,
-      "elapsedMs": 1375,
+      "ts": 1418,
+      "elapsedMs": 1418,
       "label": "SEC-06 — 5ms · unknown (cap)",
       "type": "trace"
     },
     {
-      "ts": 1375,
-      "elapsedMs": 1375,
-      "label": "SEC-02 — 1339ms · measured",
+      "ts": 1418,
+      "elapsedMs": 1418,
+      "label": "SEC-02 — 1383ms · measured",
       "type": "trace"
     },
     {
-      "ts": 1375,
-      "elapsedMs": 1375,
+      "ts": 1418,
+      "elapsedMs": 1418,
       "label": "ARCH-01 — 5ms · unknown (cap)",
       "type": "trace"
     },
     {
-      "ts": 1375,
-      "elapsedMs": 1375,
+      "ts": 1418,
+      "elapsedMs": 1418,
       "label": "ARCH-08 — 5ms · unknown (cap)",
       "type": "trace"
     },
     {
-      "ts": 1375,
-      "elapsedMs": 1375,
-      "label": "ARCH-05 — 12ms · unknown (cap)",
+      "ts": 1418,
+      "elapsedMs": 1418,
+      "label": "ARCH-05 — 13ms · unknown (cap)",
       "type": "trace"
     },
     {
-      "ts": 1375,
-      "elapsedMs": 1375,
+      "ts": 1418,
+      "elapsedMs": 1418,
       "label": "TEST-03 — 34ms · unknown (cap)",
       "type": "trace"
     },
     {
-      "ts": 1375,
-      "elapsedMs": 1375,
-      "label": "TEST-05 — 50ms · measured",
+      "ts": 1418,
+      "elapsedMs": 1418,
+      "label": "TEST-05 — 51ms · measured",
       "type": "trace"
     },
     {
-      "ts": 1375,
-      "elapsedMs": 1375,
+      "ts": 1418,
+      "elapsedMs": 1418,
       "label": "DOCS-01 — 16ms · measured",
       "type": "trace"
     },
     {
-      "ts": 1375,
-      "elapsedMs": 1375,
-      "label": "DOCS-03 — 15ms · measured",
+      "ts": 1418,
+      "elapsedMs": 1418,
+      "label": "DOCS-03 — 14ms · measured",
       "type": "trace"
     },
     {
-      "ts": 1375,
-      "elapsedMs": 1375,
-      "label": "DOCS-04 — 15ms · measured",
+      "ts": 1418,
+      "elapsedMs": 1418,
+      "label": "DOCS-04 — 14ms · measured",
       "type": "trace"
     },
     {
-      "ts": 1375,
-      "elapsedMs": 1375,
-      "label": "DOCS-08 — 15ms · measured",
+      "ts": 1418,
+      "elapsedMs": 1418,
+      "label": "DOCS-08 — 14ms · measured",
       "type": "trace"
     },
     {
-      "ts": 1375,
-      "elapsedMs": 1375,
-      "label": "DOCS-09 — 7ms · measured",
+      "ts": 1418,
+      "elapsedMs": 1418,
+      "label": "DOCS-09 — 6ms · measured",
       "type": "trace"
     },
     {
-      "ts": 1375,
-      "elapsedMs": 1375,
-      "label": "ECOS-06 — 24ms · unknown (cap)",
+      "ts": 1418,
+      "elapsedMs": 1418,
+      "label": "ECOS-06 — 23ms · unknown (cap)",
       "type": "trace"
     },
     {
-      "ts": 1375,
-      "elapsedMs": 1375,
-      "label": "ECOS-08 — 51ms · measured",
+      "ts": 1418,
+      "elapsedMs": 1418,
+      "label": "ECOS-08 — 50ms · measured",
       "type": "trace"
     },
     {
-      "ts": 1375,
-      "elapsedMs": 1375,
-      "label": "SEC-09 — 16ms · measured",
+      "ts": 1418,
+      "elapsedMs": 1418,
+      "label": "SEC-09 — 15ms · measured",
       "type": "trace"
     },
     {
-      "ts": 1375,
-      "elapsedMs": 1375,
-      "label": "SEC-10 — 7ms · measured",
+      "ts": 1418,
+      "elapsedMs": 1418,
+      "label": "SEC-10 — 6ms · measured",
       "type": "trace"
     },
     {
-      "ts": 1375,
-      "elapsedMs": 1375,
-      "label": "SEC-11 — 51ms · measured",
+      "ts": 1418,
+      "elapsedMs": 1418,
+      "label": "SEC-11 — 50ms · measured",
       "type": "trace"
     },
     {
-      "ts": 1375,
-      "elapsedMs": 1375,
-      "label": "SEC-12 — 51ms · estimated",
+      "ts": 1418,
+      "elapsedMs": 1418,
+      "label": "SEC-12 — 50ms · estimated",
       "type": "trace"
     },
     {
-      "ts": 1375,
-      "elapsedMs": 1375,
-      "label": "SEC-13 — 54ms · estimated",
+      "ts": 1418,
+      "elapsedMs": 1418,
+      "label": "SEC-13 — 53ms · estimated",
       "type": "trace"
     },
     {
-      "ts": 1378,
-      "elapsedMs": 1378,
+      "ts": 1420,
+      "elapsedMs": 1420,
       "label": "Local detectors — 17/25 complete",
       "type": "progress"
     },
     {
-      "ts": 1375,
-      "elapsedMs": 1375,
+      "ts": 1418,
+      "elapsedMs": 1418,
       "label": "Local detectors — 17/25 complete",
       "type": "trace"
     },
     {
-      "ts": 1378,
-      "elapsedMs": 1378,
+      "ts": 1420,
+      "elapsedMs": 1420,
       "label": "Scoring — gates evaluated",
       "type": "progress"
     },
     {
-      "ts": 1375,
-      "elapsedMs": 1375,
+      "ts": 1418,
+      "elapsedMs": 1418,
       "label": "Scoring — gates evaluated",
       "type": "trace"
     },
     {
-      "ts": 1375,
-      "elapsedMs": 1375,
+      "ts": 1418,
+      "elapsedMs": 1418,
       "label": "Seal — degraded · 17/28 measured",
       "type": "trace"
     },
     {
-      "ts": 1382,
-      "elapsedMs": 1382,
+      "ts": 1424,
+      "elapsedMs": 1424,
       "label": "Scoring — gates evaluated",
       "type": "scoring"
     },
     {
-      "ts": 1382,
-      "elapsedMs": 1382,
+      "ts": 1424,
+      "elapsedMs": 1424,
       "label": "Sealed — degraded · 14/31 measured",
       "type": "sealed",
       "pct": 100
