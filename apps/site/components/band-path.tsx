@@ -1,4 +1,12 @@
+"use client";
 import { bandPathBlock, type NextBandPath } from "@leapscore/contracts";
+import { ChevronDownIcon } from "lucide-react";
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from "@/components/ui/collapsible";
+import { useReportExpansion } from "@/components/report-expansion";
 
 /**
  * Sealed next-band path block (spec: band-path, report-rendering).
@@ -13,20 +21,37 @@ export function BandPath({
   path,
   tier,
   score,
+  defaultOpen = false,
 }: {
   path?: NextBandPath;
   tier: string;
   score: number;
+  defaultOpen?: boolean;
 }) {
+  const expansion = useReportExpansion();
   if (!path) return null;
   const block = bandPathBlock(path, { tier, score });
   return (
-    <section
+    <Collapsible
+      render={<section aria-label={block.heading} />}
+      defaultOpen={defaultOpen}
       className="instrument-panel rounded-lg p-4"
-      aria-label={block.heading}
     >
-      <h3 className="text-sm font-medium text-ink">{block.heading}</h3>
-      <p className="mt-0.5 text-sm text-muted">{block.statement}</p>
+      <h3 className="text-sm font-medium text-ink">
+        <CollapsibleTrigger className="group flex w-full cursor-pointer items-start justify-between gap-3 text-left focus-visible:outline focus-visible:outline-1 focus-visible:outline-foreground/30">
+          <span>
+            {block.heading}
+            <span className="mt-0.5 block text-sm font-normal text-muted">
+              {block.statement}
+            </span>
+          </span>
+          <ChevronDownIcon
+            aria-hidden
+            className="mt-0.5 size-4 shrink-0 text-faint transition-transform group-data-[panel-open]:rotate-180"
+          />
+        </CollapsibleTrigger>
+      </h3>
+      <CollapsibleContent>
       {block.classes.length > 0 ? (
         <div className="mt-3 space-y-4">
           {block.classes.map((c) => (
@@ -48,6 +73,7 @@ export function BandPath({
                   <li key={s.row}>
                     <a
                       href={`#row-${s.row}`}
+                      onClick={() => expansion?.expandRow(s.row)}
                       className="block rounded border border-hairline bg-background/40 p-2 hover:bg-panel-raised/40 focus-visible:outline focus-visible:outline-1 focus-visible:outline-foreground/30"
                     >
                       <div className="flex items-baseline justify-between gap-3">
@@ -82,6 +108,7 @@ export function BandPath({
         <p className="mt-2 text-xs text-faint">{block.unreached}</p>
       ) : null}
       <p className="mt-3 text-[11px] italic text-faint">{block.assumption}</p>
-    </section>
+      </CollapsibleContent>
+    </Collapsible>
   );
 }

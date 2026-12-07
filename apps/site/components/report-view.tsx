@@ -1,9 +1,11 @@
 "use client";
 import Link from "next/link";
+import { useMemo } from "react";
 import { BandPath } from "@/components/band-path";
 import { gateCapStatement } from "@leapscore/contracts";
 import { DeepDiveScope, TopBlockers } from "@/components/blockers";
 import { CategorySection } from "@/components/category-section";
+import { ReportExpansionProvider } from "@/components/report-expansion";
 import { DialGauge } from "@/components/dial-gauge";
 import { GatesTable } from "@/components/gates-table";
 import { IdentityCard } from "@/components/identity-card";
@@ -117,7 +119,16 @@ export function ReportView({
   const uncappedTier = report.headline.uncapped_tier;
   const cappedByGates = report.headline.capped_by_gates ?? [];
 
+  const rowIndex = useMemo(() => {
+    const m = new Map<string, string>();
+    for (const c of report.categories) {
+      for (const r of c.indicator_rows) m.set(r.id, c.id);
+    }
+    return m;
+  }, [report.categories]);
+
   return (
+    <ReportExpansionProvider rowIndex={rowIndex}>
     <div className="mx-auto max-w-5xl px-4 py-10">
       <div className="mb-8">
         <div className="flex flex-wrap items-start justify-between gap-4">
@@ -155,11 +166,18 @@ export function ReportView({
         ) : null}
       </div>
 
-      {/* Subject band: what the code is, before what the verdict says about it. */}
-      <IdentityCard report={report} />
-
-      <div className="grid gap-8 lg:grid-cols-[260px_minmax(0,1fr)]">
-        <div className="flex flex-col items-center">
+      <div className="grid gap-x-8 gap-y-6 lg:grid-cols-[260px_minmax(0,1fr)]">
+        {/* Subject band: what the code is, before what the verdict says about it.
+            First in document order, but placed above the levers in the second
+            column on wide screens so the column is used while panels are collapsed. */}
+        {report.identity ? (
+          <div className="lg:col-start-2 lg:row-start-1 [&>*]:mb-0">
+            <IdentityCard report={report} />
+          </div>
+        ) : null}
+        <div
+          className={`flex flex-col items-center ${report.identity ? "lg:col-start-1 lg:row-span-2 lg:row-start-1" : ""}`}
+        >
           {suppressed ? (
             <div
               className="w-full rounded-lg border border-hairline bg-panel/40 p-4 text-center"
@@ -219,7 +237,7 @@ export function ReportView({
             </div>
           </div>
         </div>
-        <div className="space-y-6">
+        <div className={`space-y-6 ${report.identity ? "lg:col-start-2 lg:row-start-2" : ""}`}>
           <TopBlockers blockers={report.top_blockers ?? []} />
           {suppressed ? (
             <SuppressedMeasurePaths report={report} />
@@ -242,7 +260,7 @@ export function ReportView({
           <h2 className="text-lg font-semibold">Category scorecard</h2>
           <span className="text-xs text-faint">weights from the rubric — base set</span>
         </div>
-        <div className="grid gap-4 lg:grid-cols-2">
+        <div className="grid gap-4">
           {report.categories
             .filter((c) => c.indicator_rows.length > 0)
             .map((c) => (
@@ -297,5 +315,6 @@ export function ReportView({
 
       <ReportNextStep headline={report.headline} />
     </div>
+    </ReportExpansionProvider>
   );
 }

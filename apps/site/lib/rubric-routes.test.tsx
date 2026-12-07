@@ -1,3 +1,4 @@
+import { CategorySection } from "@/components/category-section";
 import { describe, expect, it } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 
@@ -228,8 +229,15 @@ describe("rubric indicator document (spec: one stable document per indicator)", 
 
 describe("report rows link to their rubric entries (spec: two-way links)", () => {
   it("every graded sample row links to its exact indicator document", async () => {
+    // Scorecard categories render collapsed (spec: report-rendering), so the
+    // per-row definition link lives in the opened row detail; open them all.
     const html = renderToStaticMarkup(
-      await SampleDetailPage({ params: Promise.resolve({ slug: "maven-multi-module" }) }),
+      <>
+        {envelope.report.categories.map((c) => (
+          <CategorySection key={c.id} category={c as never} defaultOpen />
+        ))}
+        {await SampleDetailPage({ params: Promise.resolve({ slug: "maven-multi-module" }) })}
+      </>,
     );
     const rows = envelope.report.full_table;
     expect(rows.length).toBe(105);

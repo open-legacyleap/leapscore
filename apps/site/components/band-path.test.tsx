@@ -20,7 +20,9 @@ describe("site next-band path block", () => {
     expect(fixturePath.threshold).toBe(27);
     expect(fixturePath.points_needed).toBe(16.1);
 
-    const html = renderToStaticMarkup(<ReportView report={fixture} title="Sample report" />);
+    const html = renderToStaticMarkup(
+      <BandPath path={fixturePath} tier={fixture.headline.tier} score={fixture.headline.score} defaultOpen />,
+    );
 
     // destination and distance, straight from the shared block model
     expect(html).toContain(fixtureBlock.heading);
@@ -58,6 +60,16 @@ describe("site next-band path block", () => {
     expect(html).toContain(fixtureBlock.assumption);
   });
 
+  it("renders collapsed by default: summary only, no classes or steps", () => {
+    const html = renderToStaticMarkup(<ReportView report={fixture} title="Sample report" />);
+    expect(html).toContain(fixtureBlock.heading);
+    expect(html).toContain("Reach High — 16.1pp needed (band floor 27, sealed 10.9).");
+    expect(html).not.toContain(fixtureBlock.assumption);
+    for (const c of fixtureBlock.classes) {
+      for (const st of c.steps) expect(html).not.toContain(`href="#row-${st.row}"`);
+    }
+  });
+
   it("renders steps only from the persisted run's graded rows", () => {
     const graded = new Set(
       (fixture.full_table ?? [])
@@ -75,7 +87,7 @@ describe("site next-band path block", () => {
     for (const s of steps) expect(graded.has(s.row)).toBe(true);
 
     const html = renderToStaticMarkup(
-      <BandPath path={fixturePath} tier={fixture.headline.tier} score={fixture.headline.score} />,
+      <BandPath path={fixturePath} tier={fixture.headline.tier} score={fixture.headline.score} defaultOpen />,
     );
     const hrefs = [...html.matchAll(/href="#row-([A-Z]+-\d+)"/g)].map((m) => m[1]);
     expect(hrefs).toHaveLength(steps.length);
@@ -101,7 +113,7 @@ describe("site next-band path block", () => {
       unreached_rows: 3,
       terminal: true,
     };
-    const html = renderToStaticMarkup(<BandPath path={terminal} tier="Low" score={85} />);
+    const html = renderToStaticMarkup(<BandPath path={terminal} tier="Low" score={85} defaultOpen />);
     expect(html).toContain("Already at the highest band (Low) — no next band to reach.");
     expect(html).not.toContain("Reach ");
     expect(html).not.toContain("<li");
@@ -121,7 +133,7 @@ describe("site next-band path block", () => {
       unreached_rows: 4,
       terminal: false,
     };
-    const html = renderToStaticMarkup(<BandPath path={stunted} tier="High" score={48} />);
+    const html = renderToStaticMarkup(<BandPath path={stunted} tier="High" score={48} defaultOpen />);
     const block = bandPathBlock(stunted, { tier: "High", score: 48 });
     expect(block.shortfall).not.toBeNull();
     expect(html).toContain(block.shortfall as string);

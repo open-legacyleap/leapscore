@@ -1,6 +1,14 @@
+"use client";
 import type { DeepDiveScopeEntry, TopBlocker } from "@/lib/types";
 import { verifyEffortLabel } from "@leapscore/contracts";
 import Link from "next/link";
+import { ChevronDownIcon } from "lucide-react";
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from "@/components/ui/collapsible";
+import { useReportExpansion } from "@/components/report-expansion";
 import { INDICATOR_REGISTRY } from "@/lib/generated/rubric";
 import { tryIndicatorHref } from "@/lib/rubric-links";
 
@@ -10,12 +18,39 @@ function truncateQuickWin(s: string, n = 110): string {
   return s.slice(0, n).trimEnd() + "…";
 }
 
-export function TopBlockers({ blockers }: { blockers?: TopBlocker[] }) {
+export function TopBlockers({
+  blockers,
+  defaultOpen = false,
+}: {
+  blockers?: TopBlocker[];
+  defaultOpen?: boolean;
+}) {
   const safe = blockers ?? [];
+  const expansion = useReportExpansion();
   const maxPp = Math.max(...safe.map((b) => parseFloat(b.weight_pp)), 0);
+  const top = safe.find((b) => parseFloat(b.weight_pp) === maxPp);
+  const summary =
+    safe.length === 0
+      ? "no recoverable points"
+      : `${safe.length} ${safe.length === 1 ? "lever" : "levers"} · top +${top?.weight_pp}`;
   return (
-    <div className="instrument-panel rounded-lg p-4">
-      <h3 className="text-sm font-medium text-ink">Top restore-levers</h3>
+    <Collapsible
+      defaultOpen={defaultOpen}
+      className="instrument-panel rounded-lg p-4"
+    >
+      <h3 className="text-sm font-medium text-ink">
+        <CollapsibleTrigger className="group flex w-full cursor-pointer items-baseline justify-between gap-3 text-left focus-visible:outline focus-visible:outline-1 focus-visible:outline-foreground/30">
+          <span>Top restore-levers</span>
+          <span className="flex items-center gap-2 font-mono text-xs font-normal text-faint">
+            {summary}
+            <ChevronDownIcon
+              aria-hidden
+              className="size-4 shrink-0 transition-transform group-data-[panel-open]:rotate-180"
+            />
+          </span>
+        </CollapsibleTrigger>
+      </h3>
+      <CollapsibleContent>
       <p className="mt-0.5 text-xs text-faint">
         Points recoverable if each row reached 3, in head-line points.
       </p>
@@ -29,7 +64,7 @@ export function TopBlockers({ blockers }: { blockers?: TopBlocker[] }) {
           const href = tryIndicatorHref(b.row);
           return (
             <li key={b.row}>
-              <a href={`#row-${b.row}`} className="block rounded p-1 -m-1 hover:bg-panel-raised/50 focus-visible:outline focus-visible:outline-1 focus-visible:outline-foreground/30">
+              <a href={`#row-${b.row}`} onClick={() => expansion?.expandRow(b.row)} className="block rounded p-1 -m-1 hover:bg-panel-raised/50 focus-visible:outline focus-visible:outline-1 focus-visible:outline-foreground/30">
                 <div className="flex items-baseline justify-between gap-3">
                   <span className="truncate font-mono text-xs text-muted">
                     <span className="text-faint">{b.row}</span> · {b.name}
@@ -71,7 +106,8 @@ export function TopBlockers({ blockers }: { blockers?: TopBlocker[] }) {
           </li>
         )}
       </ul>
-    </div>
+      </CollapsibleContent>
+    </Collapsible>
   );
 }
 

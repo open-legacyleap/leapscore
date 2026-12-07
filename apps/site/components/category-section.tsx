@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useState } from "react";
+import { ChevronDownIcon } from "lucide-react";
 
 import { verifyEffortLabel } from "@leapscore/contracts";
 import type { CategoryScore, IndicatorRow } from "@/lib/types";
@@ -11,6 +12,12 @@ import {
   AccordionItem,
   AccordionTrigger,
 } from "@/components/ui/accordion";
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from "@/components/ui/collapsible";
+import { useReportExpansion } from "@/components/report-expansion";
 import { tierForScore } from "@/lib/scoring";
 import { tryIndicatorHref } from "@/lib/rubric-links";
 
@@ -172,6 +179,7 @@ function FactPill({ k, v }: { k: string; v: unknown }) {
 }
 
 export function RowDetail({ r }: { r: IndicatorRow }) {
+  const href = tryIndicatorHref(r.id);
   return (
     <div className="space-y-2 text-xs leading-relaxed">
       <p className="text-muted">{r.reason}</p>
@@ -265,6 +273,17 @@ export function RowDetail({ r }: { r: IndicatorRow }) {
           </div>
         </div>
       )}
+
+      {href ? (
+        <div>
+          <Link
+            href={href}
+            className="cursor-pointer rounded text-[11px] text-faint underline underline-offset-2 hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground/40"
+          >
+            Open rubric definition →
+          </Link>
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -277,11 +296,17 @@ function displayName(r: IndicatorRow): string {
   return r.name;
 }
 
-function Row({ r }: { r: IndicatorRow }) {
-  const href = tryIndicatorHref(r.id);
+function Row({ r, defaultOpen }: { r: IndicatorRow; defaultOpen: boolean }) {
+  const expansion = useReportExpansion();
+  const controlled = expansion
+    ? {
+        value: expansion.isRowOpen(r.id) ? [r.id] : [],
+        onValueChange: (v: unknown[]) => expansion.setRowOpen(r.id, v.includes(r.id)),
+      }
+    : { defaultValue: defaultOpen ? [r.id] : [] };
   return (
     <div id={`row-${r.id}`} className="flex items-stretch border-b border-hairline last:border-0 scroll-mt-16">
-      <Accordion className="min-w-0 flex-1">
+      <Accordion className="min-w-0 flex-1" {...controlled}>
         <AccordionItem value={r.id} className="border-0">
           <AccordionTrigger className="gap-3 px-3 py-2.5 hover:no-underline">
             <div className="flex flex-1 items-center gap-3 text-left">
@@ -310,15 +335,6 @@ function Row({ r }: { r: IndicatorRow }) {
           </AccordionContent>
         </AccordionItem>
       </Accordion>
-      {href ? (
-        <Link
-          href={href}
-          aria-label={`Open the rubric definition for ${r.id}`}
-          className="flex shrink-0 cursor-pointer items-center border-l border-hairline px-2.5 text-[11px] text-faint hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-foreground/40"
-        >
-          rubric
-        </Link>
-      ) : null}
     </div>
   );
 }
@@ -336,31 +352,45 @@ function scoreTone(score: number): string {
   }
 }
 
-export function CategorySection({ category }: { category: CategoryScore }) {
+export function CategorySection({
+  category,
+  defaultOpen = false,
+}: {
+  category: CategoryScore;
+  defaultOpen?: boolean;
+}) {
+  const expansion = useReportExpansion();
+  const controlled = expansion
+    ? {
+        open: expansion.isCategoryOpen(category.id),
+        onOpenChange: (open: boolean) => expansion.setCategoryOpen(category.id, open),
+      }
+    : { defaultOpen };
   const entirelyNA = category.applicable === 0 && category.status_counts.not_applicable > 0 && (category.status_counts.not_implemented ?? 0) === 0;
   const entirelyNotImplemented = category.applicable === 0 && (category.status_counts.not_implemented ?? 0) > 0 && category.status_counts.not_applicable === 0;
   const mixedNotImplemented = category.applicable === 0 && category.status_counts.not_applicable > 0 && (category.status_counts.not_implemented ?? 0) > 0;
   const isEmpty = category.indicator_rows.length === 0 || category.category_score == null;
   return (
-    <div className={`instrument-panel overflow-hidden rounded-lg ${entirelyNA || entirelyNotImplemented || mixedNotImplemented ? 'opacity-60' : ''}`}>
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-hairline px-4 py-3">
-        <div>
-          <div className="flex items-center gap-2">
+    <Collapsible {...controlled} className={`instrument-panel overflow-hidden rounded-lg ${entirelyNA || entirelyNotImplemented || mixedNotImplemented ? 'opacity-60' : ''}`}>
+      <h3 className="m-0 text-sm font-medium text-foreground">
+      <CollapsibleTrigger className="group flex w-full cursor-pointer flex-wrap items-center justify-between gap-2 px-4 py-3 text-left font-normal focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-foreground/40">
+        <span className="block">
+          <span className="flex items-center gap-2">
             <span className="rounded bg-panel-raised px-1.5 py-0.5 font-mono text-xs text-faint">
               {category.id}
             </span>
-            <h3 className="text-sm font-medium text-foreground">
+            <span className="text-sm font-medium text-foreground">
               {category.name}
-            </h3>
+            </span>
             {entirelyNA ? <span className="rounded border border-hairline px-1.5 py-0.5 text-xs text-faint">N/A</span> : null}
             {entirelyNotImplemented ? <span className="rounded border border-dashed border-hairline px-1.5 py-0.5 text-xs text-faint">Not implemented</span> : null}
             {mixedNotImplemented ? <span className="rounded border border-hairline px-1.5 py-0.5 text-xs text-faint">N/A / Not implemented</span> : null}
-          </div>
-          <p className="mt-1 text-xs text-faint">
+          </span>
+          <span className="mt-1 block text-xs text-faint">
             {entirelyNotImplemented ? `0 rows · Not implemented in this slice` : entirelyNA ? `0 rows · N/A — no ${category.id === 'DATA' ? 'data plane' : category.id === 'PERF' ? 'deploy plane' : category.id === 'API' ? 'server plane' : 'applicable plane'} for this repo type` : mixedNotImplemented ? `0 rows · N/A + Not implemented` : `${category.applicable} rows · weight ${category.weight}% · status ${statusLabel(category.status_counts)}`}
-          </p>
-        </div>
-        <div className="flex items-center gap-3">
+          </span>
+        </span>
+        <span className="flex items-center gap-3">
           {entirelyNA || entirelyNotImplemented || mixedNotImplemented ? (
             <>
               <span className="font-mono text-xl font-semibold text-faint tabular-nums">—</span>
@@ -379,14 +409,21 @@ export function CategorySection({ category }: { category: CategoryScore }) {
               {tierBadge(category.category_score as number)}
             </>
           )}
+          <ChevronDownIcon
+            aria-hidden
+            className="size-4 shrink-0 text-faint transition-transform group-data-[panel-open]:rotate-180"
+          />
+        </span>
+      </CollapsibleTrigger>
+      </h3>
+      <CollapsibleContent>
+        <div className="border-t border-hairline">
+          {category.indicator_rows.map((r) => (
+            <Row key={r.id} r={r} defaultOpen={defaultOpen} />
+          ))}
         </div>
-      </div>
-      <div>
-        {category.indicator_rows.map((r) => (
-          <Row key={r.id} r={r} />
-        ))}
-      </div>
-    </div>
+      </CollapsibleContent>
+    </Collapsible>
   );
 }
 
