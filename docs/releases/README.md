@@ -8,6 +8,15 @@ all derive from that tag in one workflow run.
 
 Nothing yet.
 
+## 1.2.1
+
+Released as `v1.2.1`. Notes: [1.2.1](./1.2.1.md). No scoring change.
+
+- **The `$0 Assessment` link opens legacyleap.ai.** Report links, CLI output and the site
+  header target `https://www.legacyleap.ai/legacy-codebase-assessment`; the tracked query
+  grammar is unchanged. The site's own `/assessment` page is retired, so links printed by
+  earlier releases no longer resolve on this site.
+
 ## 1.2.0
 
 Released as `v1.2.0`. Notes: [1.2.0](./1.2.0.md). `1.1.0` was never tagged on its own, so 1.2.0 also
