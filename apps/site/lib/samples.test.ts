@@ -35,14 +35,22 @@ describe("sample slug derivation", () => {
 });
 
 describe("committed sample set", () => {
-  it("lists the committed sealed envelope", () => {
-    const samples = listSamples();
-    expect(samples).toHaveLength(1);
-    expect(samples[0].slug).toBe("maven-multi-module");
-    expect(samples[0].envelope.meta.repo).toBe("maven-multi-module");
-    expect(samples[0].envelope.report.headline.score).toBe(10.9);
-    expect(samples[0].envelope.report.headline.tier).toBe("Critical");
-    expect(Array.isArray(samples[0].envelope.trace)).toBe(true);
+  it("lists the committed sealed envelopes: one synthetic fixture and the public-repository samples", () => {
+    const slugs = listSamples().map((sample) => sample.slug).sort();
+    expect(slugs).toEqual([
+      "digininja__dvwa",
+      "juice-shop__juice-shop",
+      "maven-multi-module",
+      "filosottile__age",
+      "owasp__wrongsecrets",
+      "rosenpass__rosenpass",
+    ].sort());
+    const maven = getSample("maven-multi-module")!;
+    expect(maven.envelope.meta.repo).toBe("maven-multi-module");
+    expect(maven.envelope.report.headline.score).toBe(10.9);
+    expect(maven.envelope.report.headline.tier).toBe("Critical");
+    expect(Array.isArray(maven.envelope.trace)).toBe(true);
+    for (const sample of listSamples()) expect(sample.envelope.report.sample).toBe(true);
   });
 
   it("resolves a sample by slug and an unknown slug to nothing", () => {

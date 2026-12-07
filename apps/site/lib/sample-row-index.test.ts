@@ -36,10 +36,10 @@ describe("generated sample row index (design D6)", () => {
       expect(Array.isArray(rows)).toBe(true);
       for (const row of rows as Array<{ id?: string }>) {
         if (!row.id) continue;
-        const link = firstRowLink(SAMPLE_ROW_INDEX, row.id);
-        expect(link, `${row.id} has no sample row entry`).not.toBeNull();
-        expect(link?.slug).toBe(sample.fileName.replace(/\.json$/, ""));
-        expect(link?.anchor).toBe(`row-${row.id}`);
+        expect(firstRowLink(SAMPLE_ROW_INDEX, row.id), `${row.id} has no sample row entry`).not.toBeNull();
+        // With several committed samples the first link is the first by file name; every sample is still indexed.
+        const slug = sample.fileName.replace(/\.json$/, "");
+        expect(SAMPLE_ROW_INDEX[row.id], `${row.id} must index ${slug}`).toContainEqual({ slug, anchor: `row-${row.id}` });
       }
     }
   });

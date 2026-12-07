@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 
 import { ReportView } from "@/components/report-view";
 import { ScanTraceView } from "@/components/scan-trace-view";
+import { publicSampleSource } from "@/lib/sample-source";
 import { getSample, sampleSlugs } from "@/lib/samples";
 
 // Every committed sample is pre-rendered; an unknown slug has no document and
@@ -35,13 +36,15 @@ export default async function SampleDetailPage({
   if (!sample) notFound();
 
   const { report, meta, trace } = sample.envelope;
+  const source = publicSampleSource(meta);
 
   return (
     <div>
       <div className="mx-auto max-w-5xl px-4 pt-8">
         <p className="text-xs font-medium text-tier-moderate">
-          Illustrative sample — sealed from a real scan of a checked-in
-          synthetic fixture, not a customer scan.
+          {source
+            ? `Illustrative sample — sealed from a real scan of the public repository ${source.repo} at one commit. It is not a verdict on the project and not a customer scan.`
+            : "Illustrative sample — sealed from a real scan of a checked-in synthetic fixture, not a customer scan."}
         </p>
         <p className="mt-1 font-mono text-xs text-faint">
           engine {report.snapshot.engine_version} · rubric{" "}

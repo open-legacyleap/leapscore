@@ -50,7 +50,8 @@ export interface SampleInspection {
   issues: SampleIssue[];
 }
 
-const SAMPLE_FILE = /^[a-z0-9]+(?:-[a-z0-9]+)*\.json$/;
+// Lowercase kebab-case, optionally `<owner>__<repo>` for a public-repository sample.
+const SAMPLE_FILE = /^[a-z0-9]+(?:-[a-z0-9]+)*(?:__[a-z0-9]+(?:-[a-z0-9]+)*)?\.json$/;
 
 /** URL slug for a committed sample file. The file name is the stable identity. */
 export function slugFromFileName(fileName: string): string | null {
@@ -70,7 +71,7 @@ export function inspectSampleDocuments(
         fileName,
         reason: "invalid-slug",
         detail:
-          "sample file names must be lowercase kebab-case with a .json extension",
+          "sample file names must be lowercase kebab-case (or owner__repo) with a .json extension",
       });
       continue;
     }

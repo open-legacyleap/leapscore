@@ -115,6 +115,13 @@ describe('sample seal matrix (report-envelope: self-description marker)', () => 
 });
 
 describe('the committed site sample keeps the marker', () => {
+  it('every committed site envelope carries sample: true', () => {
+    const dir = join(import.meta.dirname ?? '.', '../../../../site/lib/samples');
+    for (const name of readdirSync(dir).filter((n) => n.endsWith('.json'))) {
+      expect(JSON.parse(readFileSync(join(dir, name), 'utf8')).report.sample, name).toBe(true);
+    }
+  });
+
   it('the site fixture envelope carries sample: true', () => {
     const file = join(import.meta.dirname ?? '.', '../../../../site/lib/samples/maven-multi-module.json');
     expect(existsSync(file)).toBe(true);
@@ -127,11 +134,17 @@ describe('the committed site sample keeps the marker', () => {
   });
 
   it('the sample set is exactly the committed envelopes, with no second authored sample', () => {
+    // improve-crypto-rule-accuracy: the synthetic fixture plus sealed scans of public repositories (sample-reports).
     const seed = join(import.meta.dirname ?? '.', '../../../../site/lib/sample.ts');
     expect(existsSync(seed)).toBe(false);
     const samplesDir = join(import.meta.dirname ?? '.', '../../../../site/lib/samples');
-    expect(readdirSync(samplesDir).filter((name) => name.endsWith('.json'))).toEqual([
+    expect(readdirSync(samplesDir).filter((name) => name.endsWith('.json')).sort()).toEqual([
+      'digininja__dvwa.json',
+      'filosottile__age.json',
+      'juice-shop__juice-shop.json',
       'maven-multi-module.json',
+      'owasp__wrongsecrets.json',
+      'rosenpass__rosenpass.json',
     ]);
     // The old in-process provider is gone; the gallery reads the committed set.
     expect(existsSync(join(import.meta.dirname ?? '.', '../../../../site/lib/provider.ts'))).toBe(false);

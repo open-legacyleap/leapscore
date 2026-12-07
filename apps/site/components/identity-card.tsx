@@ -5,6 +5,7 @@ import {
   identityValueLabel,
   type ReportIdentity,
 } from "@leapscore/contracts";
+import { publicSampleSource } from "@/lib/sample-source";
 import type { Report } from "@/lib/types";
 
 /*
@@ -51,6 +52,10 @@ export function IdentityCard({ report }: { report: Report }) {
   if (!identity) return null;
 
   const { subject, shape, size, stack } = identity;
+  // A sample sealed from a public GitHub repository links to it (sample-reports: attribution).
+  const publicSource = report.sample
+    ? publicSampleSource({ repoUrl: `https://github.com/${subject.repo}` })
+    : null;
   // The commit the rest of the report states (`snapshot.scanned_commit`), with
   // the identity subject as the fallback an authored fixture may be the only
   // place to record it. One value, one link (design D8).
@@ -78,12 +83,20 @@ export function IdentityCard({ report }: { report: Report }) {
     >
       {report.sample ? (
         <p className="mb-3 text-xs font-medium text-tier-moderate">
-          Illustrative sample — these figures describe a checked-in synthetic demo target, not a customer scan.
+          {publicSource
+            ? `Illustrative sample — these figures describe the public repository ${publicSource.repo} at one commit, not a verdict on the project and not a customer scan.`
+            : "Illustrative sample — these figures describe a checked-in synthetic demo target, not a customer scan."}
         </p>
       ) : null}
 
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 font-mono text-xs text-muted">
-        <span className="text-sm text-foreground">{subject.repo}</span>
+        {publicSource ? (
+          <a href={publicSource.url} className="text-sm text-foreground underline underline-offset-2">
+            {subject.repo}
+          </a>
+        ) : (
+          <span className="text-sm text-foreground">{subject.repo}</span>
+        )}
         {commitHref ? (
           <a href={commitHref} className="underline underline-offset-2 hover:text-foreground">
             commit {commitShort}

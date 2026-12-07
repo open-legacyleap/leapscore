@@ -1,6 +1,7 @@
 import Link from "next/link";
 
 import { DialGauge } from "@/components/dial-gauge";
+import { publicSampleSource } from "@/lib/sample-source";
 import { listSamples } from "@/lib/samples";
 import { tierForScore } from "@/lib/scoring";
 import { SOURCE_URL } from "@/lib/source-links";
@@ -9,6 +10,7 @@ export default function Home() {
   const [sample] = listSamples();
   const report = sample?.envelope.report;
   const suppressed = report?.headline.suppressed === true;
+  const source = sample ? publicSampleSource(sample.envelope.meta) : null;
 
   return (
     <section className="dot-grid">
@@ -61,7 +63,7 @@ export default function Home() {
           </div>
 
           <p className="max-w-2xl text-xs leading-relaxed text-faint">
-            Coverage, v1.1.0 (December 2026): up to 34 indicators have a
+            Coverage, v1.2.0 (December 2026): up to 34 indicators have a
             detector today, 28 on a local scan, out of 105. The rest are
             disclosed as not implemented — never scored as if they had run. The
             score is not a peer benchmark.
@@ -100,7 +102,9 @@ export default function Home() {
                   {suppressed
                     ? "This scan could not grade enough of the estate to publish a headline. That is a coverage limit, not a clean bill of health."
                     : `${report.headline.score}/100 — ${report.headline.tier}.`}{" "}
-                  A real scan of a checked-in synthetic legacy fixture, produced
+                  {source
+                    ? `A real scan of the public repository ${source.repo} at commit ${source.commitShort} — illustrative, not a verdict on the project — produced`
+                    : "A real scan of a checked-in synthetic legacy fixture, produced"}{" "}
                   by the shipped scanner (engine{" "}
                   {report.snapshot.engine_version}, rubric{" "}
                   {report.snapshot.rubric_version}). Coverage:{" "}

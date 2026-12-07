@@ -1,6 +1,6 @@
 /** report-identity 5.1–5.8 — the identity card on the site: contents, placement,
  * commit forms, sample marker, and absent/suppressed degradation.
- * The committed sample is a real v1.1.0 scan of the checked-in synthetic Maven
+ * The committed sample is a real v1.2.0 scan of the checked-in synthetic Maven
  * fixture, so every value below is read from that envelope. */
 import { describe, it, expect } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -28,8 +28,8 @@ describe("5.1 the card renders the sealed block through the contract helpers", (
   it("states subject, shape, size, and stack from the sealed scan", () => {
     const html = cardHtml(fixture);
     expect(html).toContain("maven-multi-module");
-    expect(html).toContain("commit 531596f");
-    expect(html).toContain("2026-12-05T17:26:47.511Z");
+    expect(html).toContain("commit 1c00d33");
+    expect(html).toContain("2026-12-06T10:52:31.284Z");
     // Size: measured counts and a measured line magnitude (no approximation marker).
     expect(html).toContain("10");
     expect(html).toContain("30");
@@ -120,7 +120,7 @@ describe("7.1 the committed sample's identity is the sealed one", () => {
   it("the fixture's identity subject is the scanned directory name", () => {
     expect(fixture.identity?.subject.repo).toBe(fixture.snapshot.repo);
     expect(fixture.identity?.subject.repo).toBe("maven-multi-module");
-    expect(fixture.identity?.subject.commit).toBe("531596fe00cb984cc4417e7028d4cbe95f9154cf");
+    expect(fixture.identity?.subject.commit).toBe("1c00d334386384ae66c3bc8473dce3fa1d49e756");
   });
 
   it("the fixture block typechecks as a ReportIdentity", async () => {
@@ -138,7 +138,7 @@ describe("5.5 / 5.6 / 5.7 sample, absent block, and suppression", () => {
     const html = cardHtml(fixture);
     const card = html.slice(html.indexOf('data-testid="identity-card"'));
     expect(card).toMatch(/Illustrative sample/);
-    expect(card.indexOf("Illustrative sample")).toBeLessThan(card.indexOf("commit 531596f"));
+    expect(card.indexOf("Illustrative sample")).toBeLessThan(card.indexOf("commit 1c00d33"));
   });
 
   it("renders no card and no error for a pre-change envelope", () => {

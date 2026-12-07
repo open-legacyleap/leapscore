@@ -1,13 +1,14 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
+import { publicSampleSource } from "@/lib/sample-source";
 import { listSamples } from "@/lib/samples";
 import { publicTierLabel } from "@/lib/scoring";
 
 export const metadata: Metadata = {
   title: "Illustrative samples · LeapScore",
   description:
-    "Committed sealed envelopes from real scans of checked-in synthetic fixtures — illustrative, not a store of visitor scans.",
+    "Committed sealed envelopes from real scans of checked-in synthetic fixtures and public repositories — illustrative, not a verdict on any project and not a store of visitor scans.",
 };
 
 function coverageLine(coverage: {
@@ -52,8 +53,10 @@ export default function SamplesPage() {
           </h1>
           <p className="mt-1 max-w-2xl text-xs text-faint">
             A set of committed sealed envelopes from real scans of checked-in
-            synthetic fixtures. They are illustrative, not a store of visitor
-            scans; no repository is scanned to render this page.
+            synthetic fixtures and public repositories. Each public-repository
+            sample names the repository and the commit that was scanned. They
+            are illustrative, not a verdict on any project and not a store of
+            visitor scans; no repository is scanned to render this page.
           </p>
         </div>
         <Link
@@ -90,7 +93,8 @@ export default function SamplesPage() {
             </thead>
             <tbody className="divide-y divide-hairline">
               {samples.map((sample) => {
-                const { report } = sample.envelope;
+                const { report, meta } = sample.envelope;
+                const source = publicSampleSource(meta);
                 const tier =
                   publicTierLabel(report.headline.tier) ?? report.headline.tier;
                 return (
@@ -105,6 +109,27 @@ export default function SamplesPage() {
                       >
                         {report.snapshot.repo}
                       </Link>
+                      {source ? (
+                        <span className="mt-1 block font-mono text-[11px] text-faint">
+                          <a
+                            href={source.url}
+                            className="underline underline-offset-2 hover:text-foreground"
+                          >
+                            {source.repo} on GitHub
+                          </a>
+                          {" · "}
+                          {source.commitUrl ? (
+                            <a
+                              href={source.commitUrl}
+                              className="underline underline-offset-2 hover:text-foreground"
+                            >
+                              commit {source.commitShort}
+                            </a>
+                          ) : (
+                            <span>commit {source.commitShort}</span>
+                          )}
+                        </span>
+                      ) : null}
                     </td>
                     <td className="px-3 py-2 font-mono tabular-nums">
                       {suppressed(report)

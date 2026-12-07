@@ -67,7 +67,7 @@ Regression references for every fix are the 2026-12-06 trial scans (design.md, E
 ## 8. Version, bundle and rubric regeneration
 
 - [x] 8.1 Bump `RULE_PACK_VERSION` to `1.1` and the engine version to the next minor per `docs/releases/` runbook (design D12). Verify `npm run release:guard` is consistent and SEC-11/12/13 bases print `v1.1`.
-- [ ] 8.2 Run `npm run compile:rubric` and `npm run build:cli`. Verify `npm run check:rubric-consistency`, `npm run check:dist` and `npm test` pass.
+- [x] 8.2 Run `npm run compile:rubric` and `npm run build:cli`. Verify `npm run check:rubric-consistency`, `npm run check:dist` and `npm test` pass.
 - [x] 8.3 Re-scan the 2026-12-06 reference clones (dvpwa, govwa, VAmPI, WebGoat, juice-shop, age, oqs-demos) with the rebuilt bundle. Verify each "After" column of the design.md Evidence table holds, and record any divergence in this file before continuing.
   - **Re-scan result (2026-12-06, bundle engine 1.2.0, rule pack 1.1, fresh shallow clones):** defects 1, 2, 3, 4a, 4b, 5, 7, 8, 9 and 10 hold. WebGoat's worst SEC-12 finding is the Red `broken-hash` at `HashingAssignment.java:39`; dvpwa `sqli/dao/user.py:41` and govwa `user/user.go:160` score SEC-12 0; VAmPI lists `PyJWT@2.6.0=none`, config-selected false, SEC-13 1; oqs-demos has no P-256 finding (SEC-12 3, SEC-11 2 from `haproxy.cfg` ECDHE cipher list); WebGoat and juice-shop emit no `node` runtime row.
   - **Divergence, defect 6 (age): the "After" does not hold on age.** SEC-11 is 1 with X25519×12 still counted, all non-core: `x25519.go` (4, a genuinely classical recipient), `agessh/agessh.go` (6), and `plugin/encode.go` (2). `pq.go` has no X25519 call site, because age's hybrid goes through `hpke.MLKEM768X25519()`. In `plugin/encode.go`, `EncodeHybridRecipient` calls `ecdh.X25519()` next to `crypto/mlkem`, but names the construction only as `MLKEM768-X25519` in a comment and `EncodeHybridRecipient`, neither of which is in the D7 identifier set. Nothing was changed for this: widening the identifier set (for example hyphenated `MLKEM768-X25519` or `Hybrid` names) is outside D7 as written and needs a decision. Circl was not re-scanned.
@@ -75,24 +75,31 @@ Regression references for every fix are the 2026-12-06 trial scans (design.md, E
 
 ## 9. Public-repository samples
 
-- [ ] 9.1 Confirm `report.sample` is outside `score_fingerprint` and is not read by any score rendering. Verify with a test that toggling it leaves the fingerprint unchanged.
-- [ ] 9.2 Seal remote scans, one at a time and without a token, using `--repo <owner/repo> --engine-ref <this commit>`, for `juice-shop/juice-shop`, `digininja/DVWA`, `OWASP/wrongsecrets`, `open-quantum-safe/oqs-demos` and `rosenpass/rosenpass` (design D13). Set `report.sample: true` and commit each as `apps/site/lib/samples/<owner>__<repo>.json`. Verify every envelope's `engine_version`/`engineSha7` matches the rebuilt engine and `meta.repoUrl` is the GitHub URL.
-- [ ] 9.3 Add a grade-spread test over the committed set (SEC-12 0–3, SEC-11 0, 3 and one of 1/2, all graded, SEC-13 not a single grade), per the sample-reports spec. If it fails, swap a sample from the D14 replacement pool and record the swap here. Verify the test passes.
-- [ ] 9.4 Re-seal `maven-multi-module.json` with the rebuilt engine and update the identity-card pins. Verify `apps/site` tests pass.
-- [ ] 9.5 Render the repository link and short scanned commit on the gallery row and the identity card for public-repository samples, and keep the illustrative label before the first score. Verify site tests assert the link, commit and label order for `juice-shop__juice-shop`.
-- [ ] 9.6 Replace the "real scans of checked-in synthetic fixtures" copy and the metadata description in `apps/site/app/samples/page.tsx` with copy naming both fixtures and public repositories. Verify a site test asserts the new copy and that `npm run build` (site) produces every `/samples/<slug>` page.
+- [x] 9.1 Confirm `report.sample` is outside `score_fingerprint` and is not read by any score rendering. Verify with a test that toggling it leaves the fingerprint unchanged.
+- [x] 9.2 Seal remote scans, one at a time and without a token, using `--repo <owner/repo> --engine-ref <this commit>`, for `juice-shop/juice-shop`, `digininja/DVWA`, `OWASP/wrongsecrets`, `open-quantum-safe/oqs-demos` and `rosenpass/rosenpass` (design D13). Set `report.sample: true` and commit each as `apps/site/lib/samples/<owner>__<repo>.json`. Verify every envelope's `engine_version`/`engineSha7` matches the rebuilt engine and `meta.repoUrl` is the GitHub URL.
+  - Sealed 2026-12-06 with the rebuilt bundle (engine 1.2.0, `engineSha7` `1c00d33`), remote, one at a time, no token. Every envelope's `meta.repoUrl` is the GitHub URL. Scanned commits: `juice-shop/juice-shop` `bbcf269`, `digininja/DVWA` `502ac15`, `OWASP/wrongsecrets` `a83ae1b`, `rosenpass/rosenpass` `e8356f6`, `FiloSottile/age` `27282b6`.
+  - File names are lowercased (`digininja__dvwa.json`, `owasp__wrongsecrets.json`): the site's slug rule is lowercase kebab-case and GitHub names are case-insensitive. The rule now also accepts one `__` between owner and repo.
+  - `open-quantum-safe/oqs-demos` was sealed too (SEC-11 2, SEC-12 3, SEC-13 2) and then swapped out; see 9.3.
+- [x] 9.3 Add a grade-spread test over the committed set (SEC-12 0–3, SEC-11 0, 3 and one of 1/2, all graded, SEC-13 not a single grade), per the sample-reports spec. If it fails, swap a sample from the D14 replacement pool and record the swap here. Verify the test passes.
+  - **Swap (D14):** `open-quantum-safe/oqs-demos` no longer shows its intended SEC-12 = 2 (the P-256 finding on the hybrid group line is gone, so it scores SEC-12 3), and no committed sample then showed SEC-12 = 2. Replaced by `FiloSottile/age`, the first repository in the D14 pool (SEC-11 1, SEC-12 2, SEC-13 1). Final set: juice-shop 0/0/1, DVWA 3/0/1, wrongsecrets 2/1/1, age 1/2/1, rosenpass 3/3/1, maven-multi-module 3/3/2 (SEC-11/SEC-12/SEC-13).
+  - The age page shows SEC-11 = 1 with X25519 still counted; see the 8.3 divergence.
+- [x] 9.4 Re-seal `maven-multi-module.json` with the rebuilt engine and update the identity-card pins. Verify `apps/site` tests pass.
+  - Re-sealed locally with `--strict --engine-ref 1c00d33` (engine 1.2.0, scanned commit `1c00d33`); the identity-card and score-consistency pins follow. Headline score is unchanged at 10.9.
+- [x] 9.5 Render the repository link and short scanned commit on the gallery row and the identity card for public-repository samples, and keep the illustrative label before the first score. Verify site tests assert the link, commit and label order for `juice-shop__juice-shop`.
+- [x] 9.6 Replace the "real scans of checked-in synthetic fixtures" copy and the metadata description in `apps/site/app/samples/page.tsx` with copy naming both fixtures and public repositories. Verify a site test asserts the new copy and that `npm run build` (site) produces every `/samples/<slug>` page.
+  - Also updated the homepage sample line and the coverage-claim version (1.2.0), which the build asserts against the generated manifest.
 - [ ] 9.7 Maintainer review: open each new sample page in the built site and confirm it reads as illustrative and does not read as a verdict on the project. Record the decision per sample here, and swap any rejected sample from the D14 pool (re-run 9.3).
 
 ## 10. Release notes and integration
 
-- [ ] 10.1 Add release notes under `docs/releases/` covering:
+- [x] 10.1 Add release notes under `docs/releases/` covering:
   - the SEC-11/12/13 grade movement and the reason for each (defects 1–10);
   - the ECOS change for root `requirements.txt` repositories;
   - the new snapshot and rule-pack versions;
   - the new samples.
 
   Verify `npm run check:documentation-structure` passes.
-- [ ] 10.2 Run `npm run release:gates`. Verify every check, the bundle-parity check and all workspace suites pass.
+- [x] 10.2 Run `npm run release:gates`. Verify every check, the bundle-parity check and all workspace suites pass.
 
 ## Workflow follow-up
 
