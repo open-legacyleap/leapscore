@@ -63,7 +63,7 @@ export default function Home() {
           </div>
 
           <p className="max-w-2xl text-xs leading-relaxed text-faint">
-            Coverage, v1.2.0 (December 2026): up to 34 indicators have a
+            Coverage, v1.2.1 (December 2026): up to 34 indicators have a
             detector today, 28 on a local scan, out of 105. The rest are
             disclosed as not implemented — never scored as if they had run. The
             score is not a peer benchmark.

@@ -14,7 +14,7 @@ import {
 } from "./generated/coverage";
 
 /** The engine version this copy was written for. Asserted against the manifest. */
-export const COVERAGE_CLAIM_VERSION = "1.2.0";
+export const COVERAGE_CLAIM_VERSION = "1.2.1";
 
 /** The release date this copy was written for. The one hand-maintained token. */
 export const COVERAGE_CLAIM_DATE = "5 Dec 2026";
