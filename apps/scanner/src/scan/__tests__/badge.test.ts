@@ -169,7 +169,7 @@ describe('3.2 the citation link is not a campaign link', () => {
     for (const text of [snippet.markdown, snippet.html, vm.permalink]) {
       expect(text).not.toContain('utm_campaign');
       expect(text).not.toContain('band=');
-      expect(text).not.toContain('/assessment');
+      expect(text).not.toContain('legacy-codebase-assessment');
     }
     expect(new URL(vm.permalink).pathname).toBe('/reports/acme__api__a3f9c1__20261031T091200Z');
   });

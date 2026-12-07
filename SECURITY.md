@@ -52,8 +52,7 @@ No bug bounty is offered, and no response SLA is promised for non-security issue
 - the scanner package and CLI (`leapscore-scan`): local scan, `--repo` remote scan,
   `--strict` offline mode, report and badge emission;
 - the GitHub Action (`action/`) and its checkout-first runner;
-- the public site (`apps/site`) at <https://leapscore.dev>, including the assessment
-  route and report rendering.
+- the public site (`apps/site`) at <https://leapscore.dev>, including report rendering.
 
 **Out of scope:**
 

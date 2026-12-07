@@ -20,7 +20,7 @@ The header SHALL render the brand mark, without an "engine: coming" pill, and SH
 
 ### Requirement: Header roster and responsive rows
 
-The header SHALL render exactly five navigation targets: three reading links — `Samples`, `Method`, `Rubric` — in that order, and two utilities: `GitHub`, a static anchor to the public repository, and `$0 Assessment`, a link to the site's `/assessment` document. The header SHALL NOT render a `Stacks` entry and SHALL NOT link any path to `/stacks`.
+The header SHALL render exactly five navigation targets: three reading links — `Samples`, `Method`, `Rubric` — in that order, and two utilities: `GitHub`, a static anchor to the public repository, and `$0 Assessment`, an external link to `https://www.legacyleap.ai/legacy-codebase-assessment` taken from the shared contract constant. The header SHALL NOT render a `Stacks` entry and SHALL NOT link any path to `/stacks`, and SHALL NOT link to a site-hosted `/assessment` route.
 
 Every header link SHALL use the same plain muted treatment. No header link SHALL be rendered as a bordered, filled, or pill-shaped call to action.
 
@@ -39,7 +39,7 @@ The three reading links SHALL form one navigation group and the two utilities SH
 #### Scenario: The assessment link is the site route and carries no campaign
 
 - **WHEN** a visitor follows `$0 Assessment`
-- **THEN** the link resolves to the exported `/assessment` document under the configured base path, with no query parameters
+- **THEN** the link's `href` is exactly `https://www.legacyleap.ai/legacy-codebase-assessment`, with no query parameters and no site-internal `/assessment` target
 
 #### Scenario: The stacks entry is gone
 

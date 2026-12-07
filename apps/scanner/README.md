@@ -147,5 +147,5 @@ machine. Allowlisted hosts receive only registry/package identifiers and
 version strings via `GET` — never source, paths, or repo names.
 
 The only telemetry is the click on the tracked assessment URL
-(`utm_campaign=cli-scan-v1&band=<band>`) printed once on stdout and rendered in
+(`https://www.legacyleap.ai/legacy-codebase-assessment?utm_campaign=cli-scan-v1&band=<band>`) printed once on stdout and rendered in
 HTML/Markdown.
