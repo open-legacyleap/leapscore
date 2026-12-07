@@ -30,6 +30,7 @@
     "check:site-boundary": "tsx tooling/checks/site-boundary.ts",
     "check:stack-coverage": "tsx tooling/checks/stack-coverage.ts",
     "check:surface-boundary": "tsx tooling/checks/surface-boundary.ts",
+    "check:release-notes": "tsx tooling/scripts/release-notes-check.ts",
     "compile:rubric": "tsx tooling/scripts/compile-rubric.ts",
     "check:dist": "tsx tooling/checks/dist-freshness.ts",
     "release:guard": "tsx tooling/scripts/release-version-guard.ts",

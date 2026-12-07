@@ -74,10 +74,32 @@ The workflow then runs `verify` (every `check:*`, bundle parity, all workspace s
 checkout, scans a fixture offline, asserts `engine_version` and the exit codes), and
 `finalize` (moves `v<major>` only after publish and smoke both succeed).
 
+## Release notes gate
+
+Every release needs maintainer-written notes at `docs/releases/<version>.md`.
+`npm run check:release-notes [-- X.Y.Z]` (defaulting to the `apps/scanner/package.json`
+version) is a `check:*` script, so it runs inside `npm run release:gates`, on a dry run, and
+on a tag push. It fails, naming the path and the missing item, unless the notes:
+
+- exist for that exact version;
+- are not draft: no blockquote starting `> Draft` and no title ending `(draft)`;
+- open with a `# ` title and carry a bold `**Headline: ...` line;
+- state score impact: a `## Score impact` section that says scores or `score_fingerprint`
+  values move, or says `No scoring change`.
+
+The check is structural; prose quality stays with review. There is no generated-notes
+fallback: missing notes fail the publish job before anything is published.
+
+**Do not hand-write release evidence.** The publish job appends a footer to the GitHub
+release body: package version, tarball SHA256 (equal to `SHA256SUMS`), tag commit and the
+npm provenance reference. Notes written after this change omit a "Release evidence" section;
+already-released notes are left as they are.
+
 ## Dry run
 
 Run the **Release** workflow from the Actions UI with `workflow_dispatch`. It runs the same
-gates and packs the same tarball, and never publishes. Leave `version` empty to use
+gates (including the release-notes gate, so unready notes fail here, before any tag) and packs
+the same tarball, and never publishes. Leave `version` empty to use
 `apps/scanner/package.json`, or set it to exercise a specific version.
 
 ## Smoke an already-published version

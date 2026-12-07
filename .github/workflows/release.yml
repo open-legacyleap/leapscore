@@ -135,6 +135,28 @@ jobs:
           ( cd dist-release && sha256sum -c ../SHA256SUMS )
           echo "TGZ=$TGZ" >> "$GITHUB_ENV"
 
+      # Re-check the notes here so a re-run of this job cannot bypass the verify gate, and
+      # assemble the release body (notes + workflow-written evidence footer) before anything
+      # is published. Missing or unready notes fail the release with nothing published.
+      - name: Check the release notes and assemble the release body
+        env:
+          VERSION: ${{ needs.verify.outputs.version }}
+        run: |
+          set -euo pipefail
+          npm ci --ignore-scripts
+          ./node_modules/.bin/tsx tooling/scripts/release-notes-check.ts "$VERSION"
+          SHA256="$(cut -d' ' -f1 SHA256SUMS)"
+          {
+            cat "docs/releases/${VERSION}.md"
+            printf '\n---\n\n## Release evidence\n\n'
+            printf -- '- package version: leapscore-scan@%s\n' "$VERSION"
+            printf -- '- tarball SHA256: %s\n' "$SHA256"
+            printf -- '- tag commit: %s\n' "$GITHUB_SHA"
+            printf -- '- provenance: <https://registry.npmjs.org/-/npm/v1/attestations/leapscore-scan@%s>\n' "$VERSION"
+          } > RELEASE_BODY.md
+          echo "RELEASE_BODY.md:"
+          cat RELEASE_BODY.md
+
       - name: Publish to npm with provenance
         env:
           VERSION: ${{ needs.verify.outputs.version }}
@@ -149,15 +171,11 @@ jobs:
           VERSION: ${{ needs.verify.outputs.version }}
         run: |
           set -euo pipefail
-          if [ -f "docs/releases/${VERSION}.md" ]; then
-            NOTES=(--notes-file "docs/releases/${VERSION}.md")
-          else
-            NOTES=(--generate-notes)
-          fi
+          test -f RELEASE_BODY.md || { echo "release: RELEASE_BODY.md was not assembled" >&2; exit 1; }
           gh release create "v${VERSION}" "$TGZ" SHA256SUMS \
             --verify-tag \
             --title "LeapScore ${VERSION}" \
-            "${NOTES[@]}"
+            --notes-file RELEASE_BODY.md
 
   smoke:
     name: Install and scan from the registry

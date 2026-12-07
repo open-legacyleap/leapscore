@@ -43,7 +43,7 @@ tooling/checks/        detector-isolation · site-boundary · surface-boundary �
                        dist-freshness · package-publish · schemas · documentation-structure
 tooling/scripts/       compile-rubric (canonical → rubric.json + generated rubric.ts
                        + generated sheets/*; --check is the CI gate) · refresh-snapshots ·
-                       snapshot-data · release-version-guard · release-gates
+                       snapshot-data · release-version-guard · release-notes-check · release-gates
 tooling/lib/           rubric-catalog (the one derivation of the category table from the
                        tree; imported by the compiler and the structure check)
 ```
@@ -57,6 +57,7 @@ Root `package.json` workspaces: `apps/*`, `packages/*`, `action`. Run `npm run c
 - `npm test` — run workspace Vitest suites; `npm run lint` — run workspace lint/type checks.
 - `npm run release:gates` — every `check:*` command, bundle parity, and the workspace suites, in the order the release workflow runs them (locally reproducible).
 - `npm run release:guard -- vX.Y.Z` — fail unless the tag and `apps/scanner/package.json` version agree.
+- `npm run check:release-notes [-- X.Y.Z]` — fail unless `docs/releases/<version>.md` exists, is not draft, has a `**Headline:` line, and states score impact (part of `release:gates`; publish never falls back to generated notes, and the workflow appends the evidence footer).
 - Run repository boundary checks from the root; every documented command must resolve after a clean install.
 
 ## Implementation status (read this before "planning only" notes elsewhere)
@@ -67,7 +68,7 @@ Root `package.json` workspaces: `apps/*`, `packages/*`, `action`. Run `npm run c
 - **Terminal scoring is shared:** `src/scan/scoring/seal.ts` (`sealScan`) is the single composer for both the HTTP service and the CLI — score (frozen denominator by default), gates incl. the kill-switch cap, coverage, top blockers, derived next-band path, provenance manifest, `score_fingerprint`, `runId`.
 - **Presentation:** the site is a server-free static export and never executes a scan. `/samples` lists committed sealed envelopes and `/samples/[slug]` pre-renders one from the committed set; there is no live-scan surface, no run history, and no request-time filesystem read. `/methodology` and `/product` are forwarding documents, because the static host serves no redirects.
 - **Surfacing is a separate app:** `apps/surface` turns a sealed envelope into labeled issues, warn-only, with its own token (`SURFACE_TOKEN`) so the scanner keeps `contents:read` only.
-- **Release surface live:** the scanner publishes as the unscoped npm package `leapscore-scan` (package name = command name, so `npx leapscore-scan` needs no `-p`); `1.0.0` is the first public version and is stamped into the bundle, so the sealed `engine_version` equals the installed package version. The Action metadata is the single root `action.yml` (`runs.main: action/dist/index.js`, `using: node24`), so consumers write `uses: open-legacyleap/leapscore@v1`. `.github/workflows/release.yml` runs on `vX.Y.Z` tags: verify (every `check:*`, bundle parity, all suites, one `npm pack`) → publish (the exact tarball with OIDC provenance, the GitHub release + `SHA256SUMS`) → smoke (registry install, offline fixture scan) → move the major tag. `docs/releases/` carries the runbook and release notes.
+- **Release surface live:** the scanner publishes as the unscoped npm package `leapscore-scan` (package name = command name, so `npx leapscore-scan` needs no `-p`); `1.0.0` is the first public version and is stamped into the bundle, so the sealed `engine_version` equals the installed package version. The Action metadata is the single root `action.yml` (`runs.main: action/dist/index.js`, `using: node24`), so consumers write `uses: open-legacyleap/leapscore@v1`. `.github/workflows/release.yml` runs on `vX.Y.Z` tags: verify (every `check:*`, bundle parity, all suites, one `npm pack`) → publish (the exact tarball with OIDC provenance, the GitHub release + `SHA256SUMS`) → smoke (registry install, offline fixture scan) → move the major tag. `docs/releases/` carries the runbook and release notes; the release body is the version's notes plus a workflow-written evidence footer, and the `check:release-notes` gate blocks missing, draft or score-impact-less notes.
 - **Decisions live in `openspec/`:** `openspec/changes/*` + `openspec/specs/*` carry everything built after the MVP (unified budget, deterministic scoring, measurement honesty, offline snapshots, legacy stacks, band path, baseline diff, score badge, release packaging, release publication). Superseded planning material survives only in git history.
 
 ## Live doc trees
