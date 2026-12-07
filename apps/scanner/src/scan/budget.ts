@@ -86,6 +86,8 @@ export const INDICATOR_BUDGET_CLASS: Record<string, string> = {
   'DATA-01': 'fast',
   'ECOS-06': 'fast', 'ECOS-08': 'fast',
   'SEC-09': 'fast', 'SEC-10': 'fast',
+  // Cryptographic posture — one shared crypto walk
+  'SEC-11': 'fast', 'SEC-12': 'fast', 'SEC-13': 'fast',
   'DOCS-08': 'api-budgeted',
 };
 

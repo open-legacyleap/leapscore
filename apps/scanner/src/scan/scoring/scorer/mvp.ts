@@ -481,6 +481,88 @@ function reasonSec10(score: number, f: Record<string, unknown>): string {
   return `Single class ${classes} — per SEC-10 Yellow: advisory-only gate — score 1.`;
 }
 
+// ── Cryptographic posture (SEC-11/12/13). Facts carry `truncated_counted`: a walk
+// that left a core/non-core file unread never yields the top grade. ──
+function scoreSec11(f: Record<string, unknown>): number {
+  // Green: no counted classical-only use. A hybrid TLS group already drops the
+  // classical groups of that config (crypto walk), so "every key-exchange path
+  // is hybrid/PQC" lands here too; PQC adoption alone does not.
+  const counted = Number(f.vulnerable_counted ?? 0);
+  const core = Number(f.vulnerable_core ?? 0);
+  const pqc = ((f.pqc_adoption as unknown[]) ?? []).length > 0;
+  const hybrid = (f.hybrid_kex as boolean) ?? false;
+  if (counted === 0) return (f.truncated_counted as boolean) ? 2 : 3;
+  if (core === 0) return 2;
+  return pqc || hybrid ? 1 : 0;
+}
+function reasonSec11(score: number, f: Record<string, unknown>): string {
+  const by = Object.entries((f.by_algorithm as Record<string, number>) ?? {}).map(([k, v]) => `${k}×${v}`).join(', ') || 'none';
+  const first = ((f.findings as Array<{ file?: string; line?: number; path_class?: string }>) ?? [])[0];
+  const at = first ? ` (first: ${first.file}:${first.line}, ${first.path_class})` : '';
+  const trunc = (f.truncated_counted as boolean) ? '; walk truncated — top grade withheld' : '';
+  if (score === 3) return `No classical-only asymmetric use counted${(f.hybrid_kex as boolean) ? '; key exchange hybrid/PQC' : ''} — per SEC-11 Green: none found in source (not proof of quantum safety) — score 3.`;
+  if (score === 2) return `Quantum-vulnerable use ${by}${at} confined to non-core paths${trunc} — per SEC-11 Yellow — score 2.`;
+  if (score === 1) return `Quantum-vulnerable use ${by} on core paths${at}; PQC/hybrid adopted elsewhere — per SEC-11 Yellow — score 1.`;
+  return `Quantum-vulnerable use ${by} on core paths${at}; no PQC/hybrid use — per SEC-11 Red — score 0.`;
+}
+
+function scoreSec12(f: Record<string, unknown>): number {
+  const redCore = Number(f.red_core ?? 0);
+  const red = Number(f.red_counted ?? 0);
+  const yellow = Number(f.yellow_counted ?? 0);
+  const discounted = Number(f.discounted ?? 0);
+  if (red + yellow + discounted === 0) return (f.truncated_counted as boolean) ? 2 : 3;
+  if (redCore > 0) return 0;
+  if (red > 0) return 1;
+  return 2; // Yellow-only, or findings only in discounted paths (never below 2)
+}
+function reasonSec12(score: number, f: Record<string, unknown>): string {
+  const worst = ((f.findings as Array<{ kind?: string; file?: string; line?: number }>) ?? [])[0];
+  const w = worst ? `; worst ${worst.kind} at ${worst.file}:${worst.line}` : '';
+  const counts = `red ${f.red_counted ?? 0} (core ${f.red_core ?? 0}), yellow ${f.yellow_counted ?? 0}, discounted ${f.discounted ?? 0}`;
+  if (score === 3) return `No weak or legacy primitives found by rule pack v${f.rule_pack_version} across ${(f.ecosystems_detected as string[] ?? []).join(', ') || 'detected ecosystems'} — per SEC-12 Green — score 3 (estimated).`;
+  if (score === 2) return `${counts}${w} — per SEC-12 Yellow: CNSA-strength or discounted-path findings only — score 2 (estimated).`;
+  if (score === 1) return `${counts}${w} — per SEC-12: Red primitives outside core paths — score 1 (estimated).`;
+  return `${counts}${w} — per SEC-12 Red: broken primitive on a core path — score 0 (estimated).`;
+}
+
+type Sec13Lib = { package?: string; version?: string | null; pqc_path?: string; pqc_min_version?: string | null };
+function sec13Props(f: Record<string, unknown>) {
+  const libs = (f.libraries as Sec13Lib[]) ?? [];
+  const direct = Number(f.direct_call_files ?? 0);
+  const core = Number(f.direct_call_files_core ?? 0);
+  const centralizedMax = Number(f.centralized_max_files ?? 3);
+  const scatteredMin = Number(f.scattered_min_files ?? 6);
+  const centralized = direct <= centralizedMax;
+  const config = (f.config_selected_algorithms as boolean) ?? false;
+  // No crypto libraries and no direct calls: nothing to migrate (vacuously ready).
+  const libsReady = libs.length > 0 ? libs.every((l) => l.pqc_path === 'ready') : direct === 0;
+  const scattered = direct >= scatteredMin && core > 0;
+  // No *known* PQC path: the snapshot says none, or the library is absent from it.
+  // An undeclared version of a listed library (pqc_min_version known) has a path —
+  // it fails libs_ready but does not drive the Red end.
+  const noPath = libs.some((l) => l.pqc_path === 'none' || (l.pqc_path === 'unknown' && !l.pqc_min_version));
+  const cbom = (f.cbom_present as boolean) ?? false;
+  return { libs, direct, core, centralized, config, libsReady, scattered, noPath, cbom };
+}
+function scoreSec13(f: Record<string, unknown>): number {
+  const p = sec13Props(f);
+  if (p.centralized && p.config && p.libsReady) return (f.truncated_counted as boolean) ? 2 : 3;
+  if (p.scattered && p.noPath) return 0;
+  const held = [p.centralized, p.config, p.libsReady].filter(Boolean).length;
+  if (held >= 2 || (p.cbom && held >= 1)) return 2;
+  return 1;
+}
+function reasonSec13(score: number, f: Record<string, unknown>): string {
+  const p = sec13Props(f);
+  const libs = p.libs.slice(0, 4).map((l) => `${l.package}@${l.version ?? '?'}=${l.pqc_path}`).join(', ') || 'no crypto libraries';
+  const state = `${p.direct} direct-call files (${p.core} core); config-selected=${p.config}; libraries ${libs}; CBOM=${p.cbom}; snapshot ${f.snapshot_version}`;
+  if (score === 3) return `${state} — per SEC-13 Green: centralized, configuration-selected, PQC-capable libraries — score 3 (estimated).`;
+  if (score === 0) return `${state} — per SEC-13 Red: direct calls scattered across core paths on a library with no known PQC path — score 0 (estimated).`;
+  if (score === 2) return `${state} — per SEC-13 Yellow: most agility properties hold — score 2 (estimated).`;
+  return `${state} — per SEC-13 Yellow: limited agility — score 1 (estimated).`;
+}
+
 const TRANCHE_SCORERS: Record<string, (f: Record<string, unknown>) => number> = {
   'ECOS-01': scoreEcos01,
   'ECOS-02': scoreEcos02,
@@ -504,6 +586,9 @@ const TRANCHE_SCORERS: Record<string, (f: Record<string, unknown>) => number> = 
   'ECOS-08': scoreEcos08,
   'SEC-09': scoreSec09,
   'SEC-10': scoreSec10,
+  'SEC-11': scoreSec11,
+  'SEC-12': scoreSec12,
+  'SEC-13': scoreSec13,
 };
 const TRANCHE_REASONS: Record<string, (score: number, f: Record<string, unknown>) => string> = {
   'ECOS-01': reasonEcos01,
@@ -528,6 +613,9 @@ const TRANCHE_REASONS: Record<string, (score: number, f: Record<string, unknown>
   'ECOS-08': reasonEcos08,
   'SEC-09': reasonSec09,
   'SEC-10': reasonSec10,
+  'SEC-11': reasonSec11,
+  'SEC-12': reasonSec12,
+  'SEC-13': reasonSec13,
 };
 
 /** Clamp applied when a detector declares `measurement.status === 'estimated'`
@@ -546,7 +634,9 @@ const ESTIMATED_CLAMP: Record<string, [number, number]> = {
 
 const MVP_IDS = ['VEL-06','VEL-09','VEL-08','VEL-10','SEC-07','TEST-08','ECOS-01','ECOS-02','ECOS-03','ECOS-05','ECOS-07','SEC-01','SEC-06','SEC-02','ARCH-01','ARCH-08','ARCH-05','TEST-03','TEST-05'];
 export const TRANCHE_A_IDS = ['DOCS-01','DOCS-03','DOCS-04','DOCS-08','DOCS-09','PERF-02','PERF-06','DATA-01','ECOS-06','ECOS-08','SEC-09','SEC-10'];
-export const ALL_MEASURED_IDS = [...MVP_IDS, ...TRANCHE_A_IDS];
+/** Cryptographic posture (add-pqc-readiness-indicators). No gate hooks. */
+export const CRYPTO_IDS = ['SEC-11','SEC-12','SEC-13'];
+export const ALL_MEASURED_IDS = [...MVP_IDS, ...TRANCHE_A_IDS, ...CRYPTO_IDS];
 
 /** Coverage floor for headline suppression (3.2): the headline is suppressed with
  * an `insufficient-signal` verdict when fewer than this fraction of requested
@@ -574,7 +664,7 @@ export function scoreMvp(facts: FactRecord[], opts: { archetype?: string; planeI
   const rawPhase1 = phase1Rows(facts.filter(f => ['VEL-06','VEL-09','VEL-08','VEL-10','SEC-07','TEST-08'].includes(f.detectorId)));
   const phase1 = rawPhase1.map(r => r.status === 'measured' ? { ...r, remediation: lookupRemediation(r.id) } as unknown as typeof r : r);
   // For remaining, create measured rows if fact exists and no error — include tranche A (31 total); tranche rows become unknown placeholders when not requested
-  const extraIds = [...MVP_IDS.slice(6), ...TRANCHE_A_IDS];
+  const extraIds = [...MVP_IDS.slice(6), ...TRANCHE_A_IDS, ...CRYPTO_IDS];
   const extraRows: ReturnType<typeof phase1Rows> = [];
   for (const id of extraIds) {
     const f = byId.get(id);
@@ -630,10 +720,10 @@ export function scoreMvp(facts: FactRecord[], opts: { archetype?: string; planeI
     }
     return r;
   });
-  // Expand to full 102 for coverage.not_implemented accounting (append stub rows for non-implemented indicators)
-  const allIds102 = (rubricData as unknown as { indicators: Array<{ id: string; category: string }> }).indicators.map(i => i.id);
+  // Expand to the full registry (105) for coverage.not_implemented accounting (append stub rows for non-implemented indicators)
+  const allRegistryIds = (rubricData as unknown as { indicators: Array<{ id: string; category: string }> }).indicators.map(i => i.id);
   const existingIds = new Set(allRowsWithApplicability.map(r => r.id));
-  const notImplementedStubs = allIds102.filter(id => !existingIds.has(id)).map(id => {
+  const notImplementedStubs = allRegistryIds.filter(id => !existingIds.has(id)).map(id => {
     const cat = lookupCategory(id);
     const name = lookupName(id);
     const effort = lookupEffort(id);
@@ -727,7 +817,7 @@ export function scoreMvp(facts: FactRecord[], opts: { archetype?: string; planeI
   const unknown = allRows.filter(r => r.status === 'unknown').length;
   // coverage over applicable + unknown (not including not_applicable/not_implemented in denominator, but we expose them)
   const totalApplicable = measured + estimated + unknown;
-  const coverage = { measured, estimated, unknown, not_applicable, not_implemented, measured_pct: `${Math.round(measured/(totalApplicable||1)*100)}%`, estimated_pct: `${Math.round(estimated/(totalApplicable||1)*100)}%`, unknown_pct: `${Math.round(unknown/(totalApplicable||1)*100)}%`, not_applicable_pct: `${Math.round(not_applicable/102*100)}%`, not_implemented_pct: `${Math.round(not_implemented/102*100)}%` };
+  const coverage = { measured, estimated, unknown, not_applicable, not_implemented, measured_pct: `${Math.round(measured/(totalApplicable||1)*100)}%`, estimated_pct: `${Math.round(estimated/(totalApplicable||1)*100)}%`, unknown_pct: `${Math.round(unknown/(totalApplicable||1)*100)}%`, not_applicable_pct: `${Math.round(not_applicable/allRegistryIds.length*100)}%`, not_implemented_pct: `${Math.round(not_implemented/allRegistryIds.length*100)}%` };
   const status = (measured === ALL_MEASURED_IDS.length || measured === MVP_IDS.length) ? 'complete' as const : 'degraded' as const;
   // Coverage floor (3.2, D6): fewer than half of requested rows measured **or
   // estimated** → suppress the headline with an explicit insufficient-signal

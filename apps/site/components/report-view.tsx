@@ -198,23 +198,23 @@ export function ReportView({
             <div className="mt-3 space-y-2">
               <div className="flex items-center justify-between text-sm">
                 <span className="flex items-center gap-2 text-muted"><span className="h-2 w-2 rounded-sm bg-white" /> Measured</span>
-                <span className="font-mono text-sm font-medium text-foreground">{report.coverage.measured} <span className="text-xs font-normal text-faint">/ 102</span></span>
+                <span className="font-mono text-sm font-medium text-foreground">{report.coverage.measured} <span className="text-xs font-normal text-faint">/ 105</span></span>
               </div>
               <div className="flex items-center justify-between text-sm">
                 <span className="flex items-center gap-2 text-muted"><span className="h-2 w-2 rounded-sm bg-amber-400" /> Estimated</span>
-                <span className="font-mono text-sm text-muted">{report.coverage.estimated} <span className="text-xs text-faint">/ 102</span></span>
+                <span className="font-mono text-sm text-muted">{report.coverage.estimated} <span className="text-xs text-faint">/ 105</span></span>
               </div>
               <div className="flex items-center justify-between text-sm">
                 <span className="flex items-center gap-2 text-muted"><span className="h-2 w-2 rounded-sm bg-zinc-500" /> Unknown</span>
-                <span className="font-mono text-sm text-muted">{report.coverage.unknown} <span className="text-xs text-faint">/ 102</span></span>
+                <span className="font-mono text-sm text-muted">{report.coverage.unknown} <span className="text-xs text-faint">/ 105</span></span>
               </div>
               <div className="flex items-center justify-between text-sm">
                 <span className="flex items-center gap-2 text-muted"><span className="h-2 w-2 rounded-sm bg-zinc-700 border border-zinc-600" /> Not applicable</span>
-                <span className="font-mono text-sm text-muted">{report.coverage.not_applicable} <span className="text-xs text-faint">/ 102</span></span>
+                <span className="font-mono text-sm text-muted">{report.coverage.not_applicable} <span className="text-xs text-faint">/ 105</span></span>
               </div>
               <div className="flex items-center justify-between text-sm">
                 <span className="flex items-center gap-2 text-muted"><span className="h-2 w-2 rounded-sm bg-transparent border border-dashed border-zinc-600" /> Not implemented</span>
-                <span className="font-mono text-sm text-muted">{report.coverage.not_implemented ?? 0} <span className="text-xs text-faint">/ 102</span></span>
+                <span className="font-mono text-sm text-muted">{report.coverage.not_implemented ?? 0} <span className="text-xs text-faint">/ 105</span></span>
               </div>
             </div>
           </div>

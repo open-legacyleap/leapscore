@@ -40,7 +40,7 @@ describe("committed sample set", () => {
     expect(samples).toHaveLength(1);
     expect(samples[0].slug).toBe("maven-multi-module");
     expect(samples[0].envelope.meta.repo).toBe("maven-multi-module");
-    expect(samples[0].envelope.report.headline.score).toBe(5.71);
+    expect(samples[0].envelope.report.headline.score).toBe(10.9);
     expect(samples[0].envelope.report.headline.tier).toBe("Critical");
     expect(Array.isArray(samples[0].envelope.trace)).toBe(true);
   });
@@ -150,7 +150,7 @@ describe("sample detail reuses the sealed report presentation", () => {
       }),
     );
     expect(html).toContain("Illustrative sample");
-    expect(html).toContain("5.71");
+    expect(html).toContain("10.9");
     expect(html).not.toContain('href="/reports');
   });
 

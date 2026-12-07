@@ -8,6 +8,7 @@
  */
 import eolJson from './snapshots/eol.json' with { type: 'json' };
 import advisoryJson from './snapshots/advisories.json' with { type: 'json' };
+import pqcJson from './snapshots/pqc.json' with { type: 'json' };
 
 export type EolCycle = { cycle: string; eol: string | null; latest?: string };
 
@@ -42,6 +43,18 @@ type AdvisoryDoc = {
 
 export const EOL_SNAPSHOT_VERSION: string = (eolJson as unknown as EolDoc).version;
 export const ADVISORY_SNAPSHOT_VERSION: string = (advisoryJson as unknown as AdvisoryDoc).version;
+
+export type PqcEntry = {
+  ecosystem: string;
+  package: string;
+  kind: 'library' | 'runtime';
+  pqc_min_version: string | null;
+  algorithms: string[];
+  source_url: string;
+  note?: string;
+};
+type PqcDoc = { version: string; generated_at: string; source: string; data_date: string; entries: PqcEntry[] };
+export const PQC_SNAPSHOT_VERSION: string = (pqcJson as unknown as PqcDoc).version;
 /** The datasets' documented selection rules, as shipped in their source field. */
 export const EOL_SNAPSHOT_SOURCE: string = (eolJson as unknown as EolDoc).source;
 export const ADVISORY_SNAPSHOT_SOURCE: string = (advisoryJson as unknown as AdvisoryDoc).source;
@@ -51,6 +64,7 @@ export function snapshotVersions(): Record<string, string> {
   return {
     'eol-snapshot': EOL_SNAPSHOT_VERSION,
     'advisory-snapshot': ADVISORY_SNAPSHOT_VERSION,
+    'pqc-snapshot': PQC_SNAPSHOT_VERSION,
   };
 }
 
@@ -237,4 +251,35 @@ export function advisoryAgeDays(published: string, scanMs: number): number | nul
   const t = tsOrNull(published);
   if (t == null) return null;
   return Math.round((scanMs - t) / DAY_MS);
+}
+
+/** PQC path of a crypto library/runtime (SEC-13, offline-data-snapshots):
+ * `ready` (version ≥ the snapshot's minimum PQC-capable version),
+ * `upgrade-required` (below it), `none` (the snapshot records no PQC release),
+ * `unknown` (no snapshot entry, or no resolved version) — never treated as ready. */
+export type PqcPath = 'ready' | 'upgrade-required' | 'none' | 'unknown';
+export type PqcResolution = { ecosystem: string; package: string; version: string | null; pqc_path: PqcPath; pqc_min_version: string | null; source_url?: string };
+
+/** The snapshot entry for a library, or `null` (caller → `pqc_path: unknown`). */
+export function lookupPqc(ecosystem: string, pkg: string): PqcEntry | null {
+  const doc = pqcJson as unknown as PqcDoc;
+  const eco = normalizeEcosystem(ecosystem);
+  const key = pkg.trim().toLowerCase();
+  return doc.entries.find((e) => normalizeEcosystem(e.ecosystem) === eco && e.package.toLowerCase() === key) ?? null;
+}
+
+/** Resolve a (library, locked version) against the PQC snapshot. Pure, offline. */
+export function resolvePqc(ecosystem: string, pkg: string, version: string | null): PqcResolution {
+  const entry = lookupPqc(ecosystem, pkg);
+  const base = { ecosystem: normalizeEcosystem(ecosystem), package: pkg, version };
+  if (!entry) return { ...base, pqc_path: 'unknown', pqc_min_version: null };
+  if (entry.pqc_min_version == null) return { ...base, pqc_path: 'none', pqc_min_version: null, source_url: entry.source_url };
+  if (!version) return { ...base, pqc_path: 'unknown', pqc_min_version: entry.pqc_min_version, source_url: entry.source_url };
+  const ready = cmpVersion(version, entry.pqc_min_version) >= 0;
+  return { ...base, pqc_path: ready ? 'ready' : 'upgrade-required', pqc_min_version: entry.pqc_min_version, source_url: entry.source_url };
+}
+
+/** Every snapshot entry for an ecosystem (the SEC-13 crypto-library allowlist). */
+export function pqcEntries(): readonly PqcEntry[] {
+  return (pqcJson as unknown as PqcDoc).entries;
 }

@@ -13,5 +13,5 @@
     "types": ["node"]
   },
   "include": ["src/**/*.ts", "bin/**/*.ts"],
-  "exclude": ["node_modules"]
+  "exclude": ["node_modules", "src/scan/__tests__/fixtures/**"]
 }

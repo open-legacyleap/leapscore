@@ -2,10 +2,10 @@
 // Proves the documentation tree's invariants:
 //   - docs/rubric/ holds exactly three layers (indicators/, model/, sheets/) plus its README;
 //   - ten category directories, contiguous 01–10, each with a charter and ≥1 indicator;
-//   - exactly 102 canonical indicator files under docs/rubric/indicators/<NN-slug>/;
+//   - exactly 105 canonical indicator files under docs/rubric/indicators/<NN-slug>/;
 //   - each file has the full ten-section skeleton, or the approved reduced form for rows
 //     that can only emit `unknown`, and declares its §1–§4 / §5–§10 half boundary;
-//   - each category charter enumerates and links every canonical file (102 unique IDs);
+//   - each category charter enumerates and links every canonical file (105 unique IDs);
 //   - generated documents live only in sheets/, and carry a provenance header;
 //   - no path in docs/ is a redirect-only alias or a retired path stub;
 //   - local Markdown links resolve;
@@ -186,7 +186,7 @@ for (const category of CATEGORIES) {
     }
   }
 }
-if (canonical.size !== 102) violations.push(`expected exactly 102 canonical indicators, found ${canonical.size}`);
+if (canonical.size !== 105) violations.push(`expected exactly 105 canonical indicators, found ${canonical.size}`);
 
 // ---------------------------------------------------------------------------
 // 2. Category charters: exactly the canonical IDs of that directory, each linked.
@@ -210,7 +210,7 @@ for (const category of CATEGORIES) {
     violations.push(`${relative(charterPath)}: charter contains a full indicator entry — the canonical body must live in the indicator file`);
   }
 }
-if (indexed !== 102) violations.push(`category charters enumerate ${indexed} IDs, expected 102`);
+if (indexed !== 105) violations.push(`category charters enumerate ${indexed} IDs, expected 105`);
 
 // ---------------------------------------------------------------------------
 // 3. Layers: the entry point reaches them, and "generated" is a directory property.

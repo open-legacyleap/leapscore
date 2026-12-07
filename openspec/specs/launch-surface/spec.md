@@ -30,7 +30,7 @@ Every surface that presents a sample report SHALL label it as illustrative befor
 
 ### Requirement: Public copy uses the approved coverage vocabulary
 
-Public copy SHALL state coverage with a version, date, and denominator when it gives a number. It SHALL say "up to 31 indicators have a detector today (25 on a local scan)" rather than "scores 102 indicators". It SHALL NOT use "benchmark" or "peer comparison" until a peer dataset ships.
+Public copy SHALL state coverage with a version, date, and denominator when it gives a number. It SHALL say "up to 34 indicators have a detector today (28 on a local scan)" rather than "scores 105 indicators". It SHALL NOT use "benchmark" or "peer comparison" until a peer dataset ships.
 
 #### Scenario: Coverage number is qualified
 
@@ -40,7 +40,7 @@ Public copy SHALL state coverage with a version, date, and denominator when it g
 #### Scenario: No full-coverage claim
 
 - **WHEN** public copy describes the rubric
-- **THEN** it does not claim that all 102 indicators are scored or measured
+- **THEN** it does not claim that all 105 indicators are scored or measured
 
 #### Scenario: No benchmark language
 
@@ -49,7 +49,7 @@ Public copy SHALL state coverage with a version, date, and denominator when it g
 
 ### Requirement: Home page leads with the local scan and the sample gallery
 
-The public home page SHALL present the local install command as the primary call to action, the sample gallery as the secondary proof, and the current coverage disclosure above the fold. It SHALL NOT present a waitlist, an unshipped engine, a "Deep Scan", "points gained per hour", "102 inputs", a claim that all 102 indicators are scored, or any affordance that starts a scan of a repository the visitor names.
+The public home page SHALL present the local install command as the primary call to action, the sample gallery as the secondary proof, and the current coverage disclosure above the fold. It SHALL NOT present a waitlist, an unshipped engine, a "Deep Scan", "points gained per hour", "105 inputs", a claim that all 105 indicators are scored, or any affordance that starts a scan of a repository the visitor names.
 
 #### Scenario: Home page primary path
 

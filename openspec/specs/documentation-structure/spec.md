@@ -36,7 +36,7 @@ The repository SHALL carry exactly one canonical file per indicator under `docs/
 Category order SHALL be carried by the `NN-` prefix on the category directory name and by no other artifact. Indicator identity SHALL be carried by the `<ID>-` prefix on the filename and by no other filename component. Lowercase kebab-case SHALL be used for every path segment after the numeric prefix; underscores SHALL NOT appear in indicator or category path segments.
 
 #### Scenario: An indicator file is missing or duplicated
-- **WHEN** the canonical count is not 102, or two files declare the same ID
+- **WHEN** the canonical count is not 105, or two files declare the same ID
 - **THEN** `npm run check:documentation-structure` fails and names the discrepancy
 
 #### Scenario: A category index omits an indicator

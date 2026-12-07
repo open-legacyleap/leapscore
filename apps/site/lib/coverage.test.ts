@@ -23,7 +23,7 @@ const DETECTORS = join(process.cwd(), "..", "scanner", "src", "scan", "detectors
 describe("generated coverage manifest (design D5)", () => {
   it("matches the shipped detector tree, so a rename fails here", () => {
     const ids = mapDetectorFiles(readdirSync(DETECTORS));
-    expect(ids).toHaveLength(31);
+    expect(ids).toHaveLength(34);
     expect([...COVERAGE_INDICATOR_IDS].sort()).toEqual(ids);
   });
 

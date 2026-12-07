@@ -258,6 +258,40 @@ describe('3.1 strict network guard', () => {
   }, 120_000);
 });
 
+describe('add-pqc-readiness-indicators 5.5: crypto rows offline', () => {
+  it('--strict scan with crypto in the tree seals SEC-11/12/13 with no socket and an identical fingerprint on repeat', async () => {
+    const dir = makeFixture();
+    writeFileSync(join(dir, 'auth.js'), "const crypto = require('crypto');\nexports.kp = () => crypto.generateKeyPairSync('rsa', { modulusLength: 2048 });\nexports.h = (password) => crypto.createHash('md5').update(password).digest('hex');\n");
+    const outA = mkdtempSync(join(tmpdir(), 'leapscore-pqc-a-'));
+    const outB = mkdtempSync(join(tmpdir(), 'leapscore-pqc-b-'));
+    const origFetch = globalThis.fetch;
+    const spy = vi.fn(async () => { throw new Error('socket opened'); });
+    (globalThis as unknown as { fetch: unknown }).fetch = spy;
+    try {
+      const ra = await runCli(['scan', dir, '--out', outA, '--strict']);
+      const rb = await runCli(['scan', dir, '--out', outB, '--strict']);
+      expect(ra.code).toBe(0);
+      expect(rb.code).toBe(0);
+      expect(spy).not.toHaveBeenCalled();
+      const a = JSON.parse(readFileSync(join(outA, 'report.json'), 'utf8'));
+      const b = JSON.parse(readFileSync(join(outB, 'report.json'), 'utf8'));
+      const rows = new Map((a.report.full_table as Array<{ id: string; status: string; score?: number }>).map((r) => [r.id, r]));
+      for (const id of ['SEC-11', 'SEC-12', 'SEC-13']) {
+        expect(rows.get(id)?.status).not.toBe('not_implemented');
+        expect(rows.get(id)?.status).not.toBe('unknown');
+        expect(typeof rows.get(id)?.score).toBe('number');
+      }
+      expect(a.report.provenance.snapshot_versions['pqc-snapshot']).toMatch(/^pqc-/);
+      expect(a.meta.score_fingerprint).toBe(b.meta.score_fingerprint);
+    } finally {
+      (globalThis as unknown as { fetch: unknown }).fetch = origFetch;
+      rmSync(dir, { recursive: true, force: true });
+      rmSync(outA, { recursive: true, force: true });
+      rmSync(outB, { recursive: true, force: true });
+    }
+  }, 180_000);
+});
+
 describe('3.3 three files share score and runId', () => {
   it('report.json/html/md agree after a local seal', async () => {
     const dir = makeFixture();

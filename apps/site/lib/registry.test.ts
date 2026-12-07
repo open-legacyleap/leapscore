@@ -11,8 +11,8 @@ import {
 import { getSample } from '@/lib/samples';
 
 describe('registry single-source (report-rendering)', () => {
-  it('contains 102 indicators', () => {
-    expect(Object.keys(INDICATOR_REGISTRY).length).toBe(102);
+  it('contains 105 indicators', () => {
+    expect(Object.keys(INDICATOR_REGISTRY).length).toBe(105);
   });
   it('no indicator renders its ID as title', () => {
     for (const [id, meta] of Object.entries(INDICATOR_REGISTRY)) {
@@ -44,7 +44,7 @@ describe('registry single-source (report-rendering)', () => {
     expect(getIndicatorName('FOO-99')).toBe('Unknown indicator (FOO-99)');
   });
 
-  it('carries the browser contract for all 102 entries', () => {
+  it('carries the browser contract for all 105 entries', () => {
     for (const [id, meta] of Object.entries(INDICATOR_REGISTRY)) {
       expect(['YES', 'NO', 'PART'], `${id} v1`).toContain(meta.v1);
       expect(['standard', 'deep-dive'], `${id} rollup`).toContain(meta.rollup);

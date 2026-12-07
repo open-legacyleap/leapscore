@@ -27,7 +27,7 @@ import {
 
 export const USAGE = `leapscore-scan [scan] [<path> | --repo <owner/repo>] --out <dir> [--strict] [--fail-under <0-100> | --fail-under-band <critical|high|moderate|low>] [--baseline <report.json> [--ratchet[=<tolerance-pp>]]] [--badge <path>] [--sha <sha>] [--engine-ref <sha>] [--score-policy frozen|legacy]
 
-  scan <path>             Local directory scan (default entry): no clone, no GH-API, 25 local detectors
+  scan <path>             Local directory scan (default entry): no clone, no GH-API, 28 local detectors
   --repo <owner/repo>     Remote scan subject as owner/repo (no https:// prefix, no .git suffix)
   --sha <sha>             Reserved — any non-empty value is rejected (pinning not yet supported)
   --out <dir>             Report directory: writes report.json + report.html + report.md (all three, every sealed run)

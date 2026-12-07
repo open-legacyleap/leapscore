@@ -60,7 +60,7 @@ describe("rubric index (spec: rubric-browser)", () => {
 
   it("states the four release-status groups with counts", () => {
     const counts = releaseStatusCounts();
-    expect(counts.measured + counts.estimated + counts.unknown + counts.not_implemented).toBe(102);
+    expect(counts.measured + counts.estimated + counts.unknown + counts.not_implemented).toBe(105);
     for (const status of [
       "measured",
       "estimated",
@@ -76,7 +76,7 @@ describe("rubric index (spec: rubric-browser)", () => {
   });
 
   it("carries the versioned coverage sentence and the search controls", () => {
-    expect(html).toMatch(/31 of 102 indicators have a detector/);
+    expect(html).toMatch(/34 of 105 indicators have a detector/);
     expect(html).toContain('type="search"');
     expect(html).toContain("Engine tier");
     expect(html).toContain("Default status");
@@ -175,8 +175,8 @@ describe("rubric stack coverage sub-route (spec: rubric-browser)", () => {
 describe("rubric indicator document (spec: one stable document per indicator)", () => {
   it("generates one static param per registry ID", () => {
     const params = indicatorStaticParams();
-    expect(params).toHaveLength(102);
-    expect(new Set(params?.map((param) => param.indicatorId)).size).toBe(102);
+    expect(params).toHaveLength(105);
+    expect(new Set(params?.map((param) => param.indicatorId)).size).toBe(105);
   });
 
   it("renders the four criteria as distinct levels, both rationales, and the contract", async () => {
@@ -232,7 +232,7 @@ describe("report rows link to their rubric entries (spec: two-way links)", () =>
       await SampleDetailPage({ params: Promise.resolve({ slug: "maven-multi-module" }) }),
     );
     const rows = envelope.report.full_table;
-    expect(rows.length).toBe(102);
+    expect(rows.length).toBe(105);
     for (const row of rows) {
       expect(html).toContain(`href="${indicatorHref(row.id)}"`);
     }

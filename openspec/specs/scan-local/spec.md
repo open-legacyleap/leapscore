@@ -10,7 +10,7 @@ The system SHALL provide `leapscore scan <path>` that scans a local directory us
 
 #### Scenario: Scan a local directory
 - **WHEN** the CLI runs as `leapscore scan ./claims-core --out ./out`
-- **THEN** it reads files directly from `./claims-core`, runs the 25 local detectors, and writes `./out/report.json`, `./out/report.html`, and `./out/report.md`
+- **THEN** it reads files directly from `./claims-core`, runs the 28 local detectors, and writes `./out/report.json`, `./out/report.html`, and `./out/report.md`
 
 #### Scenario: Missing path is a usage error
 - **WHEN** `<path>` does not exist or is not a directory

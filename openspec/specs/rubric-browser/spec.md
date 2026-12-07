@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Lets a reader browse the 102-indicator rubric as a navigable index — finding an indicator, reading its full contract, and moving between a graded report row and the definition behind it — without executing a scan or asking a server for anything.
+Lets a reader browse the 105-indicator rubric as a navigable index — finding an indicator, reading its full contract, and moving between a graded report row and the definition behind it — without executing a scan or asking a server for anything.
 
 ## Requirements
 
@@ -98,7 +98,7 @@ The rubric namespace SHALL expose exactly one document under `/rubric` that is n
 
 ### Requirement: The rubric surface discloses coverage honestly
 
-The rubric surface SHALL state, in the vocabulary the report uses, how many indicators are `measured`, `estimated`, `unknown`, and `not implemented`, and SHALL give the current detector count with its version and 102-row denominator. It SHALL NOT present an indicator as graded when the release has no detector for it.
+The rubric surface SHALL state, in the vocabulary the report uses, how many indicators are `measured`, `estimated`, `unknown`, and `not implemented`, and SHALL give the current detector count with its version and 105-row denominator. It SHALL NOT present an indicator as graded when the release has no detector for it.
 
 #### Scenario: Coverage strip
 

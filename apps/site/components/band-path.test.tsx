@@ -18,14 +18,14 @@ describe("site next-band path block", () => {
   it("renders the persisted run's destination, distance, classes, arrival, and unreached count", () => {
     expect(fixturePath.destination).toBe("High");
     expect(fixturePath.threshold).toBe(27);
-    expect(fixturePath.points_needed).toBe(21.29);
+    expect(fixturePath.points_needed).toBe(16.1);
 
     const html = renderToStaticMarkup(<ReportView report={fixture} title="Sample report" />);
 
     // destination and distance, straight from the shared block model
     expect(html).toContain(fixtureBlock.heading);
     expect(html).toContain(fixtureBlock.statement);
-    expect(html).toContain("Reach High — 21.29pp needed (band floor 27, sealed 5.71).");
+    expect(html).toContain("Reach High — 16.1pp needed (band floor 27, sealed 10.9).");
 
     // each class's tag, verification framing, totals, cumulative arrival, and its steps
     expect(fixtureBlock.classes.length).toBeGreaterThan(0);
@@ -40,11 +40,13 @@ describe("site next-band path block", () => {
         expect(html).toContain(s.verify);
       }
     }
-    // honest arrival is rendered, not smoothed: no class reaches the destination,
-    // and the block states the shortfall rather than inventing a crossing
-    expect(fixtureBlock.classes.every((c) => c.arrival === "These rows stay short of High")).toBe(true);
-    expect(fixtureBlock.shortfall).toContain("No combination of graded deductions reaches High");
-    expect(html).toContain(fixtureBlock.shortfall as string);
+    // honest arrival is rendered, not smoothed: the sprint and quarter classes
+    // stay short of High, the structural class crosses only combined with them,
+    // so no shortfall is stated (sealed path: arrival not-reached/not-reached/combined)
+    expect(fixturePath.classes.map((c) => c.arrival)).toEqual(["not-reached", "not-reached", "combined"]);
+    expect(fixtureBlock.classes.slice(0, 2).every((c) => c.arrival === "These rows stay short of High")).toBe(true);
+    expect(fixtureBlock.classes[2].arrival).not.toBe("These rows stay short of High");
+    expect(fixtureBlock.shortfall).toBeNull();
     // No surface borrows the retired calendar vocabulary.
     expect(html).not.toMatch(/Sprint|Quarter|Structural/);
 

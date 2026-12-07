@@ -8,6 +8,11 @@ curated source in `tooling/scripts/snapshot-data.ts`.
   `last_release`, `license`) used by ECOS-01/02/03/05/08.
 - `advisories.json` (`advisory-snapshot`) — a pinned advisory subset (GHSA/CVE)
   scoped to the ecosystems the manifest sniffer parses, used by SEC-01.
+- `pqc.json` (`pqc-snapshot`) — crypto libraries and runtimes with the first
+  release offering ML-KEM, ML-DSA, SLH-DSA, or hybrid ML-KEM key exchange
+  (`pqc_min_version`, `null` when no release offers any), each citing its
+  upstream release record; used by SEC-13. A library absent from the table is
+  `pqc_path: unknown`, never ready.
 
 Every dataset carries a `version` id (content hash). The version ids join
 `report.provenance.snapshot_versions` and the score fingerprint, so a refresh is
@@ -21,6 +26,11 @@ a deliberate, visible score input.
 npx tsx tooling/scripts/refresh-snapshots.ts
 # 3. commit the regenerated files
 ```
+
+Refreshing `pqc.json`: add or update the row in `PQC_SOURCE` (in
+`snapshot-data.ts`) with the upstream release URL that shows the PQC API landed,
+bump `data_date`, and run the same command. Entries are sorted before hashing,
+so only a data change moves the `pqc-2026.12-…` version id.
 
 `--now <ISO>` pins `generated_at`; the version id is a hash of the data payload,
 so `generated_at` never affects the fingerprint.

@@ -333,3 +333,58 @@ export const ADVISORY_SOURCE = {
     { id: 'CVE-2024-38875', ecosystem: 'py', package: 'django', severity: 'MODERATE', introduced: '0.0.0', fixed: '4.2.14', published: '2024-06-04', title: 'Denial of service in Django' },
   ] as Advisory[],
 };
+
+/** Crypto-library post-quantum support (add-pqc-readiness-indicators D7, SEC-13).
+ * `pqc_min_version` is the first release offering ML-KEM, ML-DSA, or hybrid key
+ * exchange; `null` means no release offers any (single-algorithm classical
+ * libraries, or projects with no PQC as of `data_date`). `kind: runtime` rows are
+ * resolved from the toolchain version the target declares (go.mod `go`, pom/gradle
+ * Java level, `TargetFramework`, `engines.node`/.nvmrc), not from a dependency.
+ * A library absent from this list is `pqc_path: unknown` — never ready. */
+export type PqcEntry = {
+  ecosystem: 'js' | 'py' | 'go' | 'java' | 'csharp' | 'ruby' | 'php' | 'rust' | 'native';
+  package: string;
+  kind: 'library' | 'runtime';
+  pqc_min_version: string | null;
+  algorithms: string[];
+  source_url: string;
+  note?: string;
+};
+
+export const PQC_SOURCE = {
+  source:
+    'curated crypto-library post-quantum support table: one row per library or runtime the SEC-13 rule pack resolves, each citing its upstream release record. Selection rule: the first release that exposes ML-KEM, ML-DSA, SLH-DSA, or a hybrid ML-KEM key-exchange group through the public API; single-algorithm classical libraries are recorded with no PQC version. Libraries absent from the table resolve to unknown, never to ready',
+  data_date: '2026-12-05',
+  entries: [
+    { ecosystem: 'native', package: 'openssl', kind: 'library', pqc_min_version: '3.5.0', algorithms: ['ML-KEM', 'ML-DSA', 'SLH-DSA', 'X25519MLKEM768'], source_url: 'https://github.com/openssl/openssl/releases/tag/openssl-3.5.0', note: 'system library; recorded for evidence, not resolved from a manifest' },
+    { ecosystem: 'native', package: 'liboqs', kind: 'library', pqc_min_version: '0.10.0', algorithms: ['ML-KEM', 'ML-DSA'], source_url: 'https://github.com/open-quantum-safe/liboqs/releases/tag/0.10.0' },
+    { ecosystem: 'java', package: 'org.bouncycastle:bcprov-jdk18on', kind: 'library', pqc_min_version: '1.79', algorithms: ['ML-KEM', 'ML-DSA', 'SLH-DSA'], source_url: 'https://www.bouncycastle.org/download/bouncy-castle-java/' },
+    { ecosystem: 'java', package: 'org.bouncycastle:bcpkix-jdk18on', kind: 'library', pqc_min_version: '1.79', algorithms: ['ML-DSA', 'SLH-DSA'], source_url: 'https://www.bouncycastle.org/download/bouncy-castle-java/' },
+    { ecosystem: 'java', package: 'org.bouncycastle:bcprov-jdk15on', kind: 'library', pqc_min_version: null, algorithms: [], source_url: 'https://www.bouncycastle.org/download/bouncy-castle-java/', note: 'jdk15on line ended at 1.70, before the FIPS 203/204 algorithms; migrate to bcprov-jdk18on' },
+    { ecosystem: 'java', package: 'jdk', kind: 'runtime', pqc_min_version: '24', algorithms: ['ML-KEM', 'ML-DSA'], source_url: 'https://openjdk.org/jeps/496', note: 'JEP 496 (ML-KEM) and JEP 497 (ML-DSA) delivered in JDK 24' },
+    { ecosystem: 'csharp', package: 'BouncyCastle.Cryptography', kind: 'library', pqc_min_version: '2.5.0', algorithms: ['ML-KEM', 'ML-DSA', 'SLH-DSA'], source_url: 'https://github.com/bcgit/bc-csharp/releases' },
+    { ecosystem: 'csharp', package: 'dotnet', kind: 'runtime', pqc_min_version: '10.0', algorithms: ['ML-KEM', 'ML-DSA', 'SLH-DSA'], source_url: 'https://learn.microsoft.com/dotnet/core/whats-new/dotnet-10/libraries' },
+    { ecosystem: 'go', package: 'go-stdlib', kind: 'runtime', pqc_min_version: '1.24', algorithms: ['ML-KEM', 'X25519MLKEM768'], source_url: 'https://go.dev/doc/go1.24#crypto-mlkem' },
+    { ecosystem: 'go', package: 'github.com/cloudflare/circl', kind: 'library', pqc_min_version: '1.5.0', algorithms: ['ML-KEM', 'ML-DSA'], source_url: 'https://github.com/cloudflare/circl/releases' },
+    { ecosystem: 'js', package: 'node', kind: 'runtime', pqc_min_version: '24.7.0', algorithms: ['ML-KEM', 'ML-DSA'], source_url: 'https://nodejs.org/en/blog/release/v24.7.0', note: 'crypto.encapsulate/decapsulate (ML-KEM) and ML-DSA sign/verify on the OpenSSL 3.5 build' },
+    { ecosystem: 'js', package: '@noble/post-quantum', kind: 'library', pqc_min_version: '0.1.0', algorithms: ['ML-KEM', 'ML-DSA', 'SLH-DSA'], source_url: 'https://github.com/paulmillr/noble-post-quantum/releases' },
+    { ecosystem: 'js', package: 'jsonwebtoken', kind: 'library', pqc_min_version: null, algorithms: [], source_url: 'https://github.com/auth0/node-jsonwebtoken/blob/master/CHANGELOG.md', note: 'HS/RS/ES/PS algorithms only' },
+    { ecosystem: 'js', package: 'node-forge', kind: 'library', pqc_min_version: null, algorithms: [], source_url: 'https://github.com/digitalbazaar/forge/blob/main/CHANGELOG.md' },
+    { ecosystem: 'js', package: 'node-rsa', kind: 'library', pqc_min_version: null, algorithms: [], source_url: 'https://github.com/rzcoder/node-rsa', note: 'single-algorithm RSA library' },
+    { ecosystem: 'js', package: 'elliptic', kind: 'library', pqc_min_version: null, algorithms: [], source_url: 'https://github.com/indutny/elliptic', note: 'single-family elliptic-curve library' },
+    { ecosystem: 'js', package: 'tweetnacl', kind: 'library', pqc_min_version: null, algorithms: [], source_url: 'https://github.com/dchest/tweetnacl-js', note: 'Curve25519/Ed25519 only' },
+    { ecosystem: 'py', package: 'cryptography', kind: 'library', pqc_min_version: '49.0.0', algorithms: ['ML-KEM', 'ML-DSA'], source_url: 'https://cryptography.io/en/49.0.0/changelog/', note: '47.0.0 added ML-DSA and 48.0.0 ML-KEM on AWS-LC/BoringSSL backends only; 49.0.0 is the first release whose standard OpenSSL 3.5 wheels expose both' },
+    { ecosystem: 'py', package: 'liboqs-python', kind: 'library', pqc_min_version: '0.10.0', algorithms: ['ML-KEM', 'ML-DSA'], source_url: 'https://github.com/open-quantum-safe/liboqs-python/releases' },
+    { ecosystem: 'py', package: 'pycryptodome', kind: 'library', pqc_min_version: null, algorithms: [], source_url: 'https://www.pycryptodome.org/src/changelog' },
+    { ecosystem: 'py', package: 'pycrypto', kind: 'library', pqc_min_version: null, algorithms: [], source_url: 'https://pypi.org/project/pycrypto/', note: 'unmaintained since 2013' },
+    { ecosystem: 'py', package: 'rsa', kind: 'library', pqc_min_version: null, algorithms: [], source_url: 'https://pypi.org/project/rsa/', note: 'single-algorithm RSA library' },
+    { ecosystem: 'py', package: 'ecdsa', kind: 'library', pqc_min_version: null, algorithms: [], source_url: 'https://pypi.org/project/ecdsa/', note: 'single-family elliptic-curve library' },
+    { ecosystem: 'rust', package: 'ml-kem', kind: 'library', pqc_min_version: '0.1.0', algorithms: ['ML-KEM'], source_url: 'https://crates.io/crates/ml-kem' },
+    { ecosystem: 'rust', package: 'ml-dsa', kind: 'library', pqc_min_version: '0.0.1', algorithms: ['ML-DSA'], source_url: 'https://crates.io/crates/ml-dsa' },
+    { ecosystem: 'rust', package: 'oqs', kind: 'library', pqc_min_version: '0.10.0', algorithms: ['ML-KEM', 'ML-DSA'], source_url: 'https://crates.io/crates/oqs' },
+    { ecosystem: 'rust', package: 'rsa', kind: 'library', pqc_min_version: null, algorithms: [], source_url: 'https://crates.io/crates/rsa', note: 'single-algorithm RSA crate' },
+    { ecosystem: 'rust', package: 'p256', kind: 'library', pqc_min_version: null, algorithms: [], source_url: 'https://crates.io/crates/p256', note: 'single-curve crate' },
+    { ecosystem: 'rust', package: 'ed25519-dalek', kind: 'library', pqc_min_version: null, algorithms: [], source_url: 'https://crates.io/crates/ed25519-dalek', note: 'single-algorithm crate' },
+    { ecosystem: 'rust', package: 'x25519-dalek', kind: 'library', pqc_min_version: null, algorithms: [], source_url: 'https://crates.io/crates/x25519-dalek', note: 'single-algorithm crate' },
+  ] as PqcEntry[],
+};

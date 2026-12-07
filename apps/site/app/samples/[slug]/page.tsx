@@ -46,8 +46,8 @@ export default async function SampleDetailPage({
         <p className="mt-1 font-mono text-xs text-faint">
           engine {report.snapshot.engine_version} · rubric{" "}
           {report.snapshot.rubric_version} · sealed coverage is the
-          sample&apos;s own (the current release has detectors for up to 31 of
-          102 indicators: 6 remote + 25 local)
+          sample&apos;s own (the current release has detectors for up to 34 of
+          105 indicators: 6 remote + 28 local)
         </p>
       </div>
       <ReportView

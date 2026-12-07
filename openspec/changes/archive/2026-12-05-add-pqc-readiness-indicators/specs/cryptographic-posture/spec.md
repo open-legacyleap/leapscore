@@ -1,0 +1,118 @@
+# Spec Delta
+
+## Purpose
+
+Grades a target's cryptographic posture from its tree, git history, and vendored snapshots — quantum-vulnerable asymmetric crypto (SEC-11), weak and legacy primitives (SEC-12), and crypto agility / PQC readiness (SEC-13) — so post-quantum migration debt is visible in the score and in surfaced issues.
+
+## ADDED Requirements
+
+### Requirement: Quantum-vulnerable asymmetric crypto is detected
+The SEC-11 detector SHALL record every classical-only asymmetric use it finds — RSA, ECDSA, ECDH, DH, DSA, Ed25519, X25519 — across source call sites in every supported ecosystem, JWT algorithm choices, TLS/SSH/IaC configuration, and committed key or certificate material, each with file, line, algorithm, and source kind.
+
+#### Scenario: Call site in source
+- **WHEN** a Java file calls `KeyPairGenerator.getInstance("RSA")`
+- **THEN** the SEC-11 facts list that file and line with algorithm `RSA` and kind `call-site`
+
+#### Scenario: Committed certificate
+- **WHEN** the tree contains a PEM certificate whose public key is EC P-256
+- **THEN** the SEC-11 facts list the file with algorithm `ECDSA-P256` and kind `key-material`, and no key bytes appear in the facts or evidence
+
+#### Scenario: JWT algorithm
+- **WHEN** a configuration or source file pins a JWT algorithm of `RS256` or `ES256`
+- **THEN** the SEC-11 facts list it with kind `jwt-alg`
+
+### Requirement: Post-quantum and hybrid use is credited
+The SEC-11 detector SHALL record ML-KEM, ML-DSA, SLH-DSA, LMS/XMSS, and hybrid key-exchange groups (for example `X25519MLKEM768`) found in source or configuration, and grading SHALL treat a key-exchange path that uses a hybrid or PQC group as not quantum-vulnerable.
+
+#### Scenario: Hybrid TLS group configured
+- **WHEN** a server configuration lists `X25519MLKEM768` as its preferred group
+- **THEN** SEC-11 facts record PQC adoption and that configuration is not counted as a vulnerable key-exchange finding
+
+### Requirement: SEC-11 grading follows the core-path rule
+SEC-11 SHALL grade 3 when no classical-only asymmetric use remains or every key-exchange path is hybrid/PQC; 2 when vulnerable use is confined to non-core paths; 1 when vulnerable use is on a core path and PQC/hybrid is adopted somewhere; 0 when vulnerable use is on a core path and no PQC/hybrid use exists. Core is the global core-path rule in `docs/rubric/model/scale.md`.
+
+#### Scenario: Core-path RSA with no PQC anywhere
+- **WHEN** RSA signing is found in an authentication module and no PQC or hybrid use exists in the tree
+- **THEN** SEC-11 scores 0 with the authentication file as the first evidence pointer
+
+#### Scenario: Vulnerable use only in tests and tooling
+- **WHEN** every classical asymmetric finding is under test, fixture, or build-script paths
+- **THEN** SEC-11 scores 2 and the evidence states the findings are outside core paths
+
+### Requirement: Test, fixture, and vendored paths are reported but discounted
+Findings under test, fixture, example, and vendored-dependency paths SHALL be listed in the facts with their path class and SHALL NOT by themselves produce a score of 0 or 1 for any of SEC-11, SEC-12, or SEC-13.
+
+#### Scenario: Vendored library contains MD5
+- **WHEN** MD5 use appears only inside a vendored third-party directory
+- **THEN** the finding is listed with path class `vendored` and SEC-12 is not scored below 2 on that finding
+
+### Requirement: Weak and legacy primitives are detected with context
+The SEC-12 detector SHALL classify MD5 or SHA-1 in a security context, DES, 3DES, RC4, ECB mode, RSA keys under 2048 bits, and static or hardcoded IVs as Red findings, and AES-128, SHA-256 used for signatures or key derivation, and P-256 as Yellow (CNSA 2.0 non-compliant) findings.
+
+#### Scenario: Password hashed with MD5
+- **WHEN** a login handler hashes a password with MD5
+- **THEN** SEC-12 records a Red finding of kind `broken-hash`
+
+#### Scenario: AES-128 in GCM mode
+- **WHEN** a service encrypts with AES-128-GCM
+- **THEN** SEC-12 records a Yellow finding of kind `cnsa-strength`, not a Red one
+
+### Requirement: Non-security digest use is not a weak-crypto finding
+SEC-12 SHALL NOT record MD5 or SHA-1 as a finding when the call is explicitly marked non-security (for example Python `usedforsecurity=False`) or when the digest feeds only a cache key, ETag, or content checksum context the rule pack documents.
+
+#### Scenario: MD5 for an ETag
+- **WHEN** MD5 is computed only to set an HTTP ETag header
+- **THEN** no SEC-12 finding is recorded for that call
+
+### Requirement: SEC-12 is estimated, never measured
+SEC-12 rows SHALL seal with status `estimated`, confidence `low`, and a score clamped to [0,2] when any finding exists, and SHALL state the rule-pack version in the evidence basis. A tree with no findings SHALL score 3 only when the rule pack covered every detected ecosystem; otherwise the row SHALL be `unknown` with a measure path.
+
+#### Scenario: Ecosystem outside rule-pack coverage
+- **WHEN** a target's only source language has no SEC-12 rules
+- **THEN** SEC-12 is `unknown` with an `unknown_measure_path` naming the uncovered ecosystem, not scored 3
+
+### Requirement: Crypto agility and library PQC readiness are assessed
+The SEC-13 detector SHALL record each crypto library and version resolved from manifests and lockfiles, whether the vendored PQC snapshot lists a PQC-capable version for it, the number of distinct files calling crypto primitives directly, whether algorithm identifiers are read from configuration, and whether a CycloneDX CBOM is present.
+
+#### Scenario: Library pinned below its PQC-capable version
+- **WHEN** a Java project locks a BouncyCastle version the snapshot records as predating ML-KEM support
+- **THEN** SEC-13 facts record the library as `pqc_path: upgrade-required` with the snapshot's minimum PQC-capable version
+
+#### Scenario: Library absent from the snapshot
+- **WHEN** a crypto library in use has no entry in the PQC snapshot
+- **THEN** that library is recorded as `pqc_path: unknown` and is not treated as PQC-ready
+
+### Requirement: SEC-13 grading reflects migration effort
+SEC-13 SHALL grade 3 when crypto calls go through a small set of wrapper modules, algorithms are configuration-selected, and every crypto library has a PQC-capable version in use; and 0 when direct crypto calls are scattered across core paths and a core crypto library has no PQC path. Intermediate states SHALL grade 1 or 2 per the indicator file, with status `estimated`.
+
+#### Scenario: Scattered direct calls on libraries with no PQC path
+- **WHEN** direct crypto primitive calls appear in many core files and the only crypto library has no PQC-capable version in the snapshot
+- **THEN** SEC-13 scores 0 with status `estimated`
+
+### Requirement: Unseen crypto is disclosed, never assumed clean
+Every SEC-11, SEC-12, and SEC-13 row SHALL state in its evidence basis that runtime TLS negotiation, CDN- or HSM-terminated crypto, and compiled binaries were not examined. A target with no crypto use found in source SHALL NOT be described as quantum-safe.
+
+#### Scenario: Repo with no crypto call sites
+- **WHEN** a target has no asymmetric crypto findings in its tree
+- **THEN** the SEC-11 row's basis states what was not examined, and no report or ticket text claims the target is quantum-safe
+
+### Requirement: No new gate is fed
+SEC-11, SEC-12, and SEC-13 SHALL NOT feed any gate in the G1–G8 roster, and no new gate SHALL be added by this capability.
+
+#### Scenario: Worst-case crypto posture
+- **WHEN** SEC-11, SEC-12, and SEC-13 all score 0
+- **THEN** the verdict is not capped by any gate on their account, and the score reflects them only through the SEC category
+
+### Requirement: Detectors run on local and remote scans offline
+The SEC-11, SEC-12, and SEC-13 detectors SHALL run on both local-path scans and clone-based remote scans, SHALL open no network socket, and SHALL produce identical facts for the same tree and snapshot versions.
+
+#### Scenario: Offline local scan
+- **WHEN** `leapscore-scan` scans a local directory with no network access
+- **THEN** SEC-11, SEC-12, and SEC-13 rows are produced and a repeat scan yields the same `score_fingerprint`
+
+### Requirement: Findings carry no secret material
+Facts and evidence for SEC-11, SEC-12, and SEC-13 SHALL carry algorithm, key size, file, and line only, and SHALL NOT include key bytes, certificate bodies, or literal IV or key values.
+
+#### Scenario: Hardcoded IV
+- **WHEN** a source file contains a literal IV byte array
+- **THEN** the SEC-12 finding names the file, line, and kind `static-iv` without reproducing the bytes

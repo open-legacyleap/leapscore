@@ -26,8 +26,8 @@ const BANNED: Array<{ pattern: RegExp; why: string }> = [
   { pattern: /\bpoints gained per hour\b/i, why: "no remediation-hour model is published" },
   { pattern: /\bscore-points per hour\b/i, why: "the effort tag is verification effort" },
   { pattern: /\bbenchmarks? you against peers\b/i, why: "no peer dataset exists" },
-  { pattern: /\bscores each one\b/i, why: "not all 102 indicators are scored" },
-  { pattern: /\b102 inputs\b/i, why: "102 is a rubric denominator, not an input count" },
+  { pattern: /\bscores each one\b/i, why: "not all 105 indicators are scored" },
+  { pattern: /\b10[25] inputs\b/i, why: "105 is a rubric denominator, not an input count" },
   { pattern: /live engine:\s*coming/i, why: "the engine is live" },
   { pattern: /past scans appear here/i, why: "the gallery stores no visitor scans" },
 ];

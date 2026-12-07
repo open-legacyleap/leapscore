@@ -45,12 +45,16 @@ import { detectEcos06 } from './detectors/ecos06';
 import { detectEcos08 } from './detectors/ecos08';
 import { detectSec09 } from './detectors/sec09';
 import { detectSec10 } from './detectors/sec10';
+import { detectSec11 } from './detectors/sec11';
+import { detectSec12 } from './detectors/sec12';
+import { detectSec13 } from './detectors/sec13';
 import type { Phase1ScanContext, ScanContext } from './detector';
 
 const phase1Ids = ['VEL-06','VEL-09','VEL-08','VEL-10','SEC-07','TEST-08'];
 const phase2MvpIds = ['ECOS-01','ECOS-02','ECOS-03','ECOS-05','ECOS-07','SEC-01','SEC-06','SEC-02','ARCH-01','ARCH-08','ARCH-05','TEST-03','TEST-05'];
 export const TRANCHE_A_IDS = ['DOCS-01','DOCS-03','DOCS-04','DOCS-08','DOCS-09','PERF-02','PERF-06','DATA-01','ECOS-06','ECOS-08','SEC-09','SEC-10'];
-const phase2Ids = [...phase2MvpIds, ...TRANCHE_A_IDS];
+export const CRYPTO_IDS = ['SEC-11','SEC-12','SEC-13'];
+const phase2Ids = [...phase2MvpIds, ...TRANCHE_A_IDS, ...CRYPTO_IDS];
 export const MVP_IDS = [...phase1Ids, ...phase2MvpIds];
 export const EXPANDED_IDS = [...phase1Ids, ...phase2Ids];
 const phase2Detectors = [
@@ -63,6 +67,7 @@ const phase2Detectors = [
   detectData01,
   detectEcos06, detectEcos08,
   detectSec09, detectSec10,
+  detectSec11, detectSec12, detectSec13,
 ];
 
 export function getUnifiedBudget(indicatorIds: string[] = EXPANDED_IDS) {

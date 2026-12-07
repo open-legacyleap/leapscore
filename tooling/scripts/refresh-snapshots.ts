@@ -4,7 +4,7 @@
  * Documentation (the reproducible refresh procedure):
  *   1. Edit the curated source in tooling/scripts/snapshot-data.ts (never the JSON).
  *   2. Run:  npx tsx tooling/scripts/refresh-snapshots.ts
- *   3. The script writes apps/scanner/src/scan/snapshots/{eol,advisories}.json with
+ *   3. The script writes apps/scanner/src/scan/snapshots/{eol,advisories,pqc}.json with
  *      a fresh content-hash version id and prints the ids.
  *   4. Commit the regenerated files. The version id is an input to the score
  *      fingerprint, so a refresh is a deliberate, visible score input.
@@ -17,7 +17,7 @@
 import { writeFileSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { createHash } from 'node:crypto';
-import { EOL_SOURCE, ADVISORY_SOURCE } from './snapshot-data';
+import { EOL_SOURCE, ADVISORY_SOURCE, PQC_SOURCE } from './snapshot-data';
 
 const ROOT = join(import.meta.dirname ?? '.', '../..');
 const OUT_DIR = join(ROOT, 'apps/scanner/src/scan/snapshots');
@@ -60,10 +60,20 @@ function main(): void {
   const advVersion = contentVersion('adv-2026.10', advPayload);
   const advDoc = { version: advVersion, generated_at: generatedAt, ...advPayload };
 
+  // Entries sorted by (ecosystem, package) so authoring order never moves the version id.
+  const pqcPayload = {
+    source: PQC_SOURCE.source,
+    data_date: PQC_SOURCE.data_date,
+    entries: [...PQC_SOURCE.entries].sort((a, b) => a.ecosystem.localeCompare(b.ecosystem) || a.package.localeCompare(b.package)),
+  };
+  const pqcVersion = contentVersion('pqc-2026.12', pqcPayload);
+  const pqcDoc = { version: pqcVersion, generated_at: generatedAt, ...pqcPayload };
+
   mkdirSync(OUT_DIR, { recursive: true });
   writeFileSync(join(OUT_DIR, 'eol.json'), JSON.stringify(eolDoc, null, 2) + '\n');
   writeFileSync(join(OUT_DIR, 'advisories.json'), JSON.stringify(advDoc, null, 2) + '\n');
-  console.log(`snapshots refreshed:\n  eol-snapshot       ${eolVersion}\n  advisory-snapshot  ${advVersion}`);
+  writeFileSync(join(OUT_DIR, 'pqc.json'), JSON.stringify(pqcDoc, null, 2) + '\n');
+  console.log(`snapshots refreshed:\n  eol-snapshot       ${eolVersion}\n  advisory-snapshot  ${advVersion}\n  pqc-snapshot       ${pqcVersion}`);
 }
 
 main();

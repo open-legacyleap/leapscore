@@ -64,6 +64,10 @@ export const PRODUCER_REGISTRY: Record<string, string> = {
   'secret-rules': '1.0',
   'fuzz-inventory': '1.1',
   'sec-ci-inventory': '1.1',
+  // add-pqc-readiness-indicators: the shared crypto rule pack (SEC-11/12/13)
+  // and the vendored PQC-support snapshot it joins for SEC-13
+  'crypto-rules': '1.0',
+  'pqc-snapshot': '1.0',
   // the scan itself — the honest producer for a row the build determined it
   // cannot measure (demotion to `unknown`); never a fabricated tool name
   'scan': '1.0',

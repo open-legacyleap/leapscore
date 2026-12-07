@@ -10,7 +10,7 @@ scale and the core-path taxonomy live in [`model/scale.md`](../model/scale.md);
 weights, formulas, bands, and the gate roster are canonical in
 [`model/config.md`](../model/config.md).
 
-**Rows:** 102 indicators (87 standard · 15 deep-dive) · **Gates:** 8 · **Bands:** 4
+**Rows:** 105 indicators (90 standard · 15 deep-dive) · **Gates:** 8 · **Bands:** 4
 
 ---
 
@@ -111,6 +111,9 @@ Headings show the base and FE-active weights; use the FE-active column when the 
 | SEC-08 | Compliance Drift 🔶 | standard | Partial control mapping, manual evidence collection, a few accepted-risk findings, some unencrypted stores. | No mapping or evidence to required frameworks, no encryption at rest, no retention/erasure capability, or audit findings closed without remediation. |
 | SEC-09 | Input Robustness & Fuzzing 🔷 | standard | Sanitizer builds and some validation exist, but no fuzz harnesses; a couple of untrusted parsers unhardened. | Untrusted-input parsers (especially any memory-unsafe language or complex format) with no fuzzing *and* no validation hardening — or known parser CVEs unaddressed. |
 | SEC-10 | Security Testing in CI 🔷 | standard | One or two scan types in CI (e.g., secrets + deps), SAST missing or comment-only, DAST quarterly at best. | No security tooling in CI at all, or scans exist but can't fail the build (always green), or findings have no owner/tracking. |
+| SEC-11 | Quantum-Vulnerable Asymmetric Cryptography 🔶 | standard | Classical asymmetric crypto remains, but only outside core paths (tooling, build scripts, non-sensitive services), or core paths already carry a PQC/hybrid path alongside it. | Classical-only key exchange or signatures on a core path (auth, session, token, payment, PII) with no PQC or hybrid use anywhere in the tree. |
+| SEC-12 | Weak & Legacy Cryptographic Primitives ⚡ | standard | Only CNSA 2.0 strength gaps (AES-128, SHA-256 in signatures/KDFs, P-256), or broken primitives confined to non-core paths. | A broken primitive on a core path — MD5/SHA-1 password hashing or signatures, DES/3DES/RC4, ECB, sub-2048-bit RSA, or a static IV in auth/session/payment code. |
+| SEC-13 | Crypto Agility & PQC Readiness 🔷 | standard | Libraries have a PQC path but need upgrading, or calls are centralized but algorithms are hardcoded. | Direct crypto calls scattered across core files and a core crypto library with no known PQC path. |
 
 ### 5. Data & Schema Evolution — weight 10% (FE-active 9%)
 

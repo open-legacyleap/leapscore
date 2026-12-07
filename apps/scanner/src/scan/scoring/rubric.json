@@ -1,6 +1,6 @@
 {
   "_comment": "COMPILED from docs/rubric/indicators/<NN-slug>/<ID>-<slug>.md + docs/rubric/model/config.md — do not hand-edit. Run npm run compile:rubric.",
-  "rubricVersion": "6f88ddc",
+  "rubricVersion": "eba9ce0",
   "weights": {
     "base": {
       "SEC": 20,
@@ -862,6 +862,51 @@
         "quick_win": "add Semgrep/CodeQL failing gates, secret scan on history + CI, TRIVY on images — this week.",
         "structural": "a security-as-quality pipeline (SAST, deps, secrets, container, DAST on staging, threat modelling for new features), a findings tracking loop (owner, SLA, retest), and a hard \"no gate-less merge\" rule.",
         "gold_standard": "Five scan categories failing in CI, findings tracked to closure within SLA, DAST regularly scheduled, threat modelling on all new boundaries.",
+        "effort": "🔷 ~1–2 days"
+      }
+    },
+    {
+      "id": "SEC-11",
+      "category": "SEC",
+      "name": "Quantum-Vulnerable Asymmetric Cryptography",
+      "tier": "A",
+      "default_status": "measured",
+      "effort": "🔶 ~2–4 h",
+      "raw_effort": "🔶 ~2–4 h",
+      "remediation": {
+        "quick_win": "inventory every finding this row lists, enable a hybrid key-exchange group (`X25519MLKEM768`) wherever the TLS stack already supports it, and stop committing key and certificate material.",
+        "structural": "route key exchange and signing through one wrapper so the algorithm is a configuration value, move key exchange to ML-KEM (hybrid first), move signatures to ML-DSA or LMS/XMSS for firmware and code signing, and reissue certificates from a PQC-capable CA.",
+        "gold_standard": "Every key-exchange path negotiates ML-KEM (hybrid or pure); long-lived signatures use ML-DSA-87 or LMS/XMSS; a cryptographic bill of materials (CBOM) lists every asymmetric use and is kept current in CI.",
+        "effort": "🔶 ~2–4 h"
+      }
+    },
+    {
+      "id": "SEC-12",
+      "category": "SEC",
+      "name": "Weak & Legacy Cryptographic Primitives",
+      "tier": "B",
+      "default_status": "estimated",
+      "effort": "⚡ ≤30 min",
+      "raw_effort": "⚡ ≤ 30 min",
+      "remediation": {
+        "quick_win": "replace MD5/SHA-1 password hashing with Argon2id/scrypt/bcrypt, replace DES/3DES/RC4/ECB with AES-256-GCM, and generate IVs with a CSPRNG per message.",
+        "structural": "route all hashing and encryption through one vetted wrapper, ban the broken set with a lint rule in CI, and move remaining symmetric and hash choices to AES-256 and SHA-384/512.",
+        "gold_standard": "No broken primitive anywhere; AES-256 and SHA-384/512 by default; a CI rule rejects new uses of the broken set; non-security digests are explicitly marked (for example `usedforsecurity=False`).",
+        "effort": "⚡ ≤30 min"
+      }
+    },
+    {
+      "id": "SEC-13",
+      "category": "SEC",
+      "name": "Crypto Agility & PQC Readiness",
+      "tier": "B",
+      "default_status": "estimated",
+      "effort": "🔷 ~1–2 days",
+      "raw_effort": "🔷 ~1–2 days",
+      "remediation": {
+        "quick_win": "generate a CycloneDX CBOM and upgrade every crypto library the snapshot marks `upgrade-required` to its PQC-capable version.",
+        "structural": "introduce a single crypto wrapper module per service, move algorithm identifiers into configuration, replace libraries with no PQC path, and keep the CBOM current in CI.",
+        "gold_standard": "One wrapper per service, algorithms selected by configuration, every crypto library on a PQC-capable version, and a CBOM regenerated on every release.",
         "effort": "🔷 ~1–2 days"
       }
     },

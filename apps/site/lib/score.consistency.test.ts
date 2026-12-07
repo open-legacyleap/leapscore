@@ -1,7 +1,7 @@
 /*
  * Consistency invariant (AGENTS.md lint-by-hand): the site's sealed sample is
  * the scanner's envelope, not a re-derived view. This test pins the committed
- * v1.0.2 local scan and checks the site's scoring helpers agree with it.
+ * v1.1.0 local scan and checks the site's scoring helpers agree with it.
  */
 
 import { describe, expect, it } from "vitest";
@@ -12,37 +12,37 @@ import { getSample } from "@/lib/samples";
 describe("committed sample (synthetic Maven fixture)", () => {
   it("returns the sealed headline the scanner produced", async () => {
     const report = getSample("maven-multi-module")!.envelope.report;
-    expect(report.headline.score).toBe(5.71);
+    expect(report.headline.score).toBe(10.9);
     expect(report.headline.tier).toBe("Critical");
     expect(report.sample).toBe(true);
   });
 
   it("carries the release's real engine and rubric versions", async () => {
     const report = getSample("maven-multi-module")!.envelope.report;
-    expect(report.snapshot.engine_version).toBe("1.0.2");
+    expect(report.snapshot.engine_version).toBe("1.1.0");
     expect(report.snapshot.rubric_version).toBe("docs/rubric@tranche-a");
     expect(report.snapshot.repo).toBe("maven-multi-module");
   });
 
   it("lands in the Critical tier", () => {
-    expect(tierForScore(5.71).label).toBe("Critical");
+    expect(tierForScore(10.9).label).toBe("Critical");
   });
 
   it("coverage is the sealed coverage, not an authored count", async () => {
     const report = getSample("maven-multi-module")!.envelope.report;
     const { coverage } = report;
-    expect(coverage.measured).toBe(13);
-    expect(coverage.estimated).toBe(1);
+    expect(coverage.measured).toBe(14);
+    expect(coverage.estimated).toBe(3);
     expect(coverage.unknown).toBe(14);
     expect(coverage.not_applicable).toBe(3);
     expect(coverage.not_implemented).toBe(71);
-    expect(report.full_table.length).toBe(102);
+    expect(report.full_table.length).toBe(105);
   });
 
   it("every full-table row is accounted for by a category denominator or the deep-dive annex", async () => {
     const report = getSample("maven-multi-module")!.envelope.report;
     const inCategories = report.categories.reduce((sum, c) => sum + c.indicator_rows.length, 0);
-    expect(inCategories).toBe(102);
+    expect(inCategories).toBe(105);
     expect(report.categories.length).toBe(10);
   });
 });

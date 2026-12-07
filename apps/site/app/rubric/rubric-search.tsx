@@ -12,7 +12,7 @@ const STATUSES = ["measured", "estimated", "unknown"] as const;
 
 /**
  * The only client component on the rubric index (design D3/D7). It receives the
- * classification payload — never prose — and filters the same 102 rows the
+ * classification payload — never prose — and filters the same 105 rows the
  * category table lists. The unfiltered catalog is its initial state, so the
  * no-JS document still reaches every indicator.
  */

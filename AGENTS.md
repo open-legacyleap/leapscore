@@ -15,7 +15,7 @@ apps/scanner/          PRODUCE side — the engine, colocated with its two entry
   src/scan/              orchestrator (unified remote) · local (path scan) · budget · clone ·
                          gh · ingest · archetype · ecosystem · stackcensus · tree · store ·
                          queue · runner · scheduler · snapshots (vendored EOL + advisories)
-  src/scan/detectors/    31 detectors (engine-native, the live path)
+  src/scan/detectors/    34 detectors (engine-native, the live path)
   src/scan/scoring/      scorer/ (mvp, phase1, rollup+gates, applicability, status) ·
                          bandpath · fingerprint · provenance · seal.ts (terminal composer) ·
                          rubric.json (compiled, generated)
@@ -62,8 +62,8 @@ Root `package.json` workspaces: `apps/*`, `packages/*`, `action`. Run `npm run c
 ## Implementation status (read this before "planning only" notes elsewhere)
 
 - **Scanner is a standalone service, colocated engine + entries** (`apps/scanner`). The former `packages/engine` is gone; the engine lives under `apps/scanner/src/scan/` and its scoring under `src/scan/scoring/`. The scanner is **stateless**: no permanent disk, no served reports, no permalinks — the terminal `report` frame is the sole scan artefact.
-- **Scan paths live:** `runUnifiedScan` (`src/scan/orchestrator.ts`) for remote targets — GH-API lane + shallow clone (`--filter=blob:none`) under one indicator-count-driven deadline (`budgetForIndicators`, clamp 10s–240s, plus a 240s wall-clock killer that fails the run without sealing). `runLocalScan` (`src/scan/local.ts`) scans a directory with the 25 clone-capable detectors — no clone, no GH-API. `orchestrator.phase1.ts` (`runPhase1Scan`) is the GH-API-only path, kept for back-compat.
-- **Coverage live:** 31 detectors (6 GH-API + 25 clone/local) of 102 indicators; the other 71 seal as `not_implemented` and render as honest stubs. The 19-row MVP slice is a **subset** of what ships (its rationale is historical).
+- **Scan paths live:** `runUnifiedScan` (`src/scan/orchestrator.ts`) for remote targets — GH-API lane + shallow clone (`--filter=blob:none`) under one indicator-count-driven deadline (`budgetForIndicators`, clamp 10s–240s, plus a 240s wall-clock killer that fails the run without sealing). `runLocalScan` (`src/scan/local.ts`) scans a directory with the 28 clone-capable detectors — no clone, no GH-API. `orchestrator.phase1.ts` (`runPhase1Scan`) is the GH-API-only path, kept for back-compat.
+- **Coverage live:** 34 detectors (6 GH-API + 28 clone/local) of 105 indicators; the other 71 seal as `not_implemented` and render as honest stubs. The 19-row MVP slice is a **subset** of what ships (its rationale is historical).
 - **Terminal scoring is shared:** `src/scan/scoring/seal.ts` (`sealScan`) is the single composer for both the HTTP service and the CLI — score (frozen denominator by default), gates incl. the kill-switch cap, coverage, top blockers, derived next-band path, provenance manifest, `score_fingerprint`, `runId`.
 - **Presentation:** the site is a server-free static export and never executes a scan. `/samples` lists committed sealed envelopes and `/samples/[slug]` pre-renders one from the committed set; there is no live-scan surface, no run history, and no request-time filesystem read. `/methodology` and `/product` are forwarding documents, because the static host serves no redirects.
 - **Surfacing is a separate app:** `apps/surface` turns a sealed envelope into labeled issues, warn-only, with its own token (`SURFACE_TOKEN`) so the scanner keeps `contents:read` only.
@@ -117,7 +117,7 @@ Consequences: changing an indicator's thresholds/status → edit its canonical f
 - **The surface app is separate from the scanner** (`check:surface-boundary`): scan and issue-write never share a process or token.
 - **Every documented command must resolve after a clean install** (`check:bin-wiring`) and the committed Action dist must be byte-identical to its sources (`check:dist`). `check:dist` also requires the root `action.yml` to name the committed wrapper and refuses a second metadata copy.
 - **The published package ships the repository license and names the public home** (`check:package-publish`): `apps/scanner/LICENSE` is byte-identical to the root Apache-2.0 text, `publishConfig` declares public access + provenance, and `repository`/`homepage`/`bugs` point at `open-legacyleap/leapscore`.
-- **One canonical file per indicator** (`check:rubric-consistency`, `check:schemas`, `check:documentation-structure`): exactly 102 unified files under `docs/rubric/indicators/`, category indexes link all of them, detector schemas resolve to their indicator's §7 fact schema, current specs cite only paths that exist, and no redirect-only path is reintroduced.
+- **One canonical file per indicator** (`check:rubric-consistency`, `check:schemas`, `check:documentation-structure`): exactly 105 unified files under `docs/rubric/indicators/`, category indexes link all of them, detector schemas resolve to their indicator's §7 fact schema, current specs cite only paths that exist, and no redirect-only path is reintroduced.
 
 ## Style
 

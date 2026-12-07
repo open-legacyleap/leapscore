@@ -56,13 +56,13 @@ export default function Home() {
               href="/rubric"
               className="text-muted underline underline-offset-2 hover:text-foreground"
             >
-              Browse the 102-indicator rubric
+              Browse the 105-indicator rubric
             </Link>
           </div>
 
           <p className="max-w-2xl text-xs leading-relaxed text-faint">
-            Coverage, v1.0.2 (November 2026): up to 31 indicators have a
-            detector today, 25 on a local scan, out of 102. The rest are
+            Coverage, v1.1.0 (December 2026): up to 34 indicators have a
+            detector today, 28 on a local scan, out of 105. The rest are
             disclosed as not implemented — never scored as if they had run. The
             score is not a peer benchmark.
           </p>
@@ -149,8 +149,8 @@ export default function Home() {
                 Coverage is part of the claim
               </h3>
               <p>
-                The rubric has 102 indicators; up to 31 have a detector today
-                (25 on a local scan), and the rest are disclosed as not
+                The rubric has 105 indicators; up to 34 have a detector today
+                (28 on a local scan), and the rest are disclosed as not
                 implemented. Fewer than half of attempted rows gradeable means
                 the headline is suppressed as{" "}
                 <span className="font-mono text-xs">insufficient-signal</span>.
@@ -183,7 +183,7 @@ export default function Home() {
 
         <div className="flex flex-col gap-3 border-t border-hairline py-10 sm:flex-row sm:items-center sm:justify-between">
           <p className="text-sm text-muted">
-            Built on a written 102-indicator rubric — not a black box.
+            Built on a written 105-indicator rubric — not a black box.
           </p>
           <nav className="flex flex-wrap gap-5 text-sm">
             <Link

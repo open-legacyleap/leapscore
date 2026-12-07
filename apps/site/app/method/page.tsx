@@ -15,8 +15,8 @@ export default function MethodPage() {
         How a score is made
       </h1>
       <p className="mt-3 text-sm leading-relaxed text-muted">
-        LeapScore reads a repo against a written rubric of 102 indicators across
-        10 categories. Up to 31 indicators have a detector today (25 on a local
+        LeapScore reads a repo against a written rubric of 105 indicators across
+        10 categories. Up to 34 indicators have a detector today (28 on a local
         scan); the rest are disclosed as not implemented. Each detector grades to
         a four-level taxonomy (0–3), every category rolls up, and the system
         score is the weighted sum — exactly, no guestimates in the arithmetic.

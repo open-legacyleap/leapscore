@@ -43,7 +43,7 @@ function factSchema(text: string): string {
 }
 
 const canonical = canonicalFiles();
-if (canonical.size !== 102) violations.push(`expected 102 canonical indicator files, found ${canonical.size}`);
+if (canonical.size !== 105) violations.push(`expected 105 canonical indicator files, found ${canonical.size}`);
 
 const seen = new Set<string>();
 const detectorDirs = readdirSync(DETECTORS, { withFileTypes: true }).filter((entry) => entry.isDirectory());

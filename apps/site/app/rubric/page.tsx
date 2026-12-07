@@ -18,7 +18,7 @@ import { RubricSearch } from "./rubric-search";
 export const metadata: Metadata = {
   title: "Rubric | LeapScore",
   description:
-    "Browse the 102 indicators used to audit codebase maintainability: ten categories, four-level criteria, gates, and detector coverage.",
+    "Browse the 105 indicators used to audit codebase maintainability: ten categories, four-level criteria, gates, and detector coverage.",
 };
 
 function weightLabel(base: number | null, feActive: number | null): string {

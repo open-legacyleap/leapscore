@@ -51,6 +51,9 @@ function healthyRepoWithLiveSecret(): FactRecord[] {
     ['SEC-01', { sec01: { findings: [] } }],
     ['SEC-09', { sec09: { parser_surface_detected: [], harnesses: [{ target: 'parser' }], sanitizers_in_build: true, continuous_fuzzing: { oss_fuzz: true } } }],
     ['SEC-10', { sec10: { security_jobs: [{ name: 'semgrep', class: 'sast', blocking: true }], classes_present: ['sast', 'deps', 'secret'], secret_scan_covers_history: true, image_scan_on_build: true } }],
+    ['SEC-11', { sec11: { findings: [], vulnerable_total: 0, vulnerable_counted: 0, vulnerable_core: 0, by_algorithm: {}, pqc_adoption: [], hybrid_kex: false, truncated_counted: false } }],
+    ['SEC-12', { sec12: { findings: [], red_core: 0, red_counted: 0, yellow_counted: 0, discounted: 0, ecosystems_detected: ['js'], ecosystems_uncovered: [], rule_pack_version: '1.0', truncated_counted: false } }],
+    ['SEC-13', { sec13: { libraries: [{ ecosystem: 'js', package: 'node', version: '24.7.0', pqc_path: 'ready', kind: 'runtime' }], direct_call_files: 1, direct_call_files_core: 1, config_selected_algorithms: true, cbom_present: false, snapshot_version: 'pqc-test', truncated_counted: false } }],
     ['TEST-03', { test03: { unit: 400, integration: 120, e2e: 5, unclassified: 0, e2e_share_est: 0.03, classification_confidence: { high: 0.95, low: 0.05 } } }],
     ['TEST-05', { test05: { skip_ratio: 0.001, aged_skips: [] } }],
     // GH-lane rows: present so they are attempted, and graded so the coverage
@@ -165,6 +168,27 @@ describe('the sealed verdict honours the cap', () => {
     expect(sealed.report.headline.gate_capped).toBeUndefined();
     expect(sealed.report.headline.uncapped_tier).toBeUndefined();
     expect(sealed.report.headline.capped_by_gates).toBeUndefined();
+  });
+
+  it('worst-case cryptographic posture (SEC-11/12/13 all 0) proves no gate', () => {
+    // cryptographic-posture: no gate names SEC-11/12/13 — they reach the verdict
+    // only through the SEC category score.
+    const worst: Record<string, Record<string, unknown>> = {
+      'SEC-11': { sec11: { findings: [{ algorithm: 'RSA', kind: 'call-site', file: 'src/auth/token.ts', line: 3, path_class: 'core' }], vulnerable_total: 9, vulnerable_counted: 9, vulnerable_core: 9, by_algorithm: { RSA: 9 }, pqc_adoption: [], hybrid_kex: false, truncated_counted: false } },
+      'SEC-12': { sec12: { findings: [{ kind: 'broken-hash', severity: 'red', algorithm: 'MD5', file: 'src/auth/pw.ts', line: 1, path_class: 'core' }], red_core: 4, red_counted: 4, yellow_counted: 2, discounted: 0, ecosystems_detected: ['js'], ecosystems_uncovered: [], rule_pack_version: '1.0', truncated_counted: false } },
+      'SEC-13': { sec13: { libraries: [{ ecosystem: 'js', package: 'node-forge', version: '1.3.1', pqc_path: 'none', kind: 'library' }], direct_call_files: 40, direct_call_files_core: 30, config_selected_algorithms: false, cbom_present: false, snapshot_version: 'pqc-test', truncated_counted: false } },
+    };
+    const facts = healthyRepoWithLiveSecret().map((f) => {
+      if (f.detectorId === 'SEC-02') return fake('SEC-02', { sec02: { verified_live: 0, tree_findings: [], history_only_findings: 0, history_scanned_full: true } });
+      const w = worst[f.detectorId];
+      return w ? { ...fake(f.detectorId, w), measurement: { status: f.detectorId === 'SEC-11' ? 'measured' : 'estimated', confidence: 'low' } } as unknown as FactRecord : f;
+    });
+    const sealed = sealScan({ facts, snapshot: snap(), budgetMs: 60_000, startMs: Date.now(), trace: [], subjectSlug: 'ledger', engineRef: 'abc1234' });
+    const rows = sealed.report.full_table as Array<{ id: string; score?: number }>;
+    for (const id of ['SEC-11', 'SEC-12', 'SEC-13']) expect(rows.find((r) => r.id === id)?.score).toBe(0);
+    expect(sealed.report.headline.gate_capped).toBeUndefined();
+    const proven = (sealed.report.gates as Array<{ id: string; status: string }>).filter((g) => g.status === 'proven');
+    expect(proven).toEqual([]);
   });
 
   it('the next-band path keeps its spec arithmetic under a cap', () => {

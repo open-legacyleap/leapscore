@@ -1,15 +1,16 @@
 {
   "report": {
-    "id": "ls_mwdq6986",
+    "id": "ls_mxa5d9cf",
     "snapshot": {
       "repo": "maven-multi-module",
-      "scanned_at": "2026-11-12T15:51:07.061Z",
-      "engine_version": "1.0.2",
+      "scanned_at": "2026-12-05T08:25:05.679Z",
+      "engine_version": "1.1.0",
       "rubric_version": "docs/rubric@tranche-a",
-      "scanned_commit": "bce7fc006329ffc4ed69d80b6175cbe265a3d901",
+      "scanned_commit": "c7bd0eeb5b25d94f30ca826c603265808d2d022d",
       "snapshot_versions": {
         "eol-snapshot": "eol-2026.10-1c0bd1337838",
-        "advisory-snapshot": "adv-2026.10-ad855d8189da"
+        "advisory-snapshot": "adv-2026.10-ad855d8189da",
+        "pqc-snapshot": "pqc-2026.12-7b1b99ec7a99"
       },
       "archetype": "mixed",
       "archetype_confidence": "low",
@@ -186,9 +187,9 @@
       "archetype_source": "auto"
     },
     "headline": {
-      "score": 5.71,
-      "canonical_score": 5.71,
-      "renormalized_score": 24.69,
+      "score": 10.9,
+      "canonical_score": 10.9,
+      "renormalized_score": 39.51,
       "score_policy": "frozen",
       "suppressed": false,
       "tier": "Critical",
@@ -334,15 +335,15 @@
         "name": "Security, Compliance & Vulnerability",
         "weight": 20,
         "canonical_weight": 20,
-        "applicable": 6,
-        "scored_sum": 2,
-        "category_score": 11.11111111111111,
-        "renormalized_category_score": 22.22222222222222,
-        "weighted_contribution": 2.2222222222222223,
-        "legacy_weighted_contribution": 9.876543209876543,
+        "applicable": 9,
+        "scored_sum": 10,
+        "category_score": 37.03703703703704,
+        "renormalized_category_score": 55.55555555555556,
+        "weighted_contribution": 7.407407407407407,
+        "legacy_weighted_contribution": 24.691358024691358,
         "status_counts": {
-          "measured": 3,
-          "estimated": 0,
+          "measured": 4,
+          "estimated": 2,
           "unknown": 3,
           "not_applicable": 0,
           "not_implemented": 4
@@ -491,6 +492,150 @@
             }
           },
           {
+            "id": "SEC-11",
+            "name": "Quantum-Vulnerable Asymmetric Cryptography",
+            "category_id": "SEC",
+            "status": "measured",
+            "score": 3,
+            "reason": "No classical-only asymmetric use counted — per SEC-11 Green: none found in source (not proof of quantum safety) — score 3.",
+            "evidence": {
+              "tool": "crypto-rules",
+              "tool_version": "1.0",
+              "pointers": [
+                {
+                  "endpoint": "crypto-rules",
+                  "detail": "crypto-rules v1.0: no classical asymmetric use found in source; hybrid KEX none; not examined: runtime TLS, HSM/CDN, binaries — 9/9 candidate files read"
+                }
+              ],
+              "facts": {
+                "findings": [],
+                "findings_listed_truncated": false,
+                "vulnerable_total": 0,
+                "vulnerable_counted": 0,
+                "vulnerable_core": 0,
+                "by_algorithm": {},
+                "pqc_adoption": [],
+                "hybrid_kex": false,
+                "key_material_opaque": 0,
+                "rule_pack_version": "1.0",
+                "files_scanned": 9,
+                "files_total": 9,
+                "truncated": false,
+                "truncated_counted": false,
+                "not_examined": [
+                  "runtime TLS negotiation",
+                  "CDN/HSM-terminated crypto",
+                  "compiled binaries"
+                ]
+              }
+            },
+            "effort": "🔶 ~2–4 h",
+            "remediation": {
+              "quick_win": "inventory every finding this row lists, enable a hybrid key-exchange group (`X25519MLKEM768`) wherever the TLS stack already supports it, and stop committing key and certificate material.",
+              "structural": "route key exchange and signing through one wrapper so the algorithm is a configuration value, move key exchange to ML-KEM (hybrid first), move signatures to ML-DSA or LMS/XMSS for firmware and code signing, and reissue certificates from a PQC-capable CA.",
+              "gold_standard": "Every key-exchange path negotiates ML-KEM (hybrid or pure); long-lived signatures use ML-DSA-87 or LMS/XMSS; a cryptographic bill of materials (CBOM) lists every asymmetric use and is kept current in CI.",
+              "effort": "🔶 ~2–4 h"
+            }
+          },
+          {
+            "id": "SEC-12",
+            "name": "Weak & Legacy Cryptographic Primitives",
+            "category_id": "SEC",
+            "status": "estimated",
+            "score": 3,
+            "reason": "No weak or legacy primitives found by rule pack v1.0 across java — per SEC-12 Green — score 3 (estimated).",
+            "evidence": {
+              "tool": "crypto-rules",
+              "tool_version": "1.0",
+              "pointers": [
+                {
+                  "endpoint": "crypto-rules",
+                  "detail": "crypto-rules v1.0: red=0 (core 0) yellow=0 suppressed=0; not examined: runtime TLS, HSM/CDN, binaries — 9/9 candidate files read"
+                }
+              ],
+              "facts": {
+                "findings": [],
+                "findings_listed_truncated": false,
+                "red_core": 0,
+                "red_counted": 0,
+                "yellow_counted": 0,
+                "discounted": 0,
+                "suppressed": 0,
+                "ecosystems_detected": [
+                  "java"
+                ],
+                "ecosystems_uncovered": [],
+                "rule_pack_version": "1.0",
+                "files_scanned": 9,
+                "files_total": 9,
+                "truncated": false,
+                "truncated_counted": false,
+                "not_examined": [
+                  "runtime TLS negotiation",
+                  "CDN/HSM-terminated crypto",
+                  "compiled binaries"
+                ]
+              }
+            },
+            "effort": "⚡ ≤30 min",
+            "remediation": {
+              "quick_win": "replace MD5/SHA-1 password hashing with Argon2id/scrypt/bcrypt, replace DES/3DES/RC4/ECB with AES-256-GCM, and generate IVs with a CSPRNG per message.",
+              "structural": "route all hashing and encryption through one vetted wrapper, ban the broken set with a lint rule in CI, and move remaining symmetric and hash choices to AES-256 and SHA-384/512.",
+              "gold_standard": "No broken primitive anywhere; AES-256 and SHA-384/512 by default; a CI rule rejects new uses of the broken set; non-security digests are explicitly marked (for example `usedforsecurity=False`).",
+              "effort": "⚡ ≤30 min"
+            }
+          },
+          {
+            "id": "SEC-13",
+            "name": "Crypto Agility & PQC Readiness",
+            "category_id": "SEC",
+            "status": "estimated",
+            "score": 2,
+            "reason": "0 direct-call files (0 core); config-selected=false; libraries no crypto libraries; CBOM=false; snapshot pqc-2026.12-7b1b99ec7a99 — per SEC-13 Yellow: most agility properties hold — score 2 (estimated).",
+            "evidence": {
+              "tool": "crypto-rules",
+              "tool_version": "1.0",
+              "pointers": [
+                {
+                  "endpoint": "pqc-snapshot",
+                  "detail": "crypto-rules+pqc-snapshot pqc-2026.12-7b1b99ec7a99: 0 direct-call files (0 core); libraries none resolved; config-selected=false; CBOM=false; not examined: runtime TLS, HSM/CDN, binaries — 9/9 candidate files read"
+                }
+              ],
+              "facts": {
+                "libraries": [],
+                "direct_call_files": 0,
+                "direct_call_files_core": 0,
+                "direct_call_sample": [],
+                "wrapper_modules": [],
+                "config_selected_algorithms": false,
+                "config_selected_files": [],
+                "cbom_present": false,
+                "cbom_path": null,
+                "snapshot_version": "pqc-2026.12-7b1b99ec7a99",
+                "rule_pack_version": "1.0",
+                "centralized_max_files": 3,
+                "scattered_min_files": 6,
+                "manifest_read_budget_exhausted": false,
+                "files_scanned": 9,
+                "files_total": 9,
+                "truncated": false,
+                "truncated_counted": false,
+                "not_examined": [
+                  "runtime TLS negotiation",
+                  "CDN/HSM-terminated crypto",
+                  "compiled binaries"
+                ]
+              }
+            },
+            "effort": "🔷 ~1–2 days",
+            "remediation": {
+              "quick_win": "generate a CycloneDX CBOM and upgrade every crypto library the snapshot marks `upgrade-required` to its PQC-capable version.",
+              "structural": "introduce a single crypto wrapper module per service, move algorithm identifiers into configuration, replace libraries with no PQC path, and keep the CBOM current in CI.",
+              "gold_standard": "One wrapper per service, algorithms selected by configuration, every crypto library on a PQC-capable version, and a CBOM regenerated on every release.",
+              "effort": "🔷 ~1–2 days"
+            }
+          },
+          {
             "id": "SEC-03",
             "name": "Missing Web Security Controls",
             "category_id": "SEC",
@@ -573,7 +718,7 @@
             "category_id": "TEST",
             "status": "measured",
             "score": 1,
-            "reason": "1/2 skipped (50%, oldest 25d) — per TEST-05 Red flag: >10% skipped or skips aged >6mo — score 1.",
+            "reason": "1/2 skipped (50%, oldest 48d) — per TEST-05 Red flag: >10% skipped or skips aged >6mo — score 1.",
             "evidence": {
               "tool": "test-scan",
               "tool_version": "1.1",
@@ -594,7 +739,7 @@
                 "aged_skips": [
                   {
                     "file": "orders-core/src/test/java/com/acme/orders/LedgerTest.java",
-                    "age_days": 25
+                    "age_days": 48
                   }
                 ],
                 "ci_exclusions": []
@@ -712,7 +857,7 @@
               "pointers": [
                 {
                   "file": "pom.xml",
-                  "detail": "java 1.7 → cycle 7, EOL 2022-07-19 (-1578d)"
+                  "detail": "java 1.7 → cycle 7, EOL 2022-07-19 (-1600d)"
                 },
                 {
                   "endpoint": "eol-snapshot",
@@ -727,7 +872,7 @@
                     "cycle": "7",
                     "pin_source": "pom.xml",
                     "eol_date": "2022-07-19",
-                    "days_until_eol": -1578,
+                    "days_until_eol": -1600,
                     "is_past_eol": true
                   }
                 ],
@@ -1012,7 +1157,7 @@
             "name": "Code Churn vs. Defect Hot Spots",
             "category_id": "ARCH",
             "status": "unknown",
-            "unknown_measure_path": "history too thin: 90 commits / 75d (< 200 commits or < 180d) — run a git hot-spot analysis over ≥200 commits and ≥6 months of history (git log --name-only + bugfix subject correlation)",
+            "unknown_measure_path": "history too thin: 98 commits / 97d (< 200 commits or < 180d) — run a git hot-spot analysis over ≥200 commits and ≥6 months of history (git log --name-only + bugfix subject correlation)",
             "effort": "🔶 ~2–4 h"
           },
           {
@@ -1805,16 +1950,16 @@
       }
     ],
     "coverage": {
-      "measured": 13,
-      "estimated": 1,
+      "measured": 14,
+      "estimated": 3,
       "unknown": 14,
       "not_applicable": 3,
       "not_implemented": 71,
-      "measured_pct": "46%",
-      "estimated_pct": "4%",
-      "unknown_pct": "50%",
+      "measured_pct": "45%",
+      "estimated_pct": "10%",
+      "unknown_pct": "45%",
       "not_applicable_pct": "3%",
-      "not_implemented_pct": "70%"
+      "not_implemented_pct": "68%"
     },
     "status": "degraded",
     "gates": [
@@ -1904,6 +2049,10 @@
           "version": "1.0"
         },
         {
+          "tool": "crypto-rules",
+          "version": "1.0"
+        },
+        {
           "tool": "docs-ci-inventory",
           "version": "1.1"
         },
@@ -1942,7 +2091,8 @@
       ],
       "snapshot_versions": {
         "eol-snapshot": "eol-2026.10-1c0bd1337838",
-        "advisory-snapshot": "adv-2026.10-ad855d8189da"
+        "advisory-snapshot": "adv-2026.10-ad855d8189da",
+        "pqc-snapshot": "pqc-2026.12-7b1b99ec7a99"
       }
     },
     "top_blockers": [
@@ -1950,7 +2100,7 @@
         "row": "SEC-09",
         "name": "Input Robustness & Fuzzing",
         "points_lost": 3,
-        "weight_pp": "3.33pp",
+        "weight_pp": "2.22pp",
         "summary": "Parsing surface unknown surface; zero harnesses; no sanitizers — per SEC-09 Red: input robustness untested — score 0 (presence-only caveat).",
         "evidence_file": "no fuzz harness",
         "rule": "fuzz-inventory"
@@ -1959,7 +2109,7 @@
         "row": "SEC-10",
         "name": "Security Testing in CI",
         "points_lost": 3,
-        "weight_pp": "3.33pp",
+        "weight_pp": "2.22pp",
         "summary": "No security CI jobs — classes none; jobs none — per SEC-10 Red: no SAST/deps/secret/image gates — score 0.",
         "evidence_file": ".github/workflows",
         "rule": "sec-ci-inventory"
@@ -1969,7 +2119,7 @@
         "name": "Skipped / Disabled Tests",
         "points_lost": 2,
         "weight_pp": "2.22pp",
-        "summary": "1/2 skipped (50%, oldest 25d) — per TEST-05 Red flag: >10% skipped or skips aged >6mo — score 1.",
+        "summary": "1/2 skipped (50%, oldest 48d) — per TEST-05 Red flag: >10% skipped or skips aged >6mo — score 1.",
         "evidence_file": "orders-core/src/test/java/com/acme/orders/LedgerTest.java",
         "rule": "test-scan"
       },
@@ -2051,7 +2201,7 @@
       {
         "row": "ARCH-05",
         "name": "Code Churn vs. Defect Hot Spots",
-        "what_it_takes": "history too thin: 90 commits / 75d (< 200 commits or < 180d) — run a git hot-spot analysis over ≥200 commits and ≥6 months of history (git log --name-only + bugfix subject correlation)"
+        "what_it_takes": "history too thin: 98 commits / 97d (< 200 commits or < 180d) — run a git hot-spot analysis over ≥200 commits and ≥6 months of history (git log --name-only + bugfix subject correlation)"
       },
       {
         "row": "TEST-03",
@@ -2126,7 +2276,7 @@
           "pointers": [
             {
               "file": "pom.xml",
-              "detail": "java 1.7 → cycle 7, EOL 2022-07-19 (-1578d)"
+              "detail": "java 1.7 → cycle 7, EOL 2022-07-19 (-1600d)"
             },
             {
               "endpoint": "eol-snapshot",
@@ -2141,7 +2291,7 @@
                 "cycle": "7",
                 "pin_source": "pom.xml",
                 "eol_date": "2022-07-19",
-                "days_until_eol": -1578,
+                "days_until_eol": -1600,
                 "is_past_eol": true
               }
             ],
@@ -2394,7 +2544,7 @@
         "name": "Code Churn vs. Defect Hot Spots",
         "category_id": "ARCH",
         "status": "unknown",
-        "unknown_measure_path": "history too thin: 90 commits / 75d (< 200 commits or < 180d) — run a git hot-spot analysis over ≥200 commits and ≥6 months of history (git log --name-only + bugfix subject correlation)",
+        "unknown_measure_path": "history too thin: 98 commits / 97d (< 200 commits or < 180d) — run a git hot-spot analysis over ≥200 commits and ≥6 months of history (git log --name-only + bugfix subject correlation)",
         "effort": "🔶 ~2–4 h"
       },
       {
@@ -2411,7 +2561,7 @@
         "category_id": "TEST",
         "status": "measured",
         "score": 1,
-        "reason": "1/2 skipped (50%, oldest 25d) — per TEST-05 Red flag: >10% skipped or skips aged >6mo — score 1.",
+        "reason": "1/2 skipped (50%, oldest 48d) — per TEST-05 Red flag: >10% skipped or skips aged >6mo — score 1.",
         "evidence": {
           "tool": "test-scan",
           "tool_version": "1.1",
@@ -2432,7 +2582,7 @@
             "aged_skips": [
               {
                 "file": "orders-core/src/test/java/com/acme/orders/LedgerTest.java",
-                "age_days": 25
+                "age_days": 48
               }
             ],
             "ci_exclusions": []
@@ -2749,6 +2899,150 @@
           "quick_win": "add Semgrep/CodeQL failing gates, secret scan on history + CI, TRIVY on images — this week.",
           "structural": "a security-as-quality pipeline (SAST, deps, secrets, container, DAST on staging, threat modelling for new features), a findings tracking loop (owner, SLA, retest), and a hard \"no gate-less merge\" rule.",
           "gold_standard": "Five scan categories failing in CI, findings tracked to closure within SLA, DAST regularly scheduled, threat modelling on all new boundaries.",
+          "effort": "🔷 ~1–2 days"
+        }
+      },
+      {
+        "id": "SEC-11",
+        "name": "Quantum-Vulnerable Asymmetric Cryptography",
+        "category_id": "SEC",
+        "status": "measured",
+        "score": 3,
+        "reason": "No classical-only asymmetric use counted — per SEC-11 Green: none found in source (not proof of quantum safety) — score 3.",
+        "evidence": {
+          "tool": "crypto-rules",
+          "tool_version": "1.0",
+          "pointers": [
+            {
+              "endpoint": "crypto-rules",
+              "detail": "crypto-rules v1.0: no classical asymmetric use found in source; hybrid KEX none; not examined: runtime TLS, HSM/CDN, binaries — 9/9 candidate files read"
+            }
+          ],
+          "facts": {
+            "findings": [],
+            "findings_listed_truncated": false,
+            "vulnerable_total": 0,
+            "vulnerable_counted": 0,
+            "vulnerable_core": 0,
+            "by_algorithm": {},
+            "pqc_adoption": [],
+            "hybrid_kex": false,
+            "key_material_opaque": 0,
+            "rule_pack_version": "1.0",
+            "files_scanned": 9,
+            "files_total": 9,
+            "truncated": false,
+            "truncated_counted": false,
+            "not_examined": [
+              "runtime TLS negotiation",
+              "CDN/HSM-terminated crypto",
+              "compiled binaries"
+            ]
+          }
+        },
+        "effort": "🔶 ~2–4 h",
+        "remediation": {
+          "quick_win": "inventory every finding this row lists, enable a hybrid key-exchange group (`X25519MLKEM768`) wherever the TLS stack already supports it, and stop committing key and certificate material.",
+          "structural": "route key exchange and signing through one wrapper so the algorithm is a configuration value, move key exchange to ML-KEM (hybrid first), move signatures to ML-DSA or LMS/XMSS for firmware and code signing, and reissue certificates from a PQC-capable CA.",
+          "gold_standard": "Every key-exchange path negotiates ML-KEM (hybrid or pure); long-lived signatures use ML-DSA-87 or LMS/XMSS; a cryptographic bill of materials (CBOM) lists every asymmetric use and is kept current in CI.",
+          "effort": "🔶 ~2–4 h"
+        }
+      },
+      {
+        "id": "SEC-12",
+        "name": "Weak & Legacy Cryptographic Primitives",
+        "category_id": "SEC",
+        "status": "estimated",
+        "score": 3,
+        "reason": "No weak or legacy primitives found by rule pack v1.0 across java — per SEC-12 Green — score 3 (estimated).",
+        "evidence": {
+          "tool": "crypto-rules",
+          "tool_version": "1.0",
+          "pointers": [
+            {
+              "endpoint": "crypto-rules",
+              "detail": "crypto-rules v1.0: red=0 (core 0) yellow=0 suppressed=0; not examined: runtime TLS, HSM/CDN, binaries — 9/9 candidate files read"
+            }
+          ],
+          "facts": {
+            "findings": [],
+            "findings_listed_truncated": false,
+            "red_core": 0,
+            "red_counted": 0,
+            "yellow_counted": 0,
+            "discounted": 0,
+            "suppressed": 0,
+            "ecosystems_detected": [
+              "java"
+            ],
+            "ecosystems_uncovered": [],
+            "rule_pack_version": "1.0",
+            "files_scanned": 9,
+            "files_total": 9,
+            "truncated": false,
+            "truncated_counted": false,
+            "not_examined": [
+              "runtime TLS negotiation",
+              "CDN/HSM-terminated crypto",
+              "compiled binaries"
+            ]
+          }
+        },
+        "effort": "⚡ ≤30 min",
+        "remediation": {
+          "quick_win": "replace MD5/SHA-1 password hashing with Argon2id/scrypt/bcrypt, replace DES/3DES/RC4/ECB with AES-256-GCM, and generate IVs with a CSPRNG per message.",
+          "structural": "route all hashing and encryption through one vetted wrapper, ban the broken set with a lint rule in CI, and move remaining symmetric and hash choices to AES-256 and SHA-384/512.",
+          "gold_standard": "No broken primitive anywhere; AES-256 and SHA-384/512 by default; a CI rule rejects new uses of the broken set; non-security digests are explicitly marked (for example `usedforsecurity=False`).",
+          "effort": "⚡ ≤30 min"
+        }
+      },
+      {
+        "id": "SEC-13",
+        "name": "Crypto Agility & PQC Readiness",
+        "category_id": "SEC",
+        "status": "estimated",
+        "score": 2,
+        "reason": "0 direct-call files (0 core); config-selected=false; libraries no crypto libraries; CBOM=false; snapshot pqc-2026.12-7b1b99ec7a99 — per SEC-13 Yellow: most agility properties hold — score 2 (estimated).",
+        "evidence": {
+          "tool": "crypto-rules",
+          "tool_version": "1.0",
+          "pointers": [
+            {
+              "endpoint": "pqc-snapshot",
+              "detail": "crypto-rules+pqc-snapshot pqc-2026.12-7b1b99ec7a99: 0 direct-call files (0 core); libraries none resolved; config-selected=false; CBOM=false; not examined: runtime TLS, HSM/CDN, binaries — 9/9 candidate files read"
+            }
+          ],
+          "facts": {
+            "libraries": [],
+            "direct_call_files": 0,
+            "direct_call_files_core": 0,
+            "direct_call_sample": [],
+            "wrapper_modules": [],
+            "config_selected_algorithms": false,
+            "config_selected_files": [],
+            "cbom_present": false,
+            "cbom_path": null,
+            "snapshot_version": "pqc-2026.12-7b1b99ec7a99",
+            "rule_pack_version": "1.0",
+            "centralized_max_files": 3,
+            "scattered_min_files": 6,
+            "manifest_read_budget_exhausted": false,
+            "files_scanned": 9,
+            "files_total": 9,
+            "truncated": false,
+            "truncated_counted": false,
+            "not_examined": [
+              "runtime TLS negotiation",
+              "CDN/HSM-terminated crypto",
+              "compiled binaries"
+            ]
+          }
+        },
+        "effort": "🔷 ~1–2 days",
+        "remediation": {
+          "quick_win": "generate a CycloneDX CBOM and upgrade every crypto library the snapshot marks `upgrade-required` to its PQC-capable version.",
+          "structural": "introduce a single crypto wrapper module per service, move algorithm identifiers into configuration, replace libraries with no PQC path, and keep the CBOM current in CI.",
+          "gold_standard": "One wrapper per service, algorithms selected by configuration, every crypto library on a PQC-capable version, and a CBOM regenerated on every release.",
           "effort": "🔷 ~1–2 days"
         }
       },
@@ -3466,12 +3760,12 @@
     "next_band_path": {
       "destination": "High",
       "threshold": 27,
-      "points_needed": 21.29,
+      "points_needed": 16.1,
       "classes": [
         {
           "class": "sprint",
-          "pp": 8.142857142857144,
-          "cumulative_pp": 8.142857142857144,
+          "pp": 7.772486772486773,
+          "cumulative_pp": 7.772486772486773,
           "arrival": "not-reached",
           "steps": [
             {
@@ -3496,13 +3790,6 @@
               "quick_win": "commit the lockfile, switch CI to `npm ci`/`pip install --require-hashes`/`--frozen-lockfile`, add a \"lockfile up-to-date\" CI check."
             },
             {
-              "row": "SEC-02",
-              "name": "Hardcoded Secrets & Credentials",
-              "recoverable_pp": 1.1111111111111112,
-              "effort": "⚡ ≤30 min",
-              "quick_win": "rotate EVERY leaked credential immediately (the exposure window starts at commit time, not discovery time), remove from current tree, switch to env vars."
-            },
-            {
               "row": "DOCS-04",
               "name": "No Onboarding Guide / Developer Setup Docs",
               "recoverable_pp": 1,
@@ -3515,13 +3802,20 @@
               "recoverable_pp": 0.9523809523809523,
               "effort": "⚡ ≤30 min",
               "quick_win": "document the gap, create the upgrade ticket with a date."
+            },
+            {
+              "row": "SEC-02",
+              "name": "Hardcoded Secrets & Credentials",
+              "recoverable_pp": 0.7407407407407407,
+              "effort": "⚡ ≤30 min",
+              "quick_win": "rotate EVERY leaked credential immediately (the exposure window starts at commit time, not discovery time), remove from current tree, switch to env vars."
             }
           ]
         },
         {
           "class": "quarter",
           "pp": 3.9523809523809526,
-          "cumulative_pp": 12.095238095238097,
+          "cumulative_pp": 11.724867724867725,
           "arrival": "not-reached",
           "steps": [
             {
@@ -3556,21 +3850,21 @@
         },
         {
           "class": "structural",
-          "pp": 7.666666666666667,
-          "cumulative_pp": 19.761904761904763,
-          "arrival": "not-reached",
+          "pp": 6.185185185185185,
+          "cumulative_pp": 17.91005291005291,
+          "arrival": "combined",
           "steps": [
             {
               "row": "SEC-09",
               "name": "Input Robustness & Fuzzing",
-              "recoverable_pp": 3.3333333333333335,
+              "recoverable_pp": 2.2222222222222223,
               "effort": "🔷 ~1–2 days",
               "quick_win": "stand up fuzz harnesses for the top 3 untrusted parsers, run sanitizer builds, harden validation at those boundaries (limits, types, structure)."
             },
             {
               "row": "SEC-10",
               "name": "Security Testing in CI",
-              "recoverable_pp": 3.3333333333333335,
+              "recoverable_pp": 2.2222222222222223,
               "effort": "🔷 ~1–2 days",
               "quick_win": "add Semgrep/CodeQL failing gates, secret scan on history + CI, TRIVY on images — this week."
             },
@@ -3580,6 +3874,13 @@
               "recoverable_pp": 1,
               "effort": "🔷 ~1–2 days",
               "quick_win": "wire docs generation into CI (spec → reference), add links/lint checks for markdown, CI-verify the top setup commands (fresh container)."
+            },
+            {
+              "row": "SEC-13",
+              "name": "Crypto Agility & PQC Readiness",
+              "recoverable_pp": 0.7407407407407407,
+              "effort": "🔷 ~1–2 days",
+              "quick_win": "generate a CycloneDX CBOM and upgrade every crypto library the snapshot marks `upgrade-required` to its PQC-capable version."
             }
           ]
         }
@@ -3590,8 +3891,8 @@
     "identity": {
       "subject": {
         "repo": "maven-multi-module",
-        "commit": "bce7fc006329ffc4ed69d80b6175cbe265a3d901",
-        "scanned_at": "2026-11-12T15:51:07.061Z"
+        "commit": "c7bd0eeb5b25d94f30ca826c603265808d2d022d",
+        "scanned_at": "2026-12-05T08:25:05.679Z"
       },
       "shape": {
         "status": "measured",
@@ -3729,33 +4030,33 @@
     "repo": "maven-multi-module",
     "repoUrl": "file://maven-multi-module",
     "repoSlug": "maven-multi-module",
-    "engineSha7": "bce7fc0",
-    "runId": "maven-multi-module__bce7fc0__2026-11-12T155107-061Z",
-    "ranAt": "2026-11-12T15:51:07.061Z",
-    "durationMs": 1285,
+    "engineSha7": "unknown",
+    "runId": "maven-multi-module__unknown__2026-12-05T082505-679Z",
+    "ranAt": "2026-12-05T08:25:05.679Z",
+    "durationMs": 1382,
     "budgetMs": 240000,
-    "repoSha": "bce7fc006329ffc4ed69d80b6175cbe265a3d901",
-    "score": 5.71,
+    "repoSha": "c7bd0eeb5b25d94f30ca826c603265808d2d022d",
+    "score": 10.9,
     "tier": "Critical",
     "tier_legacy": "Critical",
     "status": "degraded",
-    "engine_version": "1.0.2",
+    "engine_version": "1.1.0",
     "rubric_version": "docs/rubric@tranche-a",
-    "filename": "maven-multi-module__bce7fc0__2026-11-12T155107-061Z.json",
+    "filename": "maven-multi-module__unknown__2026-12-05T082505-679Z.json",
     "coverage": {
-      "measured": 13,
-      "estimated": 1,
+      "measured": 14,
+      "estimated": 3,
       "unknown": 14,
       "not_applicable": 3,
       "not_implemented": 71,
-      "measured_pct": "46%",
-      "estimated_pct": "4%",
-      "unknown_pct": "50%",
+      "measured_pct": "45%",
+      "estimated_pct": "10%",
+      "unknown_pct": "45%",
       "not_applicable_pct": "3%",
-      "not_implemented_pct": "70%"
+      "not_implemented_pct": "68%"
     },
     "contractVersion": 1,
-    "score_fingerprint": "769f7de989b5230df696480f3325ecfd7f2240da28b3f52760a7b73e97548457",
+    "score_fingerprint": "5f96f418b87aafe76c6bd42c21502bc17115fe5fb0ab183cd2954cfa327f1de9",
     "fingerprint_version": 3,
     "requested_indicators": [
       "ARCH-01",
@@ -3782,6 +4083,9 @@
       "SEC-07",
       "SEC-09",
       "SEC-10",
+      "SEC-11",
+      "SEC-12",
+      "SEC-13",
       "TEST-03",
       "TEST-05",
       "TEST-08",
@@ -3800,219 +4104,237 @@
       "type": "start"
     },
     {
-      "ts": 2,
-      "elapsedMs": 2,
-      "label": "Budget 240s · 25 indicators (local)",
+      "ts": 3,
+      "elapsedMs": 3,
+      "label": "Budget 240s · 28 indicators (local)",
       "type": "meta"
     },
     {
-      "ts": 1,
-      "elapsedMs": 1,
-      "label": "Budget 240s · 25 indicators (local, no clone)",
+      "ts": 0,
+      "elapsedMs": 0,
+      "label": "Budget 240s · 28 indicators (local, no clone)",
       "type": "trace"
     },
     {
-      "ts": 19,
-      "elapsedMs": 19,
+      "ts": 9,
+      "elapsedMs": 9,
       "label": "Tree walk — 10 files, sampleN full (canonical sorted order)",
       "type": "trace"
     },
     {
-      "ts": 23,
-      "elapsedMs": 23,
+      "ts": 14,
+      "elapsedMs": 14,
       "label": "Sniff — 4 ecosystems (local, no clone)",
       "type": "trace"
     },
     {
-      "ts": 32,
-      "elapsedMs": 32,
+      "ts": 26,
+      "elapsedMs": 26,
       "label": "Archetype — mixed (low)",
       "type": "trace"
     },
     {
-      "ts": 43,
-      "elapsedMs": 43,
+      "ts": 35,
+      "elapsedMs": 35,
       "label": "Identity — 10 files · 64 lines · 1 languages",
       "type": "trace"
     },
     {
-      "ts": 43,
-      "elapsedMs": 43,
+      "ts": 35,
+      "elapsedMs": 35,
       "label": "Skipped not_applicable: PERF-02, PERF-06, DATA-01",
       "type": "trace"
     },
     {
-      "ts": 1281,
-      "elapsedMs": 1281,
-      "label": "ECOS-01 — 23ms · measured",
+      "ts": 1375,
+      "elapsedMs": 1375,
+      "label": "ECOS-01 — 43ms · measured",
       "type": "trace"
     },
     {
-      "ts": 1281,
-      "elapsedMs": 1281,
-      "label": "ECOS-02 — 11ms · measured",
+      "ts": 1375,
+      "elapsedMs": 1375,
+      "label": "ECOS-02 — 21ms · measured",
       "type": "trace"
     },
     {
-      "ts": 1281,
-      "elapsedMs": 1281,
-      "label": "ECOS-03 — 11ms · unknown (cap)",
+      "ts": 1375,
+      "elapsedMs": 1375,
+      "label": "ECOS-03 — 23ms · unknown (cap)",
       "type": "trace"
     },
     {
-      "ts": 1281,
-      "elapsedMs": 1281,
-      "label": "ECOS-05 — 32ms · estimated",
+      "ts": 1375,
+      "elapsedMs": 1375,
+      "label": "ECOS-05 — 53ms · estimated",
       "type": "trace"
     },
     {
-      "ts": 1281,
-      "elapsedMs": 1281,
-      "label": "ECOS-07 — 33ms · measured",
+      "ts": 1375,
+      "elapsedMs": 1375,
+      "label": "ECOS-07 — 46ms · measured",
       "type": "trace"
     },
     {
-      "ts": 1281,
-      "elapsedMs": 1281,
-      "label": "SEC-01 — 11ms · unknown (cap)",
+      "ts": 1375,
+      "elapsedMs": 1375,
+      "label": "SEC-01 — 24ms · unknown (cap)",
       "type": "trace"
     },
     {
-      "ts": 1281,
-      "elapsedMs": 1281,
-      "label": "SEC-06 — 4ms · unknown (cap)",
+      "ts": 1375,
+      "elapsedMs": 1375,
+      "label": "SEC-06 — 5ms · unknown (cap)",
       "type": "trace"
     },
     {
-      "ts": 1281,
-      "elapsedMs": 1281,
-      "label": "SEC-02 — 1238ms · measured",
+      "ts": 1375,
+      "elapsedMs": 1375,
+      "label": "SEC-02 — 1339ms · measured",
       "type": "trace"
     },
     {
-      "ts": 1281,
-      "elapsedMs": 1281,
-      "label": "ARCH-01 — 4ms · unknown (cap)",
+      "ts": 1375,
+      "elapsedMs": 1375,
+      "label": "ARCH-01 — 5ms · unknown (cap)",
       "type": "trace"
     },
     {
-      "ts": 1281,
-      "elapsedMs": 1281,
-      "label": "ARCH-08 — 4ms · unknown (cap)",
+      "ts": 1375,
+      "elapsedMs": 1375,
+      "label": "ARCH-08 — 5ms · unknown (cap)",
       "type": "trace"
     },
     {
-      "ts": 1281,
-      "elapsedMs": 1281,
-      "label": "ARCH-05 — 37ms · unknown (cap)",
+      "ts": 1375,
+      "elapsedMs": 1375,
+      "label": "ARCH-05 — 12ms · unknown (cap)",
       "type": "trace"
     },
     {
-      "ts": 1281,
-      "elapsedMs": 1281,
-      "label": "TEST-03 — 18ms · unknown (cap)",
+      "ts": 1375,
+      "elapsedMs": 1375,
+      "label": "TEST-03 — 34ms · unknown (cap)",
       "type": "trace"
     },
     {
-      "ts": 1281,
-      "elapsedMs": 1281,
-      "label": "TEST-05 — 57ms · measured",
+      "ts": 1375,
+      "elapsedMs": 1375,
+      "label": "TEST-05 — 50ms · measured",
       "type": "trace"
     },
     {
-      "ts": 1281,
-      "elapsedMs": 1281,
-      "label": "DOCS-01 — 7ms · measured",
+      "ts": 1375,
+      "elapsedMs": 1375,
+      "label": "DOCS-01 — 16ms · measured",
       "type": "trace"
     },
     {
-      "ts": 1281,
-      "elapsedMs": 1281,
-      "label": "DOCS-03 — 7ms · measured",
+      "ts": 1375,
+      "elapsedMs": 1375,
+      "label": "DOCS-03 — 15ms · measured",
       "type": "trace"
     },
     {
-      "ts": 1281,
-      "elapsedMs": 1281,
-      "label": "DOCS-04 — 7ms · measured",
+      "ts": 1375,
+      "elapsedMs": 1375,
+      "label": "DOCS-04 — 15ms · measured",
       "type": "trace"
     },
     {
-      "ts": 1281,
-      "elapsedMs": 1281,
-      "label": "DOCS-08 — 7ms · measured",
+      "ts": 1375,
+      "elapsedMs": 1375,
+      "label": "DOCS-08 — 15ms · measured",
       "type": "trace"
     },
     {
-      "ts": 1281,
-      "elapsedMs": 1281,
-      "label": "DOCS-09 — 4ms · measured",
+      "ts": 1375,
+      "elapsedMs": 1375,
+      "label": "DOCS-09 — 7ms · measured",
       "type": "trace"
     },
     {
-      "ts": 1281,
-      "elapsedMs": 1281,
-      "label": "ECOS-06 — 12ms · unknown (cap)",
+      "ts": 1375,
+      "elapsedMs": 1375,
+      "label": "ECOS-06 — 24ms · unknown (cap)",
       "type": "trace"
     },
     {
-      "ts": 1281,
-      "elapsedMs": 1281,
-      "label": "ECOS-08 — 29ms · measured",
+      "ts": 1375,
+      "elapsedMs": 1375,
+      "label": "ECOS-08 — 51ms · measured",
       "type": "trace"
     },
     {
-      "ts": 1281,
-      "elapsedMs": 1281,
-      "label": "SEC-09 — 7ms · measured",
+      "ts": 1375,
+      "elapsedMs": 1375,
+      "label": "SEC-09 — 16ms · measured",
       "type": "trace"
     },
     {
-      "ts": 1281,
-      "elapsedMs": 1281,
-      "label": "SEC-10 — 4ms · measured",
+      "ts": 1375,
+      "elapsedMs": 1375,
+      "label": "SEC-10 — 7ms · measured",
       "type": "trace"
     },
     {
-      "ts": 1282,
-      "elapsedMs": 1282,
-      "label": "Local detectors — 14/22 complete",
+      "ts": 1375,
+      "elapsedMs": 1375,
+      "label": "SEC-11 — 51ms · measured",
+      "type": "trace"
+    },
+    {
+      "ts": 1375,
+      "elapsedMs": 1375,
+      "label": "SEC-12 — 51ms · estimated",
+      "type": "trace"
+    },
+    {
+      "ts": 1375,
+      "elapsedMs": 1375,
+      "label": "SEC-13 — 54ms · estimated",
+      "type": "trace"
+    },
+    {
+      "ts": 1378,
+      "elapsedMs": 1378,
+      "label": "Local detectors — 17/25 complete",
       "type": "progress"
     },
     {
-      "ts": 1281,
-      "elapsedMs": 1281,
-      "label": "Local detectors — 14/22 complete",
+      "ts": 1375,
+      "elapsedMs": 1375,
+      "label": "Local detectors — 17/25 complete",
       "type": "trace"
     },
     {
-      "ts": 1282,
-      "elapsedMs": 1282,
+      "ts": 1378,
+      "elapsedMs": 1378,
       "label": "Scoring — gates evaluated",
       "type": "progress"
     },
     {
-      "ts": 1281,
-      "elapsedMs": 1281,
+      "ts": 1375,
+      "elapsedMs": 1375,
       "label": "Scoring — gates evaluated",
       "type": "trace"
     },
     {
-      "ts": 1281,
-      "elapsedMs": 1281,
-      "label": "Seal — degraded · 14/25 measured",
+      "ts": 1375,
+      "elapsedMs": 1375,
+      "label": "Seal — degraded · 17/28 measured",
       "type": "trace"
     },
     {
-      "ts": 1285,
-      "elapsedMs": 1285,
+      "ts": 1382,
+      "elapsedMs": 1382,
       "label": "Scoring — gates evaluated",
       "type": "scoring"
     },
     {
-      "ts": 1285,
-      "elapsedMs": 1285,
-      "label": "Sealed — degraded · 13/28 measured",
+      "ts": 1382,
+      "elapsedMs": 1382,
+      "label": "Sealed — degraded · 14/31 measured",
       "type": "sealed",
       "pct": 100
     }

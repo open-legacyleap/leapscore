@@ -6,6 +6,11 @@ all derive from that tag in one workflow run.
 
 ## Unreleased
 
+- **1.1.0: post-quantum readiness indicators (SEC-11/12/13).** The rubric grows to 105
+  indicators and the detectors to 34 (28 local), so SEC and headline scores shift. Draft
+  notes: [1.1.0](./1.1.0.md). Precision pass and G9 decision:
+  [1.1.0-crypto-precision](./1.1.0-crypto-precision.md). Advisory source status:
+  [1.1.0-nsa-source-note](./1.1.0-nsa-source-note.md).
 - **Badge snippets are unlinked by default.** The scanner is stateless and serves no
   per-run report, so the emitted snippet no longer wraps the SVG in a permalink the
   deployment cannot resolve. Existing linked snippets are not regenerated; the badge

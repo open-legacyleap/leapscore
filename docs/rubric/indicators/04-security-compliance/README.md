@@ -1,6 +1,6 @@
 # 04 — Security, Compliance & Vulnerability
 
-> **Category charter.** Standard indicators: SEC-01–SEC-10 · Deep-dive indicators: none
+> **Category charter.** Standard indicators: SEC-01–SEC-13 · Deep-dive indicators: none
 >
 > Indicator definitions, implementation recipes, fact schemas, status predicates, gates, and evidence now live together in the linked unified files. This charter is the category index: it states the category thesis and membership. Weights are canonical in [`model/config.md`](../../model/config.md) §1 and are not restated here.
 
@@ -21,6 +21,9 @@
 | SEC-08 | Compliance Drift | D | unknown | NO | none | standard · folds into SEC category % | 🔶 ~2–4 h | [unified](./SEC-08-compliance-drift.md) |
 | SEC-09 | Input Robustness & Fuzzing | B | unknown | YES (presence-only caveat mandatory) | none | standard · folds into SEC category % | 🔷 ~1–2 days | [unified](./SEC-09-input-robustness-fuzzing.md) |
 | SEC-10 | Security Testing in CI | A | measured | YES | none | standard · folds into SEC category % | 🔷 ~1–2 days | [unified](./SEC-10-security-testing-in-ci.md) |
+| SEC-11 | Quantum-Vulnerable Asymmetric Cryptography | A | measured | YES | none | standard · folds into SEC category % | 🔶 ~2–4 h | [unified](./SEC-11-quantum-vulnerable-asymmetric-crypto.md) |
+| SEC-12 | Weak & Legacy Cryptographic Primitives | B | estimated | PART (estimated-only; low-confidence label mandatory) | none | standard · folds into SEC category % | ⚡ ≤30 min | [unified](./SEC-12-weak-legacy-crypto-primitives.md) |
+| SEC-13 | Crypto Agility & PQC Readiness | B | estimated | PART (estimated-only; snapshot-backed library readiness) | none | standard · folds into SEC category % | 🔷 ~1–2 days | [unified](./SEC-13-crypto-agility-pqc-readiness.md) |
 
 ## Shared configuration
 

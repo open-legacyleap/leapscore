@@ -596,7 +596,7 @@ function validateSources(
     }
     byCategory.set(dir, ids);
   }
-  if (seen.size !== 102) problems.push(`expected exactly 102 unique IDs, found ${seen.size}`);
+  if (seen.size !== 105) problems.push(`expected exactly 105 unique IDs, found ${seen.size}`);
 
   // 2. Unified metadata: identity fields parse, and match the compiled indicator.
   const compiled = new Map(indicators.map((indicator) => [indicator.id, indicator]));

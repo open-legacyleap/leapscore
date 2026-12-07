@@ -5,7 +5,7 @@ import { useState } from "react";
 import type { IndicatorRow } from "@/lib/types";
 
 /*
- * "Inspect all 102" toggle — a render affordance only (W12). Deep-dive and
+ * "Inspect all 105" toggle — a render affordance only (W12). Deep-dive and
  * FE-annex rows below the fold; every row that folds into the score still
  * carries its evidence in the same accordion.
  */
@@ -39,13 +39,13 @@ export function SampleFullTable({ rows }: { rows?: IndicatorRow[] }) {
   return (
     <div className="mt-10">
       <div className="mb-3 flex items-baseline justify-between">
-        <h2 className="text-lg font-semibold">All 102 indicators</h2>
+        <h2 className="text-lg font-semibold">All 105 indicators</h2>
         <button
           onClick={() => setOpen((v) => !v)}
           className="text-sm text-muted underline underline-offset-2 hover:text-foreground"
           aria-expanded={open}
         >
-          {open ? "Collapse" : "Inspect all 102"}
+          {open ? "Collapse" : "Inspect all 105"}
         </button>
       </div>
 

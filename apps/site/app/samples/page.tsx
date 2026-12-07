@@ -127,8 +127,8 @@ export default function SamplesPage() {
 
       <p className="mt-4 max-w-3xl text-xs leading-relaxed text-faint">
         The coverage counts above belong to each sealed sample. The current
-        release has detectors for up to 31 of the 102 indicators — 6 remote
-        (GitHub API) and 25 local — and the rest are disclosed as not
+        release has detectors for up to 34 of the 105 indicators — 6 remote
+        (GitHub API) and 28 local — and the rest are disclosed as not
         implemented.
       </p>
     </div>

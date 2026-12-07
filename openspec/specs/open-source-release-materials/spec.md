@@ -128,7 +128,7 @@ The repository SHALL include the complete standard Apache License 2.0 text in a 
 
 ### Requirement: README states coverage and non-benchmark status
 
-The repository README SHALL state, on its first screen, that the rubric contains 102 indicators, that up to 31 have a detector today with 25 on a local scan, and that the rest are disclosed as not implemented. It SHALL state that the score is not a peer benchmark. The coverage statement SHALL pair any detector count with the release version and date.
+The repository README SHALL state, on its first screen, that the rubric contains 105 indicators, that up to 34 have a detector today with 28 on a local scan, and that the rest are disclosed as not implemented. It SHALL state that the score is not a peer benchmark. The coverage statement SHALL pair any detector count with the release version and date.
 
 #### Scenario: Coverage is above the fold
 
@@ -138,7 +138,7 @@ The repository README SHALL state, on its first screen, that the rubric contains
 #### Scenario: No full-coverage claim
 
 - **WHEN** the README describes the rubric
-- **THEN** it does not claim that all 102 indicators are scored or measured
+- **THEN** it does not claim that all 105 indicators are scored or measured
 
 #### Scenario: Not a benchmark
 

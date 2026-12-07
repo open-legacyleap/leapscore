@@ -12,7 +12,7 @@ This page is explanatory, not a behavior contract. Current behavior is specified
 - Produces JSON, HTML, and Markdown report files from the CLI. The HTTP scanner streams progress and one sealed terminal report (or a refusal); the scanner does not retain reports or provide report permalinks.
 - Offers a GitHub Action for workflow-driven scans and optional issue surfacing. Issue writes are handled by the separate surface app, not by the scanner process.
 
-The current scanner implements 31 of the rubric's 102 indicators: six GitHub API detectors and 25 local/clone-capable detectors. Other indicators remain explicitly `not_implemented`; the rubric remains broader than current automated coverage.
+The current scanner implements 34 of the rubric's 105 indicators: six GitHub API detectors and 28 local/clone-capable detectors. Other indicators remain explicitly `not_implemented`; the rubric remains broader than current automated coverage.
 
 ## Where to use it
 

@@ -1,6 +1,9 @@
 import type { FactRecord } from '../../facts';
 import rubricData from '../rubric.json' with { type: 'json' };
 
+/** Rubric denominator, read from the compiled registry (never hardcoded). */
+const REGISTRY_TOTAL = ((rubricData as unknown as { indicators: unknown[] }).indicators ?? []).length || 1;
+
 const RUBRIC_REMEDIATION: Record<string, { quick_win: string; structural: string; gold_standard: string; effort: string }> = Object.fromEntries(
   ((rubricData as unknown as { indicators: Array<{ id: string; remediation: { quick_win: string; structural: string; gold_standard: string; effort: string } }> }).indicators ?? []).map(i => [i.id, i.remediation ?? { quick_win: '', structural: '', gold_standard: '', effort: '⚡ ≤30 min' }])
 );
@@ -211,11 +214,11 @@ export function scorePhase1(rows: Phase1Row[]) {
     const weighted_contribution = category_score == null ? 0 : (category_score * (BASE_WEIGHTS[cat] ?? 0)) / 100;
     return { id: cat, name: cat, weight: BASE_WEIGHTS[cat] ?? 0, applicable, scored_sum: sum, category_score, weighted_contribution, status_counts: { measured: measured.length, estimated: 0, unknown: catRows.length - measured.length, not_applicable: 0 }, indicator_rows: catRows };
   });
-  // No phantom empty categories — omitted (not evaluated); full 102 rows still via full_table
+  // No phantom empty categories — omitted (not evaluated); every registry row still via full_table
   const score = categories.reduce((a, c) => a + c.weighted_contribution, 0);
   const measured = rows.filter((r) => r.status === 'measured').length;
   const unknown = rows.filter((r) => r.status === 'unknown').length + 96; // remaining non-phase-1 indicators
-  const coverage = { measured, estimated: 0, unknown, not_applicable: 0, measured_pct: `${Math.round((measured / 102) * 100)}%`, estimated_pct: '0%', unknown_pct: `${Math.round((unknown / 102) * 100)}%` };
+  const coverage = { measured, estimated: 0, unknown, not_applicable: 0, measured_pct: `${Math.round((measured / REGISTRY_TOTAL) * 100)}%`, estimated_pct: '0%', unknown_pct: `${Math.round((unknown / REGISTRY_TOTAL) * 100)}%` };
   const status = measured === rows.length ? 'complete' as const : 'degraded' as const;
   const gates = [
     { id: 'G1', name: 'Credential exposure', status: 'needs-verification' as const, source_rows: ['SEC-02'], note: 'needs live secrets scan (Phase 2)' },

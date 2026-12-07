@@ -33,7 +33,7 @@ export const metadata: Metadata = {
     template: "%s · LeapScore",
   },
   description:
-    "Structural legacy risk, graded against a published 102-indicator rubric. Scan locally with the CLI or in CI, and read the evidence behind every graded point.",
+    "Structural legacy risk, graded against a published 105-indicator rubric. Scan locally with the CLI or in CI, and read the evidence behind every graded point.",
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {

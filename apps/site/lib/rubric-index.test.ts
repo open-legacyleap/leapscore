@@ -73,14 +73,14 @@ describe("rubric index filters (spec: rubric-browser)", () => {
 describe("rubric index aggregates (design D4)", () => {
   it("release status counts sum to the rubric denominator", () => {
     const counts = releaseStatusCounts();
-    expect(counts.total).toBe(102);
-    expect(counts.measured + counts.estimated + counts.unknown + counts.not_implemented).toBe(102);
+    expect(counts.total).toBe(105);
+    expect(counts.measured + counts.estimated + counts.unknown + counts.not_implemented).toBe(105);
     expect(counts.not_implemented).toBe(71);
   });
 
   it("default status is a rubric property, not release coverage", () => {
     const counts = defaultStatusCounts();
-    expect(counts.measured + counts.estimated + counts.unknown).toBe(102);
+    expect(counts.measured + counts.estimated + counts.unknown).toBe(105);
     expect(counts.measured).not.toBe(releaseStatusCounts().measured);
   });
 
@@ -94,7 +94,7 @@ describe("rubric index aggregates (design D4)", () => {
   it("ten category summaries carry weights, counts, and mixes", () => {
     const categories = categorySummaries();
     expect(categories).toHaveLength(10);
-    expect(categories.reduce((sum, category) => sum + category.count, 0)).toBe(102);
+    expect(categories.reduce((sum, category) => sum + category.count, 0)).toBe(105);
     for (const category of categories) {
       expect(category.prefix).toMatch(/^\d{2}$/);
       expect(category.thesis).toBeTruthy();

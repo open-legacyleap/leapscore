@@ -13,7 +13,7 @@ import {
   resolveEngineSha7,
   type ReportIdentity,
 } from "@leapscore/contracts";
-import { runUnifiedScan } from "./scan/orchestrator.js";
+import { runUnifiedScan, EXPANDED_IDS } from "./scan/orchestrator.js";
 import { sealScan } from "./scan/scoring/seal.js";
 import type { FactRecord } from "./scan/facts.js";
 import { AdmissionController } from "./admission.js";
@@ -76,7 +76,7 @@ async function handleScan(req: http.IncomingMessage, res: http.ServerResponse, u
     res.writeHead(200, NDJSON_HEADERS);
     try {
       const cached = await existing;
-      send(res, frame("meta", { budgetMs: cached.budgetMs, indicatorCount: 31, totalCost: cached.totalCost, milestone: `Coalesced — reusing in-flight scan for ${repo}` }));
+      send(res, frame("meta", { budgetMs: cached.budgetMs, indicatorCount: EXPANDED_IDS.length, totalCost: cached.totalCost, milestone: `Coalesced — reusing in-flight scan for ${repo}` }));
       send(res, frame("progress", { pct: 100, elapsedMs: 0, remainingMs: 0, completedCost: cached.totalCost, totalCost: cached.totalCost, completedIds: [] }));
       send(res, frame("report", { report: cached.report, meta: cached.meta, trace: cached.trace }));
     } catch (e) {

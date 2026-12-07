@@ -67,7 +67,7 @@ export type StackManifest = {
 };
 
 export const STACK_MANIFEST: StackManifest = {
-  "engine_version": "1.0.2",
+  "engine_version": "1.1.0",
   "datasets": {
     "eol": {
       "id": "eol-2026.10-1c0bd1337838",
@@ -81,9 +81,9 @@ export const STACK_MANIFEST: StackManifest = {
     }
   },
   "detection": {
-    "total": 31,
-    "local": 25,
-    "rubric_total": 102
+    "total": 34,
+    "local": 28,
+    "rubric_total": 105
   },
   "stacks": [
     {

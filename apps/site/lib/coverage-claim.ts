@@ -14,10 +14,10 @@ import {
 } from "./generated/coverage";
 
 /** The engine version this copy was written for. Asserted against the manifest. */
-export const COVERAGE_CLAIM_VERSION = "1.0.2";
+export const COVERAGE_CLAIM_VERSION = "1.1.0";
 
 /** The release date this copy was written for. The one hand-maintained token. */
-export const COVERAGE_CLAIM_DATE = "14 Nov 2026";
+export const COVERAGE_CLAIM_DATE = "5 Dec 2026";
 
 export type CoverageClaim = {
   version: string;

@@ -21,7 +21,7 @@ export function CoverageStrip({ coverage }: { coverage: CoverageCounts }) {
     <div className="instrument-panel rounded-lg p-4">
       <div className="mb-3 flex items-baseline justify-between">
         <h3 className="text-sm font-medium text-ink">Evidence coverage</h3>
-        <span className="font-mono text-xs text-faint">102 indicator rows</span>
+        <span className="font-mono text-xs text-faint">105 indicator rows</span>
       </div>
       <div className="flex h-3 overflow-hidden rounded-sm border border-zinc-800 bg-zinc-900">
         {SEGMENTS.map((s) => {

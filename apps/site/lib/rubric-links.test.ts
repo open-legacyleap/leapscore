@@ -18,9 +18,9 @@ describe("rubric links (design D8)", () => {
     expect(() => categoryPrefix("NOPE")).toThrow(/unknown rubric category/);
   });
 
-  it("covers all 102 IDs with the category's own prefix", () => {
+  it("covers all 105 IDs with the category's own prefix", () => {
     const ids = Object.keys(INDICATOR_REGISTRY);
-    expect(ids).toHaveLength(102);
+    expect(ids).toHaveLength(105);
     for (const id of ids) {
       const code = id.split("-")[0];
       const prefix = categoryPrefix(code);

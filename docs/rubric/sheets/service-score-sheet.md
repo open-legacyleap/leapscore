@@ -87,6 +87,9 @@ Deep-dive: TEST-09 ☐ score __ *— folded in when run*
 | SEC-08 | Compliance Drift | | |
 | SEC-09 | Input Robustness & Fuzzing | | |
 | SEC-10 | Security Testing in CI | | |
+| SEC-11 | Quantum-Vulnerable Asymmetric Cryptography | | |
+| SEC-12 | Weak & Legacy Cryptographic Primitives | | |
+| SEC-13 | Crypto Agility & PQC Readiness | | |
 | | **Subtotal** | **___ / ___ applicable** | **Category % = ___%** |
 
 Deep-dive: none — this category has no deep-dive rows.

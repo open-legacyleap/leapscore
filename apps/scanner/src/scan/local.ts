@@ -40,6 +40,9 @@ import { detectEcos06 } from './detectors/ecos06';
 import { detectEcos08 } from './detectors/ecos08';
 import { detectSec09 } from './detectors/sec09';
 import { detectSec10 } from './detectors/sec10';
+import { detectSec11 } from './detectors/sec11';
+import { detectSec12 } from './detectors/sec12';
+import { detectSec13 } from './detectors/sec13';
 import type { ScanContext } from './detector';
 
 /** The 6 GH-API detectors never run on local paths. */
@@ -55,6 +58,7 @@ export const LOCAL_IDS = [
   'DATA-01',
   'ECOS-06', 'ECOS-08',
   'SEC-09', 'SEC-10',
+  'SEC-11', 'SEC-12', 'SEC-13',
 ];
 
 const LOCAL_DETECTORS = [
@@ -67,6 +71,7 @@ const LOCAL_DETECTORS = [
   detectData01,
   detectEcos06, detectEcos08,
   detectSec09, detectSec10,
+  detectSec11, detectSec12, detectSec13,
 ];
 
 const execFileAsync = promisify(execFile);
