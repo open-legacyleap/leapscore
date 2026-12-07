@@ -1,7 +1,8 @@
 import Link from "next/link";
 
+import { ASSESSMENT_BASE_URL } from "@leapscore/contracts";
+
 import { BrandMark } from "@/components/brand-mark";
-import { ASSESSMENT_ROUTE } from "@/lib/assessment";
 import { SOURCE_NAV_LABEL, SOURCE_URL } from "@/lib/source-links";
 
 const PRIMARY_NAV = [
@@ -42,9 +43,9 @@ export function SiteHeader() {
           <a href={SOURCE_URL} className={linkClass}>
             {SOURCE_NAV_LABEL}
           </a>
-          <Link href={ASSESSMENT_ROUTE} className={linkClass}>
+          <a href={ASSESSMENT_BASE_URL} className={linkClass}>
             $0 Assessment
-          </Link>
+          </a>
         </nav>
       </div>
     </header>

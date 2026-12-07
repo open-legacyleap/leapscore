@@ -113,6 +113,6 @@ Read the [scoring methodology](https://leapscore.dev/method) and browse the [can
 
 ## Next step
 
-LeapScore assesses structural risk; it does not determine functional behavior, extract business rules, or prescribe a modernization plan. For a result-specific interpretation, use the MCM-backed **$0 Assessment** link printed in your report. Its tracked URL follows `https://leapscore.dev/assessment?utm_campaign=cli-scan-v1&band=<report-band>` and remains inert until clicked.
+LeapScore assesses structural risk; it does not determine functional behavior, extract business rules, or prescribe a modernization plan. For a result-specific interpretation, use the MCM-backed **$0 Assessment** link printed in your report. Its tracked URL follows `https://www.legacyleap.ai/legacy-codebase-assessment?utm_campaign=cli-scan-v1&band=<report-band>` and remains inert until clicked.
 
 Maintainer architecture, implementation status, development, and repository-boundary guidance lives in [`AGENTS.md`](AGENTS.md).

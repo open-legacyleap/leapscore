@@ -7,6 +7,7 @@ import Home from "@/app/page";
 import MethodPage from "@/app/method/page";
 import { Footer } from "@/components/footer";
 import { SiteHeader } from "@/components/site-header";
+import { ASSESSMENT_BASE_URL } from "@leapscore/contracts";
 import { SOURCE_URL } from "@/lib/source-links";
 
 function navContent(html: string, label: string): string {
@@ -52,7 +53,10 @@ describe("funnel-landing chrome tells the current truth", () => {
       "/method",
       "/rubric",
     ]);
-    expect(navHrefs(html, "Utilities")).toEqual([SOURCE_URL, "/assessment"]);
+    expect(navHrefs(html, "Utilities")).toEqual([
+      SOURCE_URL,
+      ASSESSMENT_BASE_URL,
+    ]);
     expect(html).not.toContain('href="/live');
     expect(html).not.toContain('href="/reports');
     expect(html).not.toMatch(/engine:\s*coming/i);
@@ -106,7 +110,7 @@ describe("public source is reachable from the site", () => {
   const occurrences = (html: string) =>
     [...html.matchAll(new RegExp(`href="${SOURCE_URL}"`, "g"))].length;
 
-  it("header links the repository once and the assessment route once", () => {
+  it("header links the repository once and the assessment destination once", () => {
     const html = renderToStaticMarkup(<SiteHeader />);
     expect(occurrences(html)).toBe(1);
     const repository = html.match(
@@ -114,10 +118,11 @@ describe("public source is reachable from the site", () => {
     );
     expect(repository?.[1]).toBe("GitHub");
     const assessment = [
-      ...html.matchAll(/href="([^"]*\/assessment[^"]*)"/g),
+      ...html.matchAll(/href="([^"]*assessment[^"]*)"/g),
     ].map((match) => match[1]);
-    expect(assessment).toEqual(["/assessment"]);
-    expect(html).not.toMatch(/href="[^"]*\/assessment\?/);
+    expect(assessment).toEqual([ASSESSMENT_BASE_URL]);
+    expect(html).not.toMatch(/href="\/assessment/);
+    expect(html).not.toMatch(/href="[^"]*assessment\?/);
   });
 
   it("footer links the repository URL exactly, labelled as the source", () => {

@@ -237,7 +237,7 @@ describe('3.1 strict network guard', () => {
   });
   it('allowlist permits registries but never code exfil hosts', () => {
     expect(() => assertAllowlistedUrl('https://registry.npmjs.org/lodash')).not.toThrow();
-    expect(() => assertAllowlistedUrl('https://leapscore.dev/assessment')).toThrow();
+    expect(() => assertAllowlistedUrl('https://www.legacyleap.ai/legacy-codebase-assessment')).toThrow();
   });
   it('--strict fixture scan opens zero sockets (fetch spy)', async () => {
     const dir = makeFixture();

@@ -3730,7 +3730,7 @@ function badgeViewModel(envelope) {
 }
 __name(badgeViewModel, "badgeViewModel");
 var POSITIONING_LINE = "LeapScore sees the structure. The assessment understands what the code does.";
-var ASSESSMENT_BASE_URL = "https://leapscore.dev/assessment";
+var ASSESSMENT_BASE_URL = "https://www.legacyleap.ai/legacy-codebase-assessment";
 var ASSESSMENT_CAMPAIGN = "cli-scan-v1";
 var ASSESSMENT_VERDICT = "insufficient-signal";
 var BAND_CTA = {

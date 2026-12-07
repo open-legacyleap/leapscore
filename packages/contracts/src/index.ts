@@ -990,7 +990,7 @@ export function badgeViewModel(envelope: unknown): BadgeViewModel {
 export const POSITIONING_LINE =
   "LeapScore sees the structure. The assessment understands what the code does.";
 
-export const ASSESSMENT_BASE_URL = "https://leapscore.dev/assessment";
+export const ASSESSMENT_BASE_URL = "https://www.legacyleap.ai/legacy-codebase-assessment";
 export const ASSESSMENT_CAMPAIGN = "cli-scan-v1";
 
 /** The suppressed headline's verdict. A suppressed scan is a result, never a
