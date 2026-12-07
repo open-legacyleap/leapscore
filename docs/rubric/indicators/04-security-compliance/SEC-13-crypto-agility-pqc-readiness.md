@@ -32,7 +32,7 @@
 
 ## 3. Scoring semantics
 
-- **Scoring criteria (0–3, per global core-path taxonomy):** 3 = crypto calls go through a small set of wrapper modules (at most three files), algorithms are configuration-selected, and every crypto library has a PQC-capable version in use; 2 = two of those three properties hold, or a CBOM is present and one holds; 1 = at most one holds, without the scattered-and-no-path combination that scores 0; 0 = direct crypto calls are scattered across core paths (more than five files, at least one core) and a crypto library has no known PQC path (`none`, or `unknown` because the snapshot does not list it; an undeclared version of a listed library or runtime fails the readiness property but does not by itself score 0).
+- **Scoring criteria (0–3, per global core-path taxonomy):** 3 = crypto calls go through a small set of wrapper modules (at most three files), algorithms are configuration-selected, and every crypto library has a PQC-capable version in use (a tree with no direct crypto call sites and no crypto library cannot score 3: agility is not demonstrable from absence, so it caps at 2); 2 = two of those three properties hold, or a CBOM is present and one holds; 1 = at most one holds, without the scattered-and-no-path combination that scores 0; 0 = direct crypto calls are scattered across core paths (more than five files, at least one core) and a crypto library has no known PQC path (`none`, or `unknown` because the snapshot does not list it; an undeclared version of a listed library or runtime fails the readiness property but does not by itself score 0).
 
 Threshold values and category weighting remain owned by `model/config.md`; the criteria above are the indicator-specific mapping and are not reinterpreted by the implementation sections below.
 
@@ -50,6 +50,7 @@ The verify-effort tag is defined once in §1 and applies to this remediation pat
 - **Rate-cost:** none
 - **Ecosystems:** java, js, py, go, csharp, ruby, php, rust
 - **Applicability:** never N/A for scored repos.
+- **Manifest discovery:** a root `requirements.txt` with no `pyproject.toml` is a Python manifest, so libraries such as `PyJWT` reach this row (and ECOS rows no longer report "no dependency manifest" for such repositories). When both files exist, `pyproject.toml` stays the manifest. PyPI names are matched under PEP 503 normalisation (`PyJWT` = `pyjwt`; `py-jwt` is a different distribution).
 
 ## 6. Detection recipe
 
@@ -57,8 +58,9 @@ The verify-effort tag is defined once in §1 and applies to this remediation pat
 
 1. Reuse the cached crypto walk: the set of distinct files carrying `call-site` findings, with path classes; files whose path names a crypto wrapper (`crypto`, `cipher`, `security`, `keys`) are wrapper candidates.
 2. Parse manifests and lockfiles; keep dependencies the snapshot or the crypto-library list names; resolve each locked version against `pqc.json`: `ready` (version ≥ `pqc_min_version`), `upgrade-required` (below it), `none` (snapshot lists the library with no PQC version), `unknown` (no snapshot entry, or no resolved version — never treated as ready).
-3. Config-selected algorithms: an algorithm identifier read from configuration or the environment (`config.*algorithm`, `getenv(...ALG...)`, `@Value("${...algorithm}")`, `settings.*_ALGORITHM`).
+3. Config-selected algorithms: the *algorithm identifier itself* is read from configuration or the environment. Two shapes count: (a) a config/env access whose key or attribute names the algorithm — `config.get('JWT_ALGORITHM')`, `os.environ["JWT_ALG"]`, `settings.SIGNING_ALGORITHM`, `@Value("${jwt.algorithm}")`, `viper.GetString("crypto.kem")`; (b) an algorithm-named assignment or keyword argument whose value is such an access — `algorithm=settings.JWT_ALG`. A line that reads a key or secret from configuration while the algorithm is a literal (`jwt.decode(t, app.config.get('SECRET_KEY'), algorithms=["HS256"])`, `key = os.environ["SIGNING_KEY"]`) does not count.
 4. CBOM presence: a CycloneDX document declaring `cryptographic-asset` components (`bom.json`, `*.cdx.json`, `cbom.json`).
+5. Runtime rows (`node`, `jdk`, `dotnet`, `go-stdlib`) are emitted only when that ecosystem's manifest is declared in the tree *and* a direct call site exists in that ecosystem. JavaScript call sites in a tree with no `package.json` (for example browser assets in a Maven project) add no `node` row.
 
 ## 7. Fact schema
 
@@ -90,9 +92,9 @@ scope_limited:  a crypto-walk byte-cap hit that leaves a core/non-core file unre
 
 ### Score mapping predicates
 
-Criteria: see §3. `centralized = direct_call_files ≤ 3`; `libraries_ready = libraries ≠ ∅ ∧ every pqc_path = ready`, or no third-party crypto library and no call sites; `scattered = direct_call_files > 5 ∧ direct_call_files_core > 0`; `no_path = ∃ pqc_path ∈ {none, unknown}`.
+Criteria: see §3. `centralized = direct_call_files ≤ 3`; `libraries_ready = libraries ≠ ∅ ∧ every pqc_path = ready`, or no third-party crypto library and no call sites; `scattered = direct_call_files > 5 ∧ direct_call_files_core > 0`; `no_path = ∃ pqc_path ∈ {none, unknown}`; `agility_not_demonstrable = direct_call_files = 0 ∧ no non-runtime crypto library listed` (runtime rows do not count). When it holds and the row would score 3, it scores 2 and the basis adds "agility not demonstrable: no crypto call sites or libraries found in source".
 
-- `3`: `centralized ∧ config_selected_algorithms ∧ libraries_ready`
+- `3`: `centralized ∧ config_selected_algorithms ∧ libraries_ready ∧ ¬agility_not_demonstrable`
 - `2`: two of {`centralized`, `config_selected_algorithms`, `libraries_ready`}, or `cbom_present` and one of them
 - `0`: `scattered ∧ no_path`
 - `1`: otherwise
@@ -113,7 +115,7 @@ none.
 ### Evidence string
 
 ```
-basis: "crypto-rules+pqc-snapshot {ver}: {n} direct-call files ({c} core); libraries {lib}@{v}={pqc_path} …; config-selected={bool}; CBOM={bool}; not examined: runtime TLS, HSM/CDN, binaries"
+basis: "crypto-rules v{rule-pack}+pqc-snapshot {ver}: {n} direct-call files ({c} core); libraries {lib}@{v}={pqc_path} …; config-selected={bool}; CBOM={bool}; not examined: runtime TLS, HSM/CDN, binaries"
 ```
 
 ### Report-facing emission text

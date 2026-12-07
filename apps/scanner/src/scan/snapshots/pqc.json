@@ -1,8 +1,8 @@
 {
-  "version": "pqc-2026.12-7b1b99ec7a99",
-  "generated_at": "2026-12-05T00:00:00Z",
+  "version": "pqc-2026.12-c1cf1a73acc8",
+  "generated_at": "2026-12-06T00:00:00Z",
   "source": "curated crypto-library post-quantum support table: one row per library or runtime the SEC-13 rule pack resolves, each citing its upstream release record. Selection rule: the first release that exposes ML-KEM, ML-DSA, SLH-DSA, or a hybrid ML-KEM key-exchange group through the public API; single-algorithm classical libraries are recorded with no PQC version. Libraries absent from the table resolve to unknown, never to ready",
-  "data_date": "2026-12-05",
+  "data_date": "2026-12-06",
   "entries": [
     {
       "ecosystem": "csharp",
@@ -29,6 +29,17 @@
       "source_url": "https://learn.microsoft.com/dotnet/core/whats-new/dotnet-10/libraries"
     },
     {
+      "ecosystem": "csharp",
+      "package": "System.IdentityModel.Tokens.Jwt",
+      "kind": "library",
+      "pqc_min_version": "8.19.0",
+      "algorithms": [
+        "ML-DSA"
+      ],
+      "source_url": "https://github.com/AzureAD/azure-activedirectory-identitymodel-extensions-for-dotnet/releases?page=2",
+      "note": "8.19.0 release notes: \"Add ML-DSA (FIPS 204) post-quantum signature support\"; the code is in the lockstep Microsoft.IdentityModel.* packages, and the wrapper package public API surface was not separately verified"
+    },
+    {
       "ecosystem": "go",
       "package": "github.com/cloudflare/circl",
       "kind": "library",
@@ -49,6 +60,44 @@
         "X25519MLKEM768"
       ],
       "source_url": "https://go.dev/doc/go1.24#crypto-mlkem"
+    },
+    {
+      "ecosystem": "go",
+      "package": "golang.org/x/crypto",
+      "kind": "library",
+      "pqc_min_version": "0.39.0",
+      "algorithms": [
+        "X25519MLKEM768"
+      ],
+      "source_url": "https://go.googlesource.com/crypto/+/refs/tags/v0.39.0/ssh/common.go",
+      "note": "ssh.KeyExchangeMLKEM768X25519 (mlkem768x25519-sha256) is the first exported identifier; v0.38.0 added the kex under an unexported name (commit c96bba2). ML-DSA identifiers appear in later tags; first tag not determined"
+    },
+    {
+      "ecosystem": "java",
+      "package": "com.auth0:java-jwt",
+      "kind": "library",
+      "pqc_min_version": null,
+      "algorithms": [],
+      "source_url": "https://github.com/auth0/java-jwt/blob/master/CHANGELOG.md",
+      "note": "HS/RS/ES/PS only through 4.6.2 (checked 2026-12-06)"
+    },
+    {
+      "ecosystem": "java",
+      "package": "io.jsonwebtoken:jjwt",
+      "kind": "library",
+      "pqc_min_version": null,
+      "algorithms": [],
+      "source_url": "https://github.com/jwtk/jjwt/releases",
+      "note": "no PQC algorithm through 0.13.0 (checked 2026-12-06); 0.14.0 unreleased"
+    },
+    {
+      "ecosystem": "java",
+      "package": "io.jsonwebtoken:jjwt-api",
+      "kind": "library",
+      "pqc_min_version": null,
+      "algorithms": [],
+      "source_url": "https://github.com/jwtk/jjwt/releases",
+      "note": "no PQC algorithm through 0.13.0 (checked 2026-12-06); 0.14.0 unreleased"
     },
     {
       "ecosystem": "java",
@@ -235,6 +284,15 @@
       "pqc_min_version": null,
       "algorithms": [],
       "source_url": "https://www.pycryptodome.org/src/changelog"
+    },
+    {
+      "ecosystem": "py",
+      "package": "PyJWT",
+      "kind": "library",
+      "pqc_min_version": null,
+      "algorithms": [],
+      "source_url": "https://pyjwt.readthedocs.io/en/stable/algorithms.html",
+      "note": "HS/ES/RS/PS/EdDSA only through 2.15.1 (checked 2026-12-06)"
     },
     {
       "ecosystem": "py",

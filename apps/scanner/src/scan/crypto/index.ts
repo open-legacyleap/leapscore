@@ -22,9 +22,9 @@ import { isReadBudgetError } from '../budget';
 import { classifyPath, readPriority, DISCOUNTED, type PathClass } from './pathclass';
 import { readKeyMaterial, KEY_MATERIAL_EXT, KEYSTORE_EXT } from './der';
 import {
-  RULE_PACK_VERSION, CRYPTO_RULES, familyOf, isCommentLine, rulesFor, HYBRID_GROUP, SECURITY_CONTEXT, NON_SECURITY_CONTEXT, RSA_NEAR,
+  RULE_PACK_VERSION, CRYPTO_RULES, familyOf, isCommentLine, rulesFor, HYBRID_GROUP, HYBRID_CODE, HYBRID_KEX_COMPONENTS, HYBRID_LINE_EXEMPT, pqcAlg, SECURITY_CONTEXT, NON_SECURITY_CONTEXT, RSA_NEAR,
   tlsGroupAlgorithms, tlsCipherKex, sshAlgorithms, CONFIG_SELECTED, CBOM_FILE, CBOM_CONTENT,
-  type FileFamily, type Severity, type SourceKind, type WeakKind,
+  type CryptoRule, type FileFamily, type Severity, type SourceKind, type WeakKind,
 } from './rules';
 
 export { RULE_PACK_VERSION } from './rules';
@@ -257,25 +257,54 @@ export function scanText(
   callFiles?: Map<string, { file: string; path_class: PathClass; ecosystem: string }>,
   configSelected?: Map<string, { file: string; path_class: PathClass }>,
 ): void {
-  const rules = rulesFor(family);
+  const rules = [...rulesFor(family), ...importBoundRules(family, text)];
   const lines = text.split('\n');
   const isSource = family !== 'tls-config' && family !== 'ssh-config' && family !== 'iac' && family !== 'config';
+  // A source file that names a recognised hybrid construction (`mlkem768x25519`, X-Wing, …) credits the classical
+  // key-exchange component inside it (D7). File-level, because the identifier and the X25519 call sit on different
+  // lines; signatures and other findings are never exempted.
+  const hybridFile = isSource && lines.some((l) => l.length <= 2000 && !isCommentLine(l, family) && HYBRID_CODE.test(l));
+  const emitFinding = push;
+  push = (f) => {
+    if (hybridFile && f.severity === 'quantum' && HYBRID_KEX_COMPONENTS.has(f.algorithm) && (f.kind === 'call-site' || f.kind === 'import')) {
+      emitFinding({ ...f, severity: 'pqc', kind: 'hybrid-component' });
+      return;
+    }
+    emitFinding(f);
+  };
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
     if (line.length > 2000 || isCommentLine(line, family)) continue;
     const base = { file: path, line: i + 1, path_class: cls, ecosystem: family };
     if (isSource && configSelected && !configSelected.has(path) && CONFIG_SELECTED.test(line)) configSelected.set(path, { file: path, path_class: cls });
+    // A line that lists a hybrid or PQC group records adoption and counts no classical group on that line, in every
+    // file family (D8). TLS and SSH files credit their own groups through `tls-pqc` / `ssh-pqc`.
+    const hybridLine = HYBRID_GROUP.exec(line);
+    if (hybridLine && family !== 'tls-config' && family !== 'ssh-config') {
+      const re = isSource ? HYBRID_CODE : HYBRID_GROUP;
+      const algorithms = new Set([...line.matchAll(new RegExp(re.source, 'gi'))].map((m) => pqcAlg(m[0])));
+      for (const algorithm of algorithms) push({ ...base, rule: 'hybrid-group-line', kind: 'pqc-use', severity: 'pqc', algorithm });
+    }
     for (const rule of rules) {
+      if (hybridLine && HYBRID_LINE_EXEMPT.has(rule.id)) continue;
       const m = rule.re.exec(line);
       if (!m) continue;
       if (rule.kind === 'call-site' && callFiles && !callFiles.has(path) && isSource) callFiles.set(path, { file: path, path_class: cls, ecosystem: family });
       if (rule.severity === 'info') continue;
-      const window = lines.slice(Math.max(0, i - 2), i + 3).join('\n');
+      const window = windowAround(lines, i);
       if (rule.context === 'security') {
-        if (NON_SECURITY_CONTEXT.test(window)) { addSuppressed(1); continue; }
+        // Suppression is judged on the digest's use, not on the wrapper's own name (D3): `Md5Sum` must not suppress itself.
+        const enclosing = enclosingDecl(lines, i, family);
+        if (NON_SECURITY_CONTEXT.test(withoutName(window, enclosing?.name))) { addSuppressed(1); continue; }
         // SHA-1 as the RSA-OAEP hash/MGF (RFC 8017; mandated by RFC 7518 RSA-OAEP) is not a collision-dependent use.
         if (rule.weak === 'broken-hash' && /SHA-?1/i.test(String(rule.algorithm)) && /OAEP/i.test(line)) { addSuppressed(1); continue; }
-        if (!SECURITY_CONTEXT.test(window)) continue;
+        if (!SECURITY_CONTEXT.test(window)) {
+          // One hop, one file: the wrapper's call sites supply the digest's context (D3).
+          if (!enclosing) continue;
+          const verdict = wrapperContext(lines, family, enclosing, i);
+          if (verdict === 'suppressed') addSuppressed(1);
+          if (verdict !== 'security') continue;
+        }
       }
       if (rule.id === 'java-short-rsa' && !RSA_NEAR.test(window)) continue;
       const emit = (algorithm: string) => push({ ...base, rule: rule.id, kind: rule.kind, severity: rule.severity, ...(rule.weak ? { weak: rule.weak } : {}), algorithm });
@@ -303,6 +332,91 @@ export function scanText(
       emit(alg);
     }
   }
+}
+
+/** The ±2-line context window around line `i`. */
+function windowAround(lines: string[], i: number): string {
+  return lines.slice(Math.max(0, i - 2), i + 3).join('\n');
+}
+
+function withoutName(text: string, name?: string): string {
+  return name ? text.replace(new RegExp(`(?<![\\w$])${name.replace(/[$]/g, '\\$')}(?![\\w$])`, 'g'), ' ') : text;
+}
+
+const MODIFIERS = '(?:public|private|protected|internal|static|final|async|override|virtual|abstract|synchronized|suspend|open)';
+/** Function/method declaration shapes per file family; group 1 is the declared name. */
+const DECLARATION: Partial<Record<FileFamily, RegExp[]>> = {
+  go: [/^\s*func\s+(?:\([^)]*\)\s*)?(\w+)\s*[(\[]/],
+  py: [/^\s*(?:async\s+)?def\s+(\w+)\s*\(/],
+  ruby: [/^\s*def\s+(?:self\.)?(\w+[?!]?)/],
+  js: [/^\s*(?:export\s+)?(?:default\s+)?(?:async\s+)?function\s*\*?\s*(\w+)\s*\(/, /^\s*(?:export\s+)?(?:const|let|var)\s+(\w+)\s*=\s*(?:async\s*)?(?:\([^)]*\)|\w+)\s*=>/, /^\s*(?:(?:public|private|protected|static|async)\s+)*(\w+)\s*\([^)]*\)\s*\{\s*$/],
+  php: [/^\s*(?:(?:public|private|protected|static|final|abstract)\s+)*function\s+&?(\w+)\s*\(/],
+  rust: [/^\s*(?:pub(?:\([^)]*\))?\s+)?(?:async\s+)?(?:unsafe\s+)?fn\s+(\w+)/],
+  java: [new RegExp(`^\\s*(?:${MODIFIERS}\\s+)+(?:[\\w<>\\[\\],.?]+\\s+)+(\\w+)\\s*\\(`), /^\s*fun\s+(?:<[^>]*>\s*)?(?:[\w.]+\.)?(\w+)\s*\(/],
+  csharp: [new RegExp(`^\\s*(?:${MODIFIERS}\\s+)+(?:[\\w<>\\[\\],.?]+\\s+)+(\\w+)\\s*\\(`)],
+};
+const NOT_A_NAME = new Set(['if', 'for', 'while', 'switch', 'catch', 'return', 'new', 'function', 'using', 'lock', 'foreach']);
+
+/** Nearest enclosing declaration within 20 lines above (and including) line `i`. */
+function enclosingDecl(lines: string[], i: number, family: FileFamily): { name: string; line: number } | null {
+  const res = DECLARATION[family];
+  if (!res) return null;
+  for (let k = i; k >= Math.max(0, i - 20); k--) {
+    const l = lines[k];
+    if (l.length > 2000 || isCommentLine(l, family)) continue;
+    for (const re of res) {
+      const m = re.exec(l);
+      if (m && !NOT_A_NAME.has(m[1])) return { name: m[1], line: k };
+    }
+  }
+  return null;
+}
+
+/** Judge a digest by the same-file calls of its enclosing wrapper (one hop, D3). */
+function wrapperContext(lines: string[], family: FileFamily, wrapper: { name: string; line: number }, digestLine: number): 'security' | 'suppressed' | 'none' {
+  const call = new RegExp(`(?<![\\w$])${wrapper.name.replace(/[$]/g, '\\$')}\\s*\\(`);
+  let suppressed = false;
+  for (let j = 0; j < lines.length; j++) {
+    if (j === wrapper.line || lines[j].length > 2000 || isCommentLine(lines[j], family) || !call.test(lines[j])) continue;
+    // A line inside the wrapper itself (recursion, or the digest line) is not a caller.
+    if (j === digestLine) continue;
+    const w = windowAround(lines, j);
+    if (SECURITY_CONTEXT.test(w)) return 'security';
+    if (NON_SECURITY_CONTEXT.test(withoutName(w, wrapper.name))) suppressed = true;
+  }
+  return suppressed ? 'suppressed' : 'none';
+}
+
+/** Per-file import binding (improve-crypto-rule-accuracy D2): a Python module that imports a weak digest
+ * by name (`from hashlib import md5 [as h]`, `from Crypto.Hash import MD5`) gets file-local bare-call rules
+ * with the same security-context gate as the qualified call. Other files are unaffected. */
+function importBoundRules(family: FileFamily, text: string): CryptoRule[] {
+  if (family !== 'py') return [];
+  const out: CryptoRule[] = [];
+  const add = (id: string, algorithm: string, name: string, bare: boolean) => {
+    const n = name.replace(/[^\w]/g, '');
+    if (!n) return;
+    out.push({
+      id, kind: 'call-site', ecosystem: 'py', severity: 'red', weak: 'broken-hash', context: 'security', algorithm,
+      re: new RegExp(bare ? `(?<![\\w.])${n}\\(` : `(?<![\\w.])${n}\\.new\\(`),
+      description: `${algorithm} digest imported by name`,
+    });
+  };
+  const fromHashlib = /^[ \t]*from\s+hashlib\s+import\s+([^\n#]+)/gm;
+  for (let m = fromHashlib.exec(text); m; m = fromHashlib.exec(text)) {
+    for (const part of m[1].replace(/[()]/g, '').split(',')) {
+      const mm = /^\s*(md5|sha1)(?:\s+as\s+(\w+))?\s*$/.exec(part);
+      if (mm) add(`py-import-${mm[1]}`, mm[1] === 'md5' ? 'MD5' : 'SHA-1', mm[2] ?? mm[1], true);
+    }
+  }
+  const fromCrypto = /^[ \t]*from\s+Crypto\.Hash\s+import\s+([^\n#]+)/gm;
+  for (let m = fromCrypto.exec(text); m; m = fromCrypto.exec(text)) {
+    for (const part of m[1].replace(/[()]/g, '').split(',')) {
+      const mm = /^\s*(MD5|SHA1?)\s+as\s+(\w+)\s*$/.exec(part);
+      if (mm) add(`py-import-${mm[1].toLowerCase()}`, mm[1] === 'MD5' ? 'MD5' : 'SHA-1', mm[2], false);
+    }
+  }
+  return out;
 }
 
 /** Rule ids by kind — the documented pack (for disclosure). */

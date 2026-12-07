@@ -11,11 +11,11 @@
  * Regex plus context heuristics, no AST and no dependency (D3). Rules that need a
  * security context (`context: 'security'`, MD5/SHA-1) are filtered by the walker.
  */
-export const RULE_PACK_VERSION = '1.0';
+export const RULE_PACK_VERSION = '1.1';
 
 export type CryptoEcosystem = 'java' | 'js' | 'py' | 'go' | 'csharp' | 'ruby' | 'php' | 'rust';
 export type FileFamily = CryptoEcosystem | 'tls-config' | 'ssh-config' | 'iac' | 'config';
-export type SourceKind = 'call-site' | 'import' | 'jwt-alg' | 'tls-config' | 'ssh-config' | 'iac-key-spec' | 'key-material' | 'pqc-use';
+export type SourceKind = 'call-site' | 'import' | 'jwt-alg' | 'tls-config' | 'ssh-config' | 'iac-key-spec' | 'key-material' | 'pqc-use' | 'hybrid-component';
 export type Severity = 'quantum' | 'pqc' | 'red' | 'yellow' | 'info';
 export type WeakKind = 'broken-hash' | 'broken-cipher' | 'ecb-mode' | 'short-rsa' | 'static-iv' | 'cnsa-strength';
 
@@ -58,6 +58,8 @@ export function pqcAlg(token: string): string {
   if (/x25519mlkem768|x25519_?kyber768|mlkem768x25519/.test(t)) return 'X25519MLKEM768';
   if (/secp256r1mlkem768/.test(t)) return 'SecP256r1MLKEM768';
   if (/secp384r1mlkem1024/.test(t)) return 'SecP384r1MLKEM1024';
+  if (/kyber\d+x25519/.test(t)) return 'X25519MLKEM768';
+  if (/x-?wing/.test(t)) return 'X-Wing';
   if (/sntrup761/.test(t)) return 'sntrup761x25519';
   if (/ml[-_]?kem|mlkem|kyber/.test(t)) return 'ML-KEM';
   if (/slh[-_]?dsa|slhdsa|sphincs/.test(t)) return 'SLH-DSA';
@@ -68,8 +70,20 @@ export function pqcAlg(token: string): string {
   return token;
 }
 
-/** Hybrid / PQC key-exchange groups (credit key-exchange paths, D3/spec). */
-export const HYBRID_GROUP = /\b(X25519MLKEM768|SecP256r1MLKEM768|SecP384r1MLKEM1024|X25519Kyber768Draft00|x25519_kyber768|mlkem768x25519-sha256|sntrup761x25519-sha512(?:@openssh\.com)?|MLKEM(?:512|768|1024)|ML-KEM-(?:512|768|1024))\b/i;
+/** Code identifiers that name a hybrid (classical + ML-KEM) construction (improve-crypto-rule-accuracy D7).
+ * Deliberately excludes bare ML-KEM: a file that merely uses ML-KEM is not a hybrid. */
+const HYBRID_CODE_SOURCE = String.raw`X25519MLKEM768|SecP256r1MLKEM768|SecP384r1MLKEM1024|X25519Kyber768Draft00|x25519_kyber768|mlkem\d+x25519|x25519mlkem\d+|x-?wing|kyber\d+x25519|sntrup761x25519`;
+export const HYBRID_CODE = new RegExp(String.raw`(?<![A-Za-z0-9])(?:${HYBRID_CODE_SOURCE})`, 'i');
+
+/** Hybrid / PQC key-exchange groups (credit key-exchange paths, D3/spec). A line that lists one records adoption
+ * and counts no classical group on that line (D8). */
+export const HYBRID_GROUP = new RegExp(String.raw`\b(?:X25519MLKEM768|SecP256r1MLKEM768|SecP384r1MLKEM1024|X25519Kyber768Draft00|x25519_kyber768|mlkem768x25519-sha256|sntrup761x25519-sha512(?:@openssh\.com)?|MLKEM(?:512|768|1024)|ML-KEM-(?:512|768|1024))\b|(?<![A-Za-z0-9])(?:mlkem\d+x25519|x25519mlkem\d+|x-?wing|kyber\d+x25519|sntrup761x25519)`, 'i');
+
+/** Classical key-exchange algorithms that a recognised hybrid construction wraps (signatures are never exempted). */
+export const HYBRID_KEX_COMPONENTS: ReadonlySet<string> = new Set(['X25519', 'X448', 'ECDH']);
+
+/** Rules for classical groups/curves that a hybrid-group line exempts, in any file family (D8). */
+export const HYBRID_LINE_EXEMPT: ReadonlySet<string> = new Set(['tls-groups', 'tls-ciphers-kex', 'p256', 'iac-p256']);
 
 const SHORT_RSA_BITS = '(?:384|512|768|1024|1536)';
 const g = (m: RegExpExecArray, i = 1) => m[i] ?? '';
@@ -319,8 +333,34 @@ export function sshAlgorithms(list: string): string[] {
   return [...out].sort();
 }
 
-/** Config-selected algorithm signals (SEC-13): algorithm identifiers read from config or env. */
-export const CONFIG_SELECTED = /(?:getenv|process\.env|os\.environ|System\.getenv|Environment\.GetEnvironmentVariable|ENV\[|ENV\.fetch|config(?:uration)?\b|settings\b|\bcfg\b|getProperty|@Value\(|Configuration\[|viper\.Get\w*)[^\n]{0,60}\b\w*(?:ALG|ALGORITHM|CIPHER|SIGNING_ALG|KEY_ALG|HASH_ALG|DIGEST_ALG|Algorithm|algorithm|cipher_suite|kem)\w*\b|\b(?:algorithm|alg|cipher|signingAlgorithm|keyAlgorithm)\s*[:=]\s*(?:config|settings|cfg|env|process\.env|os\.environ|options|opts|props)\b/;
+/** A name that denotes an algorithm choice (`JWT_ALGORITHM`, `signingAlgorithm`, `crypto.kem`), not a substring hit (`ALGOLIA_KEY`). */
+const ALG_TOKEN = String.raw`(?:(?<![A-Za-z])(?:ALG(?:ORITHMS?)?|ALGO|CIPHERS?|KEM|alg(?:orithms?)?|algo|ciphers?|kem)(?![A-Za-z])|(?<=[a-z0-9])(?:Alg(?:orithms?)?|Algo|Ciphers?|Kem)(?![a-z]))`;
+/** A configuration or environment source. */
+const CONFIG_ROOT = String.raw`(?:(?:current_app|app|this)\.config|config(?:uration)?|Configuration(?:Manager)?|[Ss]ettings|cfg|conf|Config|env|ENV|os\.environ|os|process\.env|System|Environment|viper|props|properties|options|opts|Rails\.application\.config)`;
+const CONFIG_READER = String.raw`(?:get\w*|getenv|fetch|require|Get\w*)`;
+const KEY_STRING = String.raw`['"][^'"\n]*?${ALG_TOKEN}[^'"\n]*['"]`;
+
+/**
+ * Config-selected algorithm signals (SEC-13; improve-crypto-rule-accuracy D5): the *algorithm identifier* is
+ * read from configuration or the environment. Two shapes count:
+ *  (a) a config/env access whose key or attribute names the algorithm — `config.get('JWT_ALGORITHM')`,
+ *      `os.environ["JWT_ALG"]`, `settings.SIGNING_ALGORITHM`, `@Value("${jwt.algorithm}")`, `viper.GetString("crypto.kem")`;
+ *  (b) an algorithm-named assignment or keyword argument whose value is a config/env access — `algorithm=settings.JWT_ALG`.
+ * A literal algorithm on a line that reads an unrelated key (`algorithms=["HS256"]` beside `config.get('SECRET_KEY')`) does not match.
+ */
+export const CONFIG_SELECTED = new RegExp([
+  // (a) reader call with an algorithm-naming key string
+  String.raw`\b${CONFIG_ROOT}(?:\.\w+)*\.${CONFIG_READER}\s*\(\s*${KEY_STRING}`,
+  String.raw`\b(?:getenv|env)\s*\(\s*${KEY_STRING}`,
+  // (a) subscript access
+  String.raw`\b${CONFIG_ROOT}(?:\.\w+)*\[\s*${KEY_STRING}\s*\]`,
+  // (a) attribute access
+  String.raw`(?<![\w.])(?:(?:current_app|app|this)\.config|[Ss]ettings|config|Config|cfg|conf|process\.env|env|ENV|props|options|opts)\.(?:\w+\.)*\w*?${ALG_TOKEN}\w*`,
+  // (a) Spring placeholder
+  String.raw`@Value\(\s*["']\$\{[^}"']*?${ALG_TOKEN}[^}"']*\}`,
+  // (b) algorithm-named target assigned from a config/env access
+  String.raw`(?<![\w.])\w*?${ALG_TOKEN}\w*\s*(?<![=!<>])[:=](?!=)\s*(?:await\s+)?${CONFIG_ROOT}(?:\.\w+|\[|\()`,
+].join('|'));
 
 /** CycloneDX CBOM markers (SEC-13 presence check). */
 export const CBOM_FILE = /(^|\/)(cbom|bom|[^/]+\.cdx|[^/]+\.cbom|cyclonedx[^/]*)\.json$/i;

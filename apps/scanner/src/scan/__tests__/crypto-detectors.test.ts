@@ -11,7 +11,9 @@ import { sniffEcosystems } from '../ecosystem';
 import { buildToolVersions } from '../detectors/common';
 import { detectSec11 } from '../detectors/sec11';
 import { detectSec12 } from '../detectors/sec12';
-import { detectSec13 } from '../detectors/sec13';
+import { detectSec13, isKnownCryptoLib } from '../detectors/sec13';
+import { detectEcos02 } from '../detectors/ecos02';
+import { lookupPqc, resolvePqc } from '../snapshots';
 import { evaluateGates } from '../scoring/scorer/rollup';
 import { scoreMvp } from '../scoring/scorer/mvp';
 import type { ScanContext, RawFact } from '../detector';
@@ -134,10 +136,21 @@ describe('5.2 SEC-12 weak and legacy primitives', () => {
     const s12 = inner(f['SEC-12'], 'sec12');
     expect((s12.findings as Array<{ kind: string; severity: string }>)[0]).toMatchObject({ kind: 'broken-hash', severity: 'red' });
     expect(measurement(f['SEC-12'])).toMatchObject({ status: 'estimated', confidence: 'low' });
-    expect(pointers(f['SEC-12']).some((p) => /crypto-rules v1\.0/.test(p.detail ?? ''))).toBe(true);
+    expect(pointers(f['SEC-12']).some((p) => /crypto-rules v1\.1/.test(p.detail ?? ''))).toBe(true);
     const row = rowsFor([f['SEC-12']]).get('SEC-12')!;
     expect(row.status).toBe('estimated');
     expect(row.score).toBe(0);
+  });
+
+  it('evidence leads with the most severe finding: a core Red outranks an earlier core Yellow (D1)', async () => {
+    const f = await run({
+      'a/CryptoUtil.java': 'class CryptoUtil {\n  void k(javax.crypto.KeyGenerator keyGen) { keyGen.init(128); }\n}\n',
+      'b/HashingAssignment.java': 'class HashingAssignment {\n  byte[] h(String password) throws Exception {\n    return java.security.MessageDigest.getInstance("MD5").digest(password.getBytes());\n  }\n}\n',
+    }, ['SEC-12']);
+    const ps = pointers(f['SEC-12']);
+    expect(ps[0].file).toBe('b/HashingAssignment.java');
+    const basis = ps.find((p) => /crypto-rules v/.test(p.detail ?? ''))!;
+    expect(basis.detail).toMatch(/worst broken-hash@b\/HashingAssignment\.java/);
   });
 
   it('AES-128 is a Yellow cnsa-strength finding, clamped to at most 2', async () => {
@@ -182,9 +195,9 @@ describe('5.3 SEC-13 crypto agility and PQC readiness', () => {
   });
 
   it('a crypto library absent from the snapshot is pqc_path unknown, never ready', async () => {
-    const f = await run({ 'pyproject.toml': '[project]\nname = "svc"\nversion = "1.0.0"\ndependencies = ["PyJWT==2.8.0"]\n', 'src/app.py': 'print(1)\n' }, ['SEC-13']);
+    const f = await run({ 'pyproject.toml': '[project]\nname = "svc"\nversion = "1.0.0"\ndependencies = ["Authlib==1.3.0"]\n', 'src/app.py': 'print(1)\n' }, ['SEC-13']);
     const libs = inner(f['SEC-13'], 'sec13').libraries as Array<{ package: string; pqc_path: string }>;
-    expect(libs.find((l) => l.package.toLowerCase() === 'pyjwt')?.pqc_path).toBe('unknown');
+    expect(libs.find((l) => l.package.toLowerCase() === 'authlib')?.pqc_path).toBe('unknown');
     expect(rowsFor([f['SEC-13']]).get('SEC-13')!.score).toBeLessThan(3);
   });
 
@@ -211,6 +224,81 @@ describe('5.3 SEC-13 crypto agility and PQC readiness', () => {
     expect(s13.cbom_present).toBe(true);
     expect(s13.cbom_path).toBe('bom.cdx.json');
     expect(typeof s13.config_selected_algorithms).toBe('boolean');
+  });
+});
+
+describe('6.1 hybrid components in SEC-11 facts (D7)', () => {
+  const HYBRID = 'package agessh\n\nconst recipientType = "mlkem768x25519"\n\nfunc wrap() {\n\tk, _ := ecdh.X25519().GenerateKey(rand.Reader)\n\t_ = k\n}\n';
+  it('credits X25519 as a hybrid component: not in vulnerable_counted, listed in pqc_adoption, counted in hybrid_components', async () => {
+    const f = await run({ 'agessh/recipient.go': HYBRID }, ['SEC-11']);
+    const s11 = inner(f['SEC-11'], 'sec11');
+    expect(s11.vulnerable_counted).toBe(0);
+    expect(s11.hybrid_components).toBe(1);
+    expect(s11.hybrid_kex).toBe(true);
+    expect(s11.pqc_adoption as unknown[]).toEqual(expect.arrayContaining([expect.objectContaining({ algorithm: 'X25519', kind: 'hybrid-component' })]));
+    expect(rowsFor([f['SEC-11']]).get('SEC-11')!.score).toBe(3);
+  });
+});
+
+describe('3.1 root requirements.txt without pyproject.toml (D4)', () => {
+  const VAMPI = {
+    'Dockerfile': 'FROM python:3.11\nCOPY . /app\nRUN pip install -r requirements.txt\n',
+    'requirements.txt': 'connexion[swagger-ui]==2.14.2\nflask==2.2.2\nPyJWT==2.6.0\n',
+    'app.py': 'print("hi")\n',
+  };
+  it('is discovered as a Python manifest: ECOS-02 finds a manifest and SEC-13 lists PyJWT', async () => {
+    const dir = dirWith(VAMPI);
+    try {
+      const ctx = await ctxFor(dir);
+      expect(ctx.manifests.map((m) => `${m.ecosystem}:${m.manifest}`)).toEqual(['py:requirements.txt']);
+      const signal = new AbortController().signal;
+      const ecos = await detectEcos02(ctx, signal);
+      expect(JSON.stringify(ecos)).not.toMatch(/no dependency manifest/);
+      const s13 = await detectSec13(await ctxFor(dir), signal);
+      const libs = inner(s13, 'sec13').libraries as Array<{ package: string; version: string | null }>;
+      expect(libs).toEqual([expect.objectContaining({ package: 'PyJWT', version: '2.6.0' })]);
+    } finally { rmSync(dir, { recursive: true, force: true }); }
+  });
+  it('a tree with pyproject.toml keeps pyproject as the manifest', async () => {
+    const dir = dirWith({ 'pyproject.toml': '[project]\ndependencies = ["pyjwt==2.6.0"]\n', 'requirements.txt': 'pyjwt==2.6.0\n' });
+    try {
+      const ctx = await ctxFor(dir);
+      expect(ctx.manifests.map((m) => m.manifest)).toEqual(['pyproject.toml']);
+    } finally { rmSync(dir, { recursive: true, force: true }); }
+  });
+});
+
+describe('3.4 runtime rows follow declared manifests (D10)', () => {
+  const runtimeRows = (f: RawFact) => (inner(f, 'sec13').libraries as Array<{ package: string; kind: string; version: string | null }>).filter((l) => l.kind === 'runtime');
+  const BROWSER_JS = "export async function digest(b) { return crypto.subtle.digest('SHA-256', b); }\n";
+  it('a Maven fixture with browser JS and no package.json has no node row', async () => {
+    const f = await run({
+      'pom.xml': '<project><properties><maven.compiler.release>17</maven.compiler.release></properties></project>',
+      'src/main/resources/static/js/app.js': BROWSER_JS,
+    }, ['SEC-13']);
+    expect(runtimeRows(f['SEC-13']).map((r) => r.package)).not.toContain('node');
+  });
+  it('package.json engines.node still yields a node row with the declared floor', async () => {
+    const f = await run({
+      'package.json': JSON.stringify({ name: 'x', engines: { node: '>=20.1' } }),
+      'src/app.js': BROWSER_JS,
+    }, ['SEC-13']);
+    expect(runtimeRows(f['SEC-13'])).toEqual([expect.objectContaining({ package: 'node', version: '20.1' })]);
+  });
+});
+
+describe('3.2 PEP 503 library names', () => {
+  it('PyJWT and pyjwt resolve identically against KNOWN_CRYPTO_LIBS and the snapshot; py-jwt is a different distribution', () => {
+    expect(isKnownCryptoLib('py', 'PyJWT')).toBe(true);
+    expect(isKnownCryptoLib('py', 'pyjwt')).toBe(true);
+    expect(isKnownCryptoLib('py', 'PY_JWT')).toBe(false);
+    expect(isKnownCryptoLib('py', 'Python_Jose')).toBe(true);
+    expect(isKnownCryptoLib('py', 'python.jose')).toBe(true);
+    const a = resolvePqc('py', 'PyJWT', '2.6.0');
+    const b = resolvePqc('py', 'pyjwt', '2.6.0');
+    expect({ ...a, package: '' }).toEqual({ ...b, package: '' });
+    expect(lookupPqc('py', 'PyJWT')).toEqual(lookupPqc('py', 'pyjwt'));
+    expect(lookupPqc('py', 'py-jwt')).toBeNull();
   });
 });
 
@@ -272,5 +360,36 @@ describe('SEC-13 predicate: an undeclared runtime version is not "no PQC path"',
   });
   it('scattered calls + a library absent from the snapshot → 0', () => {
     expect(rowsFor([fact([{ package: 'pyjwt', version: '2.8.0', pqc_path: 'unknown', pqc_min_version: null, kind: 'library' }])]).get('SEC-13')!.score).toBe(0);
+  });
+});
+
+describe('4.1 SEC-13 absence earns no top grade (D11)', () => {
+  const fact = (sec13: Record<string, unknown>) => ({ detectorId: 'SEC-13', schemaVersion: '1.0.0', facts: { sec13: { libraries: [], direct_call_files: 0, direct_call_files_core: 0, config_selected_algorithms: false, cbom_present: false, snapshot_version: 'pqc-test', truncated_counted: false, ...sec13 } }, evidencePointers: [], provenance: { tool: 'crypto-rules', version: '1.0', flags: [], durationMs: 1 }, truncated: false, measurement: { status: 'estimated', confidence: 'low' } }) as unknown as RawFact;
+  it('the VAmPI shape (no calls, no libraries, config-selected true) scores 2 with the clause in the reason', () => {
+    const row = rowsFor([fact({ config_selected_algorithms: true })]).get('SEC-13')!;
+    expect(row.score).toBe(2);
+    expect(row.reason).toMatch(/agility not demonstrable: no crypto call sites or libraries found in source/);
+  });
+  it('a runtime row alone does not count as a crypto library', () => {
+    const row = rowsFor([fact({ config_selected_algorithms: true, libraries: [{ package: 'node', version: '24.7.0', pqc_path: 'ready', pqc_min_version: '24.7.0', kind: 'runtime' }] })]).get('SEC-13')!;
+    expect(row.score).toBe(2);
+  });
+  it('a centralized, configurable, PQC-ready library still scores 3', () => {
+    const row = rowsFor([fact({ config_selected_algorithms: true, direct_call_files: 1, direct_call_files_core: 1, libraries: [{ package: 'bcprov', version: '2.0', pqc_path: 'ready', pqc_min_version: '1.79', kind: 'library' }] })]).get('SEC-13')!;
+    expect(row.score).toBe(3);
+    expect(row.reason).not.toMatch(/not demonstrable/);
+  });
+  it('the detector basis states it when nothing was found', async () => {
+    const f = await run({ 'src/app.py': 'print(1)\n' }, ['SEC-13']);
+    expect(pointers(f['SEC-13']).some((p) => /agility not demonstrable/.test(p.detail ?? ''))).toBe(true);
+  });
+});
+
+describe('8.1 rule-pack version in every crypto basis', () => {
+  it('SEC-11, SEC-12 and SEC-13 bases print the rule-pack version v1.1', async () => {
+    const f = await run({ 'src/app.py': 'print(1)\n' });
+    for (const id of ['SEC-11', 'SEC-12', 'SEC-13']) {
+      expect(pointers(f[id]).some((p) => /crypto-rules v1\.1/.test(p.detail ?? '')), id).toBe(true);
+    }
   });
 });

@@ -57,7 +57,9 @@ The verify-effort tag is defined once in §1 and applies to this remediation pat
 
 1. Reuse the cached crypto walk (one walk serves SEC-11/12/13).
 2. MD5/SHA-1 rules fire only when a security identifier (`password`, `passwd`, `secret`, `signature`, `sign`, `hmac`, `token`, `auth`, `credential`, `kdf`, `pbkdf`, `derive`) appears within a small window (the matched line and the two lines either side).
-3. Suppressions (documented, never silent — the suppressed count is a fact): Python `usedforsecurity=False`; an ETag, cache-key, checksum, fingerprint, or content-hash identifier in the window; Git object hashing (`git hash-object`, `blob <size>` framing).
+3. Suppressions (documented, never silent — the suppressed count is a fact): Python `usedforsecurity=False`; an ETag, cache-key, checksum, fingerprint, or content-hash identifier in the window; Git object hashing (`git hash-object`, `blob <size>` framing). Suppression is judged on the digest's *use*: the enclosing function's own declared name is removed from the window first, so a wrapper such as `Md5Sum` or `fileChecksum` never suppresses itself. Shell `md5sum`/`sha1sum` commands still suppress.
+   - **Digest imported by name (Python):** `from hashlib import md5|sha1 [as x]` and aliased `from Crypto.Hash import MD5|SHA1 as x` bind that name file-locally, and a bare call (`md5(...)`, `x.new(...)`) is matched with the same security-context gate as `hashlib.md5(...)`. A name that is not imported in the file is never matched.
+   - **One-hop wrapper context:** when a digest call has no security or suppression context in its own window, the nearest enclosing declaration (`func`, `def`, `function`, `fn`, method signature) within 20 lines above is taken as a wrapper, and the windows of every call to that name in the **same file** are tested: any security context → finding at the digest line; only suppression contexts → suppressed (counted); neither → no finding. The resolution is one hop and one file; a wrapper called from another file is not followed (a documented limit).
 4. Red kinds: `broken-hash`, `broken-cipher`, `ecb-mode`, `short-rsa`, `static-iv`. Yellow kind: `cnsa-strength` (AES-128, SHA-256 in a signature or KDF context, P-256).
 5. Detect the source ecosystems present from file extensions; an ecosystem with no SEC-12 rules is listed as uncovered.
 
@@ -73,7 +75,7 @@ The verify-effort tag is defined once in §1 and applies to this remediation pat
   "suppressed": 6,
   "ecosystems_detected": ["py"],
   "ecosystems_uncovered": [],
-  "rule_pack_version": "1.0",
+  "rule_pack_version": "1.1",
   "files_scanned": 212}}
 ```
 
@@ -121,6 +123,8 @@ basis: "crypto-rules v{ver}: red={r} (core {c}) yellow={y} suppressed={s}; worst
 ```
 
 Findings name the file, line, kind, and algorithm only — literal IV, key, or digest values are never reproduced.
+
+`worst` is the most severe finding: Red before Yellow, then core before non-core, then file and line. The leading evidence pointers use the same order, so the cited finding always matches the grade.
 
 ### Report-facing emission text
 

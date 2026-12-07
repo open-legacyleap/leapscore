@@ -27,6 +27,29 @@ describe('pqc snapshot shape', () => {
   });
 });
 
+describe('improve-crypto-rule-accuracy D9 rows', () => {
+  const rows: Array<[string, string, string | null]> = [
+    ['go', 'golang.org/x/crypto', '0.39.0'],
+    ['java', 'io.jsonwebtoken:jjwt', null],
+    ['java', 'io.jsonwebtoken:jjwt-api', null],
+    ['java', 'com.auth0:java-jwt', null],
+    ['csharp', 'System.IdentityModel.Tokens.Jwt', '8.19.0'],
+    ['py', 'PyJWT', null],
+  ];
+  it.each(rows)('%s %s is listed with an upstream source (pqc_min_version %s)', (eco, pkg, min) => {
+    const e = pqcEntries().find((x) => x.ecosystem === eco && x.package === pkg);
+    expect(e).toBeTruthy();
+    expect(e!.source_url).toMatch(/^https:\/\//);
+    expect(e!.pqc_min_version).toBe(min);
+  });
+  it('resolves them: listed-without-PQC is none (not unknown), x/crypto upgrade-required below v0.39.0', () => {
+    expect(resolvePqc('py', 'PyJWT', '2.6.0').pqc_path).toBe('none');
+    expect(resolvePqc('java', 'com.auth0:java-jwt', '4.4.0').pqc_path).toBe('none');
+    expect(resolvePqc('go', 'golang.org/x/crypto', 'v0.31.0').pqc_path).toBe('upgrade-required');
+    expect(resolvePqc('go', 'golang.org/x/crypto', 'v0.40.0').pqc_path).toBe('ready');
+  });
+});
+
 describe('pqc resolution is offline and never optimistic', () => {
   it('ready / upgrade-required / none / unknown', () => {
     expect(resolvePqc('java', 'org.bouncycastle:bcprov-jdk18on', '1.80').pqc_path).toBe('ready');

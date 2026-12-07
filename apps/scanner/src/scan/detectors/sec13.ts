@@ -19,6 +19,16 @@ const KNOWN_CRYPTO_LIBS: Record<string, RegExp> = {
   rust: /^(ring|aws-lc-rs|openssl|rustls|jsonwebtoken|josekit|ecdsa|k256|ed25519|x25519-dalek|ed25519-dalek|rsa|p256|p384|ml-kem|ml-dsa|oqs)$/i,
 };
 
+/** The name a library is matched under: PyPI names use PEP 503 normalisation (D4). */
+export function libraryKey(ecosystem: string, name: string): string {
+  return ecosystem === 'py' ? name.trim().toLowerCase().replace(/[-_.]+/g, '-') : name;
+}
+
+/** Whether a (ecosystem, name) pair is a crypto library the rule pack knows. Exported for tests. */
+export function isKnownCryptoLib(ecosystem: string, name: string): boolean {
+  return KNOWN_CRYPTO_LIBS[ecosystem]?.test(libraryKey(ecosystem, name)) ?? false;
+}
+
 const WRAPPER_PATH = /(^|[\/_.-])(crypto|cryptography|cipher|ciphers|encryption|encrypt|security|keys|kms|signer|signing|keystore|vault)([\/_.-]|$)/i;
 const CENTRALIZED_MAX = 3;
 const SCATTERED_MIN = 6;
@@ -111,12 +121,14 @@ export async function detectSec13(ctx: ScanContext, signal: AbortSignal): Promis
     for (const d of uniqueDirect(deps.direct) as DirectDep[]) {
       const listed = lookupPqc(d.ecosystem, d.name);
       if (listed?.kind === 'runtime') continue;
-      if (!listed && !KNOWN_CRYPTO_LIBS[d.ecosystem]?.test(d.name)) continue;
+      if (!listed && !KNOWN_CRYPTO_LIBS[d.ecosystem]?.test(libraryKey(d.ecosystem, d.name))) continue;
       const r = resolvePqc(d.ecosystem, d.name, d.version);
       libraries.push({ ecosystem: r.ecosystem, package: d.name, version: d.version, pqc_path: r.pqc_path, pqc_min_version: r.pqc_min_version, kind: 'library', ...(d.file ? { source: d.file } : {}) });
     }
     const callFiles = scan.call_site_files.filter((f) => !DISCOUNTED.has(f.path_class));
-    const runtimes = await resolveRuntimes(ctx, new Set(callFiles.map((f) => f.ecosystem)));
+    // A runtime row needs a declared manifest for that ecosystem (D10): browser JS in a Maven tree adds no `node` row.
+    const declared = new Set(ctx.manifests.map((m) => String(m.ecosystem)));
+    const runtimes = await resolveRuntimes(ctx, new Set(callFiles.map((f) => f.ecosystem).filter((e) => declared.has(e))));
     libraries.push(...runtimes);
     libraries.sort((a, b) => a.ecosystem.localeCompare(b.ecosystem) || a.package.localeCompare(b.package));
 
@@ -147,7 +159,8 @@ export async function detectSec13(ctx: ScanContext, signal: AbortSignal): Promis
       },
     };
     const libText = libraries.slice(0, 6).map((l) => `${l.package}@${l.version ?? '?'}=${l.pqc_path}`).join(' ') || 'none resolved';
-    const basis = `crypto-rules+pqc-snapshot ${PQC_SNAPSHOT_VERSION}: ${callFiles.length} direct-call files (${coreCalls.length} core); libraries ${libText}; config-selected=${configFiles.length > 0}; CBOM=${scan.cbom_path != null}; ${NOT_EXAMINED_SHORT}`;
+    const notDemonstrable = callFiles.length === 0 && !libraries.some((l) => l.kind === 'library');
+    const basis = `crypto-rules v${RULE_PACK_VERSION}+pqc-snapshot ${PQC_SNAPSHOT_VERSION}: ${callFiles.length} direct-call files (${coreCalls.length} core); libraries ${libText}; config-selected=${configFiles.length > 0}; CBOM=${scan.cbom_path != null}${notDemonstrable ? '; agility not demonstrable: no crypto call sites or libraries found in source' : ''}; ${NOT_EXAMINED_SHORT}`;
     const unknownLibs = libraries.filter((l) => l.pqc_path === 'unknown');
     const pointers = [
       ...coreCalls.slice(0, 4).map((f) => filePointer(f.file, 'direct crypto primitive call (core)')),

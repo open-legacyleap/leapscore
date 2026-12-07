@@ -150,23 +150,26 @@ export async function sniffEcosystems(clonePath: string, opts: { readFile?: (p: 
   const roots = ['.', ...await listSubdirs(clonePath)];
   for (const root of roots) {
     const base = root === '.' ? clonePath : join(clonePath, root);
+    // Two passes: a pattern whose manifest exists wins over one matched only by its lockfile.
+    // Otherwise a root `requirements.txt` (no pyproject.toml) matches `pyproject.toml` + lockfile
+    // `requirements.txt` first, and deps.ts then reads a manifest that is not there (D4).
+    const matches: Array<{ pat: (typeof PATTERNS)[number]; hasManifest: boolean }> = [];
     for (const pat of PATTERNS) {
-      const mPath = join(base, pat.manifest);
-      const lPath = join(base, pat.lockfile);
-      const hasManifest = await exists(mPath);
-      const hasLock = await exists(lPath);
-      // If custom readFile provided (for tests), use it
+      let hasManifest: boolean;
+      let hasLock: boolean;
       if (opts.readFile) {
-        const m = await opts.readFile(root === '.' ? pat.manifest : `${root}/${pat.manifest}`);
-        const l = await opts.readFile(root === '.' ? pat.lockfile : `${root}/${pat.lockfile}`);
-        if (m || l) {
-          if (!manifests.find((x) => x.root === root && x.ecosystem === pat.ecosystem)) {
-            manifests.push({ root, ecosystem: pat.ecosystem, lockfile: pat.lockfile, manifest: pat.manifest });
-          }
-        }
-        continue;
+        // If custom readFile provided (for tests), use it
+        hasManifest = !!(await opts.readFile(root === '.' ? pat.manifest : `${root}/${pat.manifest}`));
+        hasLock = !!(await opts.readFile(root === '.' ? pat.lockfile : `${root}/${pat.lockfile}`));
+      } else {
+        hasManifest = await exists(join(base, pat.manifest));
+        hasLock = await exists(join(base, pat.lockfile));
       }
-      if (hasManifest || hasLock) {
+      if (hasManifest || hasLock) matches.push({ pat, hasManifest });
+    }
+    for (const pass of [true, false]) {
+      for (const { pat, hasManifest } of matches) {
+        if (hasManifest !== pass) continue;
         if (!manifests.find((x) => x.root === root && x.ecosystem === pat.ecosystem)) {
           manifests.push({ root, ecosystem: pat.ecosystem, lockfile: pat.lockfile, manifest: pat.manifest });
         }

@@ -20,6 +20,10 @@ const DOTNET_TEST_PROJECT = /(^|\/)[^/]+\.(Tests?|UnitTests|IntegrationTests|Spe
 const EXAMPLE = /(^|\/)(examples?|samples?|demos?|docs?|documentation|tutorials?|playground|sandbox|benchmarks?)(\/|$)/i;
 /** Core signals: path segments or file stems naming money / auth / PII / crypto surfaces. */
 const CORE = /(^|[\/_.-])(auth|authn|authz|authentication|authorization|login|logout|signin|signup|session|sessions|token|tokens|jwt|jws|jwe|oauth2?|oidc|sso|saml|password|passwd|credential|credentials|crypto|cryptography|security|secure|cipher|encryption|encrypt|keys?|keystore|kms|tls|ssl|certs?|certificates?|payment|payments|billing|checkout|invoice|wallet|pii|user|users|account|accounts|identity|iam|customer|customers|patient|ssn)([\/_.-]|s?$)/i;
+/** A security name at the *end* of a compound lowercase stem or segment (`insecurity`, `appsecurity`, `oauthauth`).
+ * The word-boundary test above cannot see these (improve-crypto-rule-accuracy D6). `keys?`/`users?` are deliberately
+ * not narrowed: that demoted genuine account and key-handling files. */
+const COMPOUND_CORE = /(?:security|auth|crypto|password)$/;
 
 /** Classify a repo-relative path. Precedence: vendored > fixture > test > example > core > non-core. */
 export function classifyPath(path: string): PathClass {
@@ -33,6 +37,7 @@ export function classifyPath(path: string): PathClass {
   // camelCase stems (`AuthService`, `JwtSigner`) split into words before matching.
   const words = stem.replace(/([a-z0-9])([A-Z])/g, '$1_$2');
   if (CORE.test(words)) return 'core';
+  if (words.split('/').some((seg) => COMPOUND_CORE.test(seg))) return 'core';
   return 'non-core';
 }
 

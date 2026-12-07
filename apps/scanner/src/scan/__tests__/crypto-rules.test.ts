@@ -8,6 +8,7 @@ import { join } from 'node:path';
 import { generateKeyPairSync } from 'node:crypto';
 import { scanCrypto, scanText, classifyPath, type CryptoScan, type CryptoFinding } from '../crypto';
 import { readKeyMaterial } from '../crypto/der';
+import { CONFIG_SELECTED } from '../crypto/rules';
 import { bindLocalReadFile } from '../local';
 import { buildToolVersions } from '../detectors/common';
 import type { ScanContext } from '../detector';
@@ -63,6 +64,13 @@ describe('4.2 path classification', () => {
     ['third_party/openssl/ssl.c', 'vendored'],
     ['examples/tls/server.go', 'example'],
     ['docs/snippets/auth.py', 'example'],
+    ['lib/insecurity.ts', 'core'],
+    ['app/controllers/api/v1/users_controller.rb', 'core'],
+    ['agessh/encrypted_keys.go', 'core'],
+    ['lib/obscurity.ts', 'non-core'],
+    ['src/appsecurity/util.ts', 'core'],
+    ['src/weakpassword.go', 'core'],
+    ['src/author.ts', 'non-core'],
   ])('%s → %s', (path, cls) => {
     expect(classifyPath(path)).toBe(cls);
   });
@@ -171,6 +179,53 @@ describe('4.6 SEC-12 context and suppression', () => {
     const neg = await scan(join(FIX, 'py/negative'));
     expect(weak(neg)).toEqual([]);
     expect(neg.suppressed).toBeGreaterThanOrEqual(2);
+  });
+  it('Python digest imported by name (D2): dvpwa shape is a Red broken-hash at the call line; a checksum use is not', async () => {
+    const pos = await scan(join(FIX, 'py/positive'));
+    expect(has(weak(pos), { file: 'app/dao/user.py', line: 5, weak: 'broken-hash', algorithm: 'MD5', severity: 'red', path_class: 'core' })).toBe(true);
+    const neg = await scan(join(FIX, 'py/negative'));
+    expect(weak(neg).filter((f) => f.file === 'app/files/checksum.py')).toEqual([]);
+  });
+  it('Python import binding covers aliases and sha1, and stays file-local', () => {
+    const run = (text: string) => {
+      const out: CryptoFinding[] = [];
+      scanText('app/auth/x.py', 'core', 'py', text, (f) => out.push(f), () => {});
+      return out.filter((f) => f.weak === 'broken-hash');
+    };
+    expect(run('from hashlib import md5 as h\nok = stored == h(password.encode()).hexdigest()\n')).toEqual([expect.objectContaining({ algorithm: 'MD5', line: 2 })]);
+    expect(run('from hashlib import sha1, sha256\nsig = sha1(secret + msg).digest()\n')).toEqual([expect.objectContaining({ algorithm: 'SHA-1', line: 2 })]);
+    expect(run('from Crypto.Hash import MD5 as M\ntoken = M.new(password).hexdigest()\n')).toEqual([expect.objectContaining({ algorithm: 'MD5', line: 2 })]);
+    // No import of the name in this file: a local helper called md5() is not a digest finding.
+    expect(run('def md5(x):\n    return x\npassword = md5(password)\n')).toEqual([]);
+  });
+  describe('use-scoped suppression and one-hop wrapper context (D3)', () => {
+    const run = (path: string, family: Parameters<typeof scanText>[2], text: string) => {
+      const out: CryptoFinding[] = [];
+      let sup = 0;
+      scanText(path, 'core', family, text, (f) => out.push(f), (n) => { sup += n; });
+      return { found: out.filter((f) => f.weak === 'broken-hash'), suppressed: sup };
+    };
+    const MD5SUM = 'package user\n\nfunc Md5Sum(text string) string {\n\thasher := md5.New()\n\thasher.Write([]byte(text))\n\treturn hex.EncodeToString(hasher.Sum(nil))\n}\n';
+    it('a function named Md5Sum no longer suppresses its own digest', () => {
+      const r = run('user/user.go', 'go', MD5SUM);
+      expect(r.suppressed).toBe(0);
+      expect(r.found).toEqual([]);
+    });
+    it('govwa shape: a same-file call with a password makes the md5.New() line a Red finding, not suppressed', () => {
+      const r = run('user/user.go', 'go', `${MD5SUM}\nfunc Login(w http.ResponseWriter, r *http.Request) {\n\tpass := Md5Sum(r.FormValue("password"))\n\t_ = pass\n}\n`);
+      expect(r.found).toEqual([expect.objectContaining({ algorithm: 'MD5', line: 4, severity: 'red' })]);
+      expect(r.suppressed).toBe(0);
+    });
+    it('a wrapper used only for checksums is suppressed and counted', () => {
+      const r = run('dl/dl.go', 'go', 'package dl\n\nfunc fileChecksum(p string) string {\n\th := md5.New()\n\treturn hex.EncodeToString(h.Sum(nil))\n}\n\nfunc verify(p string) bool {\n\tdownloadChecksum := fileChecksum(p)\n\treturn downloadChecksum == want\n}\n');
+      expect(r.found).toEqual([]);
+      expect(r.suppressed).toBe(1);
+    });
+    it('a wrapper with no calls keeps the unchanged behaviour (no finding, not suppressed)', () => {
+      const r = run('dl/dl.go', 'go', 'package dl\n\nfunc unusedHash(p string) string {\n\th := md5.New()\n\treturn hex.EncodeToString(h.Sum(nil))\n}\n');
+      expect(r.found).toEqual([]);
+      expect(r.suppressed).toBe(0);
+    });
   });
   it('MD5 with no security identifier nearby is not a finding', async () => {
     const dir = dirWith({ 'src/util.py': 'import hashlib\n\n\ndef shard(name):\n    return hashlib.md5(name.encode()).hexdigest()[:2]\n' });
@@ -286,6 +341,87 @@ describe('rule algorithm extraction (every alternation names its algorithm)', ()
     const algs = out.filter((f) => f.severity === 'quantum' || f.severity === 'pqc').map((f) => f.algorithm);
     expect(algs).toContain(alg);
     for (const a of algs) expect(a).toMatch(VOCAB);
+  });
+});
+
+describe('3.3 config-selected means the algorithm comes from config (D5)', () => {
+  it.each([
+    "alg = config.get('JWT_ALGORITHM')",
+    "config.get('JWT_ALGORITHM')",
+    'algorithm = os.environ["JWT_ALG"]',
+    'os.environ["JWT_ALG"]',
+    'const alg = process.env.JWT_ALG;',
+    "signer = settings.SIGNING_ALGORITHM",
+    '@Value("${jwt.algorithm}") private String algorithm;',
+    'kem := viper.GetString("crypto.kem")',
+    'jwt.encode(payload, key, algorithm=settings.JWT_ALG)',
+    'String a = System.getenv("TLS_CIPHER");',
+    "algorithm = ENV.fetch('SIGN_ALGORITHM')",
+    "$alg = getenv('JWT_ALG');",
+    'var alg = Configuration["Jwt:Algorithm"];',
+  ])('positive: %s', (line) => {
+    expect(CONFIG_SELECTED.test(line)).toBe(true);
+  });
+  it.each([
+    "jwt.decode(t, app.config.get('SECRET_KEY'), algorithms=[\"HS256\"])",
+    'key = os.environ["SIGNING_KEY"]',
+    "token = jwt.encode(payload, config.SECRET, algorithm='HS256')",
+    "headers.get('alg')",
+    "hdr = jwt.get_unverified_header(token).get('alg')",
+    'const k = process.env.ALGOLIA_KEY;',
+    "settings.DEBUG = True",
+    'if alg == config.mode:',
+  ])('negative: %s', (line) => {
+    expect(CONFIG_SELECTED.test(line)).toBe(false);
+  });
+});
+
+describe('6 hybrid credit (D7, D8)', () => {
+  const run = (path: string, family: Parameters<typeof scanText>[2], text: string) => {
+    const out: CryptoFinding[] = [];
+    scanText(path, 'core', family, text, (f) => out.push(f), () => {});
+    return out;
+  };
+  const GO_HYBRID = 'package agessh\n\nimport (\n\t"crypto/ecdh"\n\t"crypto/rand"\n)\n\nconst recipientType = "mlkem768x25519"\n\nfunc wrap() {\n\tk, _ := ecdh.X25519().GenerateKey(rand.Reader)\n\t_ = k\n}\n';
+  const GO_SIGN = 'func sign(priv ed25519.PrivateKey, m []byte) []byte {\n\tpub, _, _ := ed25519.GenerateKey(rand.Reader)\n\t_ = pub\n\treturn ed25519.Sign(priv, m)\n}\n';
+  it('X25519 inside an mlkem768x25519 construction is a hybrid component, credited and not counted as vulnerable', () => {
+    const out = run('agessh/recipient.go', 'go', GO_HYBRID);
+    expect(out.filter((f) => f.severity === 'quantum' && f.algorithm === 'X25519')).toEqual([]);
+    expect(has(out, { algorithm: 'X25519', severity: 'pqc', kind: 'hybrid-component', line: 11 })).toBe(true);
+    expect(has(out, { kind: 'pqc-use', severity: 'pqc', algorithm: 'X25519MLKEM768', line: 8 })).toBe(true);
+  });
+  it('an Ed25519 signature in the same file is still counted', () => {
+    const out = run('agessh/recipient.go', 'go', `${GO_HYBRID}\nimport "crypto/ed25519"\n\n${GO_SIGN}`);
+    expect(out.some((f) => f.severity === 'quantum' && f.algorithm === 'Ed25519')).toBe(true);
+    expect(out.some((f) => f.severity === 'quantum' && f.algorithm === 'X25519')).toBe(false);
+  });
+  it('a file with ML-KEM but no hybrid identifier still counts X25519', () => {
+    const out = run('crypto/kem.go', 'go', 'package kem\n\nfunc gen() {\n\tk, _ := mlkem.GenerateKey768()\n\t_ = k\n\tx, _ := ecdh.X25519().GenerateKey(rand.Reader)\n\t_ = x\n}\n');
+    expect(out.some((f) => f.severity === 'quantum' && f.algorithm === 'X25519')).toBe(true);
+    expect(out.some((f) => f.kind === 'hybrid-component')).toBe(false);
+  });
+  it('code identifiers X-Wing and Kyber768X25519 are hybrid constructions too', () => {
+    for (const ident of ['XWing', 'x-wing', 'Kyber768X25519']) {
+      const out = run('src/kex.go', 'go', `// ${ident}\nvar scheme = "${ident}"\nvar k = ecdh.X25519()\n`);
+      expect(out.some((f) => f.kind === 'hybrid-component' && f.algorithm === 'X25519'), ident).toBe(true);
+    }
+  });
+  it('a compose file listing a hybrid group beside classical groups yields adoption only: no SEC-11 group and no SEC-12 P-256', async () => {
+    const dir = dirWith({ 'postgresql/docker-compose.yml': 'services:\n  db:\n    environment:\n      DEFAULT_GROUPS: "x25519:x448:prime256v1:secp384r1:mlkem768:X25519MLKEM768"\n' });
+    try {
+      const s = await scan(dir);
+      expect(has(pqc(s), { kind: 'pqc-use', algorithm: 'X25519MLKEM768' })).toBe(true);
+      expect(quantum(s)).toEqual([]);
+      expect(weak(s)).toEqual([]);
+    } finally { rmSync(dir, { recursive: true, force: true }); }
+  });
+  it('a classical-only P-256 line in the same family is still a Yellow finding', () => {
+    expect(has(run('compose/docker-compose.yml', 'config', 'CURVE: prime256v1\n'), { severity: 'yellow', algorithm: 'P-256' })).toBe(true);
+  });
+  it('a Go source line listing a hybrid group beside CurveP256 text records adoption and no P-256 finding', () => {
+    const out = run('srv/tls.go', 'go', 'var groups = []string{"X25519MLKEM768", "prime256v1"}\n');
+    expect(out.some((f) => f.algorithm === 'P-256')).toBe(false);
+    expect(has(out, { kind: 'pqc-use', algorithm: 'X25519MLKEM768' })).toBe(true);
   });
 });
 

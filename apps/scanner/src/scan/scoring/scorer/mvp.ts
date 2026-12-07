@@ -526,7 +526,7 @@ function reasonSec12(score: number, f: Record<string, unknown>): string {
   return `${counts}${w} — per SEC-12 Red: broken primitive on a core path — score 0 (estimated).`;
 }
 
-type Sec13Lib = { package?: string; version?: string | null; pqc_path?: string; pqc_min_version?: string | null };
+type Sec13Lib = { kind?: string; package?: string; version?: string | null; pqc_path?: string; pqc_min_version?: string | null };
 function sec13Props(f: Record<string, unknown>) {
   const libs = (f.libraries as Sec13Lib[]) ?? [];
   const direct = Number(f.direct_call_files ?? 0);
@@ -543,11 +543,14 @@ function sec13Props(f: Record<string, unknown>) {
   // it fails libs_ready but does not drive the Red end.
   const noPath = libs.some((l) => l.pqc_path === 'none' || (l.pqc_path === 'unknown' && !l.pqc_min_version));
   const cbom = (f.cbom_present as boolean) ?? false;
-  return { libs, direct, core, centralized, config, libsReady, scattered, noPath, cbom };
+  // Absence is not agility (D11): with no direct call sites and no crypto library (runtime rows do not count)
+  // there is nothing from which to demonstrate that the algorithm can be swapped.
+  const notDemonstrable = direct === 0 && !libs.some((l) => l.kind !== 'runtime');
+  return { libs, direct, core, centralized, config, libsReady, scattered, noPath, cbom, notDemonstrable };
 }
 function scoreSec13(f: Record<string, unknown>): number {
   const p = sec13Props(f);
-  if (p.centralized && p.config && p.libsReady) return (f.truncated_counted as boolean) ? 2 : 3;
+  if (p.centralized && p.config && p.libsReady) return (f.truncated_counted as boolean) || p.notDemonstrable ? 2 : 3;
   if (p.scattered && p.noPath) return 0;
   const held = [p.centralized, p.config, p.libsReady].filter(Boolean).length;
   if (held >= 2 || (p.cbom && held >= 1)) return 2;
@@ -559,6 +562,7 @@ function reasonSec13(score: number, f: Record<string, unknown>): string {
   const state = `${p.direct} direct-call files (${p.core} core); config-selected=${p.config}; libraries ${libs}; CBOM=${p.cbom}; snapshot ${f.snapshot_version}`;
   if (score === 3) return `${state} — per SEC-13 Green: centralized, configuration-selected, PQC-capable libraries — score 3 (estimated).`;
   if (score === 0) return `${state} — per SEC-13 Red: direct calls scattered across core paths on a library with no known PQC path — score 0 (estimated).`;
+  if (p.notDemonstrable && score === 2) return `${state} — agility not demonstrable: no crypto call sites or libraries found in source — per SEC-13 Yellow, capped at score 2 (estimated).`;
   if (score === 2) return `${state} — per SEC-13 Yellow: most agility properties hold — score 2 (estimated).`;
   return `${state} — per SEC-13 Yellow: limited agility — score 1 (estimated).`;
 }

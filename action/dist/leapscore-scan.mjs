@@ -2880,22 +2880,22 @@ async function sniffEcosystems(clonePath, opts = {}) {
   const roots = [".", ...await listSubdirs(clonePath)];
   for (const root of roots) {
     const base = root === "." ? clonePath : join3(clonePath, root);
+    const matches = [];
     for (const pat of PATTERNS) {
-      const mPath = join3(base, pat.manifest);
-      const lPath = join3(base, pat.lockfile);
-      const hasManifest = await exists(mPath);
-      const hasLock = await exists(lPath);
+      let hasManifest;
+      let hasLock;
       if (opts.readFile) {
-        const m = await opts.readFile(root === "." ? pat.manifest : `${root}/${pat.manifest}`);
-        const l = await opts.readFile(root === "." ? pat.lockfile : `${root}/${pat.lockfile}`);
-        if (m || l) {
-          if (!manifests.find((x) => x.root === root && x.ecosystem === pat.ecosystem)) {
-            manifests.push({ root, ecosystem: pat.ecosystem, lockfile: pat.lockfile, manifest: pat.manifest });
-          }
-        }
-        continue;
+        hasManifest = !!await opts.readFile(root === "." ? pat.manifest : `${root}/${pat.manifest}`);
+        hasLock = !!await opts.readFile(root === "." ? pat.lockfile : `${root}/${pat.lockfile}`);
+      } else {
+        hasManifest = await exists(join3(base, pat.manifest));
+        hasLock = await exists(join3(base, pat.lockfile));
       }
-      if (hasManifest || hasLock) {
+      if (hasManifest || hasLock) matches.push({ pat, hasManifest });
+    }
+    for (const pass of [true, false]) {
+      for (const { pat, hasManifest } of matches) {
+        if (hasManifest !== pass) continue;
         if (!manifests.find((x) => x.root === root && x.ecosystem === pat.ecosystem)) {
           manifests.push({ root, ecosystem: pat.ecosystem, lockfile: pat.lockfile, manifest: pat.manifest });
         }
@@ -4321,7 +4321,7 @@ async function deriveIdentityInner(input2) {
 __name(deriveIdentityInner, "deriveIdentityInner");
 
 // ../../src/identity.ts
-var ENGINE_VERSION = true ? "1.1.0" : UNOFFICIAL_ENGINE_VERSION;
+var ENGINE_VERSION = true ? "1.2.0" : UNOFFICIAL_ENGINE_VERSION;
 
 // ../../src/scan/detectors/vel06.ts
 async function detectVel06(ctx) {
@@ -5773,10 +5773,10 @@ var advisories_default = {
 
 // ../../src/scan/snapshots/pqc.json
 var pqc_default = {
-  version: "pqc-2026.12-7b1b99ec7a99",
-  generated_at: "2026-12-05T00:00:00Z",
+  version: "pqc-2026.12-c1cf1a73acc8",
+  generated_at: "2026-12-06T00:00:00Z",
   source: "curated crypto-library post-quantum support table: one row per library or runtime the SEC-13 rule pack resolves, each citing its upstream release record. Selection rule: the first release that exposes ML-KEM, ML-DSA, SLH-DSA, or a hybrid ML-KEM key-exchange group through the public API; single-algorithm classical libraries are recorded with no PQC version. Libraries absent from the table resolve to unknown, never to ready",
-  data_date: "2026-12-05",
+  data_date: "2026-12-06",
   entries: [
     {
       ecosystem: "csharp",
@@ -5803,6 +5803,17 @@ var pqc_default = {
       source_url: "https://learn.microsoft.com/dotnet/core/whats-new/dotnet-10/libraries"
     },
     {
+      ecosystem: "csharp",
+      package: "System.IdentityModel.Tokens.Jwt",
+      kind: "library",
+      pqc_min_version: "8.19.0",
+      algorithms: [
+        "ML-DSA"
+      ],
+      source_url: "https://github.com/AzureAD/azure-activedirectory-identitymodel-extensions-for-dotnet/releases?page=2",
+      note: '8.19.0 release notes: "Add ML-DSA (FIPS 204) post-quantum signature support"; the code is in the lockstep Microsoft.IdentityModel.* packages, and the wrapper package public API surface was not separately verified'
+    },
+    {
       ecosystem: "go",
       package: "github.com/cloudflare/circl",
       kind: "library",
@@ -5823,6 +5834,44 @@ var pqc_default = {
         "X25519MLKEM768"
       ],
       source_url: "https://go.dev/doc/go1.24#crypto-mlkem"
+    },
+    {
+      ecosystem: "go",
+      package: "golang.org/x/crypto",
+      kind: "library",
+      pqc_min_version: "0.39.0",
+      algorithms: [
+        "X25519MLKEM768"
+      ],
+      source_url: "https://go.googlesource.com/crypto/+/refs/tags/v0.39.0/ssh/common.go",
+      note: "ssh.KeyExchangeMLKEM768X25519 (mlkem768x25519-sha256) is the first exported identifier; v0.38.0 added the kex under an unexported name (commit c96bba2). ML-DSA identifiers appear in later tags; first tag not determined"
+    },
+    {
+      ecosystem: "java",
+      package: "com.auth0:java-jwt",
+      kind: "library",
+      pqc_min_version: null,
+      algorithms: [],
+      source_url: "https://github.com/auth0/java-jwt/blob/master/CHANGELOG.md",
+      note: "HS/RS/ES/PS only through 4.6.2 (checked 2026-12-06)"
+    },
+    {
+      ecosystem: "java",
+      package: "io.jsonwebtoken:jjwt",
+      kind: "library",
+      pqc_min_version: null,
+      algorithms: [],
+      source_url: "https://github.com/jwtk/jjwt/releases",
+      note: "no PQC algorithm through 0.13.0 (checked 2026-12-06); 0.14.0 unreleased"
+    },
+    {
+      ecosystem: "java",
+      package: "io.jsonwebtoken:jjwt-api",
+      kind: "library",
+      pqc_min_version: null,
+      algorithms: [],
+      source_url: "https://github.com/jwtk/jjwt/releases",
+      note: "no PQC algorithm through 0.13.0 (checked 2026-12-06); 0.14.0 unreleased"
     },
     {
       ecosystem: "java",
@@ -6009,6 +6058,15 @@ var pqc_default = {
       pqc_min_version: null,
       algorithms: [],
       source_url: "https://www.pycryptodome.org/src/changelog"
+    },
+    {
+      ecosystem: "py",
+      package: "PyJWT",
+      kind: "library",
+      pqc_min_version: null,
+      algorithms: [],
+      source_url: "https://pyjwt.readthedocs.io/en/stable/algorithms.html",
+      note: "HS/ES/RS/PS/EdDSA only through 2.15.1 (checked 2026-12-06)"
     },
     {
       ecosystem: "py",
@@ -6237,8 +6295,9 @@ __name(advisoryAgeDays, "advisoryAgeDays");
 function lookupPqc(ecosystem, pkg) {
   const doc = pqc_default;
   const eco = normalizeEcosystem(ecosystem);
-  const key = pkg.trim().toLowerCase();
-  return doc.entries.find((e) => normalizeEcosystem(e.ecosystem) === eco && e.package.toLowerCase() === key) ?? null;
+  const norm = /* @__PURE__ */ __name((name) => eco === "py" ? name.trim().toLowerCase().replace(/[-_.]+/g, "-") : name.trim().toLowerCase(), "norm");
+  const key = norm(pkg);
+  return doc.entries.find((e) => normalizeEcosystem(e.ecosystem) === eco && norm(e.package) === key) ?? null;
 }
 __name(lookupPqc, "lookupPqc");
 function resolvePqc(ecosystem, pkg, version) {
@@ -9095,6 +9154,7 @@ var TEST_FILE = /(^|\/)(test_[^/]+\.py|[^/]+_test\.(py|go|rb|exs?)|[^/]+\.(test|
 var DOTNET_TEST_PROJECT = /(^|\/)[^/]+\.(Tests?|UnitTests|IntegrationTests|Specs)(\/|$)/;
 var EXAMPLE = /(^|\/)(examples?|samples?|demos?|docs?|documentation|tutorials?|playground|sandbox|benchmarks?)(\/|$)/i;
 var CORE = /(^|[\/_.-])(auth|authn|authz|authentication|authorization|login|logout|signin|signup|session|sessions|token|tokens|jwt|jws|jwe|oauth2?|oidc|sso|saml|password|passwd|credential|credentials|crypto|cryptography|security|secure|cipher|encryption|encrypt|keys?|keystore|kms|tls|ssl|certs?|certificates?|payment|payments|billing|checkout|invoice|wallet|pii|user|users|account|accounts|identity|iam|customer|customers|patient|ssn)([\/_.-]|s?$)/i;
+var COMPOUND_CORE = /(?:security|auth|crypto|password)$/;
 function classifyPath(path) {
   const p = path.replace(/\\/g, "/").replace(/^\.\//, "");
   if (VENDORED.test(p)) return "vendored";
@@ -9104,6 +9164,7 @@ function classifyPath(path) {
   const stem = p.replace(/\.[A-Za-z0-9]+$/, "");
   const words = stem.replace(/([a-z0-9])([A-Z])/g, "$1_$2");
   if (CORE.test(words)) return "core";
+  if (words.split("/").some((seg) => COMPOUND_CORE.test(seg))) return "core";
   return "non-core";
 }
 __name(classifyPath, "classifyPath");
@@ -9378,7 +9439,7 @@ function readKeyMaterial(path, buf) {
 __name(readKeyMaterial, "readKeyMaterial");
 
 // ../../src/scan/crypto/rules.ts
-var RULE_PACK_VERSION = "1.0";
+var RULE_PACK_VERSION = "1.1";
 function asymAlg(token) {
   const t = token.toLowerCase().replace(/[^a-z0-9]/g, "");
   if (t === "rs" || t === "ps") return "RSA";
@@ -9401,6 +9462,8 @@ function pqcAlg(token) {
   if (/x25519mlkem768|x25519_?kyber768|mlkem768x25519/.test(t)) return "X25519MLKEM768";
   if (/secp256r1mlkem768/.test(t)) return "SecP256r1MLKEM768";
   if (/secp384r1mlkem1024/.test(t)) return "SecP384r1MLKEM1024";
+  if (/kyber\d+x25519/.test(t)) return "X25519MLKEM768";
+  if (/x-?wing/.test(t)) return "X-Wing";
   if (/sntrup761/.test(t)) return "sntrup761x25519";
   if (/ml[-_]?kem|mlkem|kyber/.test(t)) return "ML-KEM";
   if (/slh[-_]?dsa|slhdsa|sphincs/.test(t)) return "SLH-DSA";
@@ -9411,7 +9474,11 @@ function pqcAlg(token) {
   return token;
 }
 __name(pqcAlg, "pqcAlg");
-var HYBRID_GROUP = /\b(X25519MLKEM768|SecP256r1MLKEM768|SecP384r1MLKEM1024|X25519Kyber768Draft00|x25519_kyber768|mlkem768x25519-sha256|sntrup761x25519-sha512(?:@openssh\.com)?|MLKEM(?:512|768|1024)|ML-KEM-(?:512|768|1024))\b/i;
+var HYBRID_CODE_SOURCE = String.raw`X25519MLKEM768|SecP256r1MLKEM768|SecP384r1MLKEM1024|X25519Kyber768Draft00|x25519_kyber768|mlkem\d+x25519|x25519mlkem\d+|x-?wing|kyber\d+x25519|sntrup761x25519`;
+var HYBRID_CODE = new RegExp(String.raw`(?<![A-Za-z0-9])(?:${HYBRID_CODE_SOURCE})`, "i");
+var HYBRID_GROUP = new RegExp(String.raw`\b(?:X25519MLKEM768|SecP256r1MLKEM768|SecP384r1MLKEM1024|X25519Kyber768Draft00|x25519_kyber768|mlkem768x25519-sha256|sntrup761x25519-sha512(?:@openssh\.com)?|MLKEM(?:512|768|1024)|ML-KEM-(?:512|768|1024))\b|(?<![A-Za-z0-9])(?:mlkem\d+x25519|x25519mlkem\d+|x-?wing|kyber\d+x25519|sntrup761x25519)`, "i");
+var HYBRID_KEX_COMPONENTS = /* @__PURE__ */ new Set(["X25519", "X448", "ECDH"]);
+var HYBRID_LINE_EXEMPT = /* @__PURE__ */ new Set(["tls-groups", "tls-ciphers-kex", "p256", "iac-p256"]);
 var SHORT_RSA_BITS = "(?:384|512|768|1024|1536)";
 var g = /* @__PURE__ */ __name((m, i = 1) => m[i] ?? "", "g");
 var first = /* @__PURE__ */ __name((m) => m.slice(1).find((x) => x != null && x !== "") ?? m[0], "first");
@@ -9673,7 +9740,23 @@ function sshAlgorithms(list) {
   return [...out].sort();
 }
 __name(sshAlgorithms, "sshAlgorithms");
-var CONFIG_SELECTED = /(?:getenv|process\.env|os\.environ|System\.getenv|Environment\.GetEnvironmentVariable|ENV\[|ENV\.fetch|config(?:uration)?\b|settings\b|\bcfg\b|getProperty|@Value\(|Configuration\[|viper\.Get\w*)[^\n]{0,60}\b\w*(?:ALG|ALGORITHM|CIPHER|SIGNING_ALG|KEY_ALG|HASH_ALG|DIGEST_ALG|Algorithm|algorithm|cipher_suite|kem)\w*\b|\b(?:algorithm|alg|cipher|signingAlgorithm|keyAlgorithm)\s*[:=]\s*(?:config|settings|cfg|env|process\.env|os\.environ|options|opts|props)\b/;
+var ALG_TOKEN = String.raw`(?:(?<![A-Za-z])(?:ALG(?:ORITHMS?)?|ALGO|CIPHERS?|KEM|alg(?:orithms?)?|algo|ciphers?|kem)(?![A-Za-z])|(?<=[a-z0-9])(?:Alg(?:orithms?)?|Algo|Ciphers?|Kem)(?![a-z]))`;
+var CONFIG_ROOT = String.raw`(?:(?:current_app|app|this)\.config|config(?:uration)?|Configuration(?:Manager)?|[Ss]ettings|cfg|conf|Config|env|ENV|os\.environ|os|process\.env|System|Environment|viper|props|properties|options|opts|Rails\.application\.config)`;
+var CONFIG_READER = String.raw`(?:get\w*|getenv|fetch|require|Get\w*)`;
+var KEY_STRING = String.raw`['"][^'"\n]*?${ALG_TOKEN}[^'"\n]*['"]`;
+var CONFIG_SELECTED = new RegExp([
+  // (a) reader call with an algorithm-naming key string
+  String.raw`\b${CONFIG_ROOT}(?:\.\w+)*\.${CONFIG_READER}\s*\(\s*${KEY_STRING}`,
+  String.raw`\b(?:getenv|env)\s*\(\s*${KEY_STRING}`,
+  // (a) subscript access
+  String.raw`\b${CONFIG_ROOT}(?:\.\w+)*\[\s*${KEY_STRING}\s*\]`,
+  // (a) attribute access
+  String.raw`(?<![\w.])(?:(?:current_app|app|this)\.config|[Ss]ettings|config|Config|cfg|conf|process\.env|env|ENV|props|options|opts)\.(?:\w+\.)*\w*?${ALG_TOKEN}\w*`,
+  // (a) Spring placeholder
+  String.raw`@Value\(\s*["']\$\{[^}"']*?${ALG_TOKEN}[^}"']*\}`,
+  // (b) algorithm-named target assigned from a config/env access
+  String.raw`(?<![\w.])\w*?${ALG_TOKEN}\w*\s*(?<![=!<>])[:=](?!=)\s*(?:await\s+)?${CONFIG_ROOT}(?:\.\w+|\[|\()`
+].join("|"));
 var CBOM_FILE = /(^|\/)(cbom|bom|[^/]+\.cdx|[^/]+\.cbom|cyclonedx[^/]*)\.json$/i;
 var CBOM_CONTENT = /"bomFormat"\s*:\s*"CycloneDX"[\s\S]{0,200000}"cryptographic-asset"|"cryptographic-asset"[\s\S]{0,200000}"bomFormat"\s*:\s*"CycloneDX"/;
 
@@ -9837,22 +9920,39 @@ async function runWalk(ctx, readers, signal) {
 }
 __name(runWalk, "runWalk");
 function scanText(path, cls, family, text, push, addSuppressed, callFiles, configSelected) {
-  const rules = rulesFor(family);
+  const rules = [...rulesFor(family), ...importBoundRules(family, text)];
   const lines = text.split("\n");
   const isSource = family !== "tls-config" && family !== "ssh-config" && family !== "iac" && family !== "config";
+  const hybridFile = isSource && lines.some((l) => l.length <= 2e3 && !isCommentLine(l, family) && HYBRID_CODE.test(l));
+  const emitFinding = push;
+  push = /* @__PURE__ */ __name((f) => {
+    if (hybridFile && f.severity === "quantum" && HYBRID_KEX_COMPONENTS.has(f.algorithm) && (f.kind === "call-site" || f.kind === "import")) {
+      emitFinding({ ...f, severity: "pqc", kind: "hybrid-component" });
+      return;
+    }
+    emitFinding(f);
+  }, "push");
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
     if (line.length > 2e3 || isCommentLine(line, family)) continue;
     const base = { file: path, line: i + 1, path_class: cls, ecosystem: family };
     if (isSource && configSelected && !configSelected.has(path) && CONFIG_SELECTED.test(line)) configSelected.set(path, { file: path, path_class: cls });
+    const hybridLine = HYBRID_GROUP.exec(line);
+    if (hybridLine && family !== "tls-config" && family !== "ssh-config") {
+      const re = isSource ? HYBRID_CODE : HYBRID_GROUP;
+      const algorithms = new Set([...line.matchAll(new RegExp(re.source, "gi"))].map((m) => pqcAlg(m[0])));
+      for (const algorithm of algorithms) push({ ...base, rule: "hybrid-group-line", kind: "pqc-use", severity: "pqc", algorithm });
+    }
     for (const rule of rules) {
+      if (hybridLine && HYBRID_LINE_EXEMPT.has(rule.id)) continue;
       const m = rule.re.exec(line);
       if (!m) continue;
       if (rule.kind === "call-site" && callFiles && !callFiles.has(path) && isSource) callFiles.set(path, { file: path, path_class: cls, ecosystem: family });
       if (rule.severity === "info") continue;
-      const window = lines.slice(Math.max(0, i - 2), i + 3).join("\n");
+      const window = windowAround(lines, i);
       if (rule.context === "security") {
-        if (NON_SECURITY_CONTEXT.test(window)) {
+        const enclosing = enclosingDecl(lines, i, family);
+        if (NON_SECURITY_CONTEXT.test(withoutName(window, enclosing?.name))) {
           addSuppressed(1);
           continue;
         }
@@ -9860,7 +9960,12 @@ function scanText(path, cls, family, text, push, addSuppressed, callFiles, confi
           addSuppressed(1);
           continue;
         }
-        if (!SECURITY_CONTEXT.test(window)) continue;
+        if (!SECURITY_CONTEXT.test(window)) {
+          if (!enclosing) continue;
+          const verdict = wrapperContext(lines, family, enclosing, i);
+          if (verdict === "suppressed") addSuppressed(1);
+          if (verdict !== "security") continue;
+        }
       }
       if (rule.id === "java-short-rsa" && !RSA_NEAR.test(window)) continue;
       const emit = /* @__PURE__ */ __name((algorithm) => push({ ...base, rule: rule.id, kind: rule.kind, severity: rule.severity, ...rule.weak ? { weak: rule.weak } : {}, algorithm }), "emit");
@@ -9889,15 +9994,106 @@ function scanText(path, cls, family, text, push, addSuppressed, callFiles, confi
   }
 }
 __name(scanText, "scanText");
+function windowAround(lines, i) {
+  return lines.slice(Math.max(0, i - 2), i + 3).join("\n");
+}
+__name(windowAround, "windowAround");
+function withoutName(text, name) {
+  return name ? text.replace(new RegExp(`(?<![\\w$])${name.replace(/[$]/g, "\\$")}(?![\\w$])`, "g"), " ") : text;
+}
+__name(withoutName, "withoutName");
+var MODIFIERS = "(?:public|private|protected|internal|static|final|async|override|virtual|abstract|synchronized|suspend|open)";
+var DECLARATION = {
+  go: [/^\s*func\s+(?:\([^)]*\)\s*)?(\w+)\s*[(\[]/],
+  py: [/^\s*(?:async\s+)?def\s+(\w+)\s*\(/],
+  ruby: [/^\s*def\s+(?:self\.)?(\w+[?!]?)/],
+  js: [/^\s*(?:export\s+)?(?:default\s+)?(?:async\s+)?function\s*\*?\s*(\w+)\s*\(/, /^\s*(?:export\s+)?(?:const|let|var)\s+(\w+)\s*=\s*(?:async\s*)?(?:\([^)]*\)|\w+)\s*=>/, /^\s*(?:(?:public|private|protected|static|async)\s+)*(\w+)\s*\([^)]*\)\s*\{\s*$/],
+  php: [/^\s*(?:(?:public|private|protected|static|final|abstract)\s+)*function\s+&?(\w+)\s*\(/],
+  rust: [/^\s*(?:pub(?:\([^)]*\))?\s+)?(?:async\s+)?(?:unsafe\s+)?fn\s+(\w+)/],
+  java: [new RegExp(`^\\s*(?:${MODIFIERS}\\s+)+(?:[\\w<>\\[\\],.?]+\\s+)+(\\w+)\\s*\\(`), /^\s*fun\s+(?:<[^>]*>\s*)?(?:[\w.]+\.)?(\w+)\s*\(/],
+  csharp: [new RegExp(`^\\s*(?:${MODIFIERS}\\s+)+(?:[\\w<>\\[\\],.?]+\\s+)+(\\w+)\\s*\\(`)]
+};
+var NOT_A_NAME = /* @__PURE__ */ new Set(["if", "for", "while", "switch", "catch", "return", "new", "function", "using", "lock", "foreach"]);
+function enclosingDecl(lines, i, family) {
+  const res = DECLARATION[family];
+  if (!res) return null;
+  for (let k = i; k >= Math.max(0, i - 20); k--) {
+    const l = lines[k];
+    if (l.length > 2e3 || isCommentLine(l, family)) continue;
+    for (const re of res) {
+      const m = re.exec(l);
+      if (m && !NOT_A_NAME.has(m[1])) return { name: m[1], line: k };
+    }
+  }
+  return null;
+}
+__name(enclosingDecl, "enclosingDecl");
+function wrapperContext(lines, family, wrapper, digestLine) {
+  const call = new RegExp(`(?<![\\w$])${wrapper.name.replace(/[$]/g, "\\$")}\\s*\\(`);
+  let suppressed = false;
+  for (let j = 0; j < lines.length; j++) {
+    if (j === wrapper.line || lines[j].length > 2e3 || isCommentLine(lines[j], family) || !call.test(lines[j])) continue;
+    if (j === digestLine) continue;
+    const w = windowAround(lines, j);
+    if (SECURITY_CONTEXT.test(w)) return "security";
+    if (NON_SECURITY_CONTEXT.test(withoutName(w, wrapper.name))) suppressed = true;
+  }
+  return suppressed ? "suppressed" : "none";
+}
+__name(wrapperContext, "wrapperContext");
+function importBoundRules(family, text) {
+  if (family !== "py") return [];
+  const out = [];
+  const add = /* @__PURE__ */ __name((id, algorithm, name, bare) => {
+    const n = name.replace(/[^\w]/g, "");
+    if (!n) return;
+    out.push({
+      id,
+      kind: "call-site",
+      ecosystem: "py",
+      severity: "red",
+      weak: "broken-hash",
+      context: "security",
+      algorithm,
+      re: new RegExp(bare ? `(?<![\\w.])${n}\\(` : `(?<![\\w.])${n}\\.new\\(`),
+      description: `${algorithm} digest imported by name`
+    });
+  }, "add");
+  const fromHashlib = /^[ \t]*from\s+hashlib\s+import\s+([^\n#]+)/gm;
+  for (let m = fromHashlib.exec(text); m; m = fromHashlib.exec(text)) {
+    for (const part of m[1].replace(/[()]/g, "").split(",")) {
+      const mm = /^\s*(md5|sha1)(?:\s+as\s+(\w+))?\s*$/.exec(part);
+      if (mm) add(`py-import-${mm[1]}`, mm[1] === "md5" ? "MD5" : "SHA-1", mm[2] ?? mm[1], true);
+    }
+  }
+  const fromCrypto = /^[ \t]*from\s+Crypto\.Hash\s+import\s+([^\n#]+)/gm;
+  for (let m = fromCrypto.exec(text); m; m = fromCrypto.exec(text)) {
+    for (const part of m[1].replace(/[()]/g, "").split(",")) {
+      const mm = /^\s*(MD5|SHA1?)\s+as\s+(\w+)\s*$/.exec(part);
+      if (mm) add(`py-import-${mm[1].toLowerCase()}`, mm[1] === "MD5" ? "MD5" : "SHA-1", mm[2], false);
+    }
+  }
+  return out;
+}
+__name(importBoundRules, "importBoundRules");
 
 // ../../src/scan/crypto/disclosure.ts
 var NOT_EXAMINED = ["runtime TLS negotiation", "CDN/HSM-terminated crypto", "compiled binaries"];
 var NOT_EXAMINED_SHORT = "not examined: runtime TLS, HSM/CDN, binaries";
+var SEVERITY_RANK = { red: 0, yellow: 1, quantum: 2, pqc: 3, info: 4 };
+var classRank = /* @__PURE__ */ __name((c) => c === "core" ? 0 : c === "non-core" ? 1 : 2, "classRank");
 function coreFirst(fs) {
-  const rank = /* @__PURE__ */ __name((c) => c === "core" ? 0 : c === "non-core" ? 1 : 2, "rank");
-  return [...fs].sort((a, b) => rank(a.path_class) - rank(b.path_class) || a.file.localeCompare(b.file) || a.line - b.line);
+  return [...fs].sort((a, b) => classRank(a.path_class) - classRank(b.path_class) || a.file.localeCompare(b.file) || a.line - b.line);
 }
 __name(coreFirst, "coreFirst");
+function bySeverityThenClass(a, b) {
+  return (SEVERITY_RANK[a.severity] ?? 9) - (SEVERITY_RANK[b.severity] ?? 9) || classRank(a.path_class) - classRank(b.path_class) || a.file.localeCompare(b.file) || a.line - b.line;
+}
+__name(bySeverityThenClass, "bySeverityThenClass");
+function severityFirst(fs) {
+  return [...fs].sort(bySeverityThenClass);
+}
+__name(severityFirst, "severityFirst");
 function algorithmTally(fs) {
   const out = {};
   for (const f of fs) out[f.algorithm] = (out[f.algorithm] ?? 0) + 1;
@@ -9930,9 +10126,9 @@ async function detectSec11(ctx, signal) {
     const pqc = scan.findings.filter((f) => f.severity === "pqc");
     const counted = vulnerable.filter((f) => !DISCOUNTED.has(f.path_class));
     const core = counted.filter((f) => f.path_class === "core");
-    const ordered = coreFirst([...vulnerable, ...opaque]);
+    const ordered = severityFirst([...vulnerable, ...opaque]);
     const byAlgorithm = algorithmTally(vulnerable);
-    const hybridKex = pqc.some((f) => /MLKEM|ML-KEM|sntrup|PQC-library/i.test(f.algorithm));
+    const hybridKex = pqc.some((f) => /MLKEM|ML-KEM|sntrup|X-Wing|PQC-library/i.test(f.algorithm));
     const facts = {
       sec11: {
         findings: ordered.slice(0, MAX_LISTED).map((f) => ({
@@ -9951,6 +10147,7 @@ async function detectSec11(ctx, signal) {
         by_algorithm: byAlgorithm,
         pqc_adoption: coreFirst(pqc).slice(0, 50).map((f) => ({ algorithm: f.algorithm, kind: f.kind, file: f.file, line: f.line, path_class: f.path_class })),
         hybrid_kex: hybridKex,
+        hybrid_components: pqc.filter((f) => f.kind === "hybrid-component").length,
         key_material_opaque: opaque.length,
         rule_pack_version: RULE_PACK_VERSION,
         files_scanned: scan.files_scanned,
@@ -9999,7 +10196,7 @@ async function detectSec12(ctx, signal) {
     const redCore = red.filter((f) => f.path_class === "core");
     const yellow = counted.filter((f) => f.severity === "yellow");
     const uncovered = scan.languages_detected.filter((l) => !SEC12_COVERED.has(l));
-    const ordered = coreFirst([...red, ...yellow, ...weak.filter((f) => DISCOUNTED.has(f.path_class))]);
+    const ordered = [...severityFirst([...red, ...yellow]), ...severityFirst(weak.filter((f) => DISCOUNTED.has(f.path_class)))];
     const facts = {
       sec12: {
         findings: ordered.slice(0, MAX_LISTED2).map((f) => ({ kind: f.weak, severity: f.severity, algorithm: f.algorithm, file: f.file, line: f.line, path_class: f.path_class, source_kind: f.kind })),
@@ -10071,6 +10268,10 @@ var KNOWN_CRYPTO_LIBS = {
   php: /^(firebase\/php-jwt|phpseclib\/phpseclib|paragonie\/sodium_compat|lcobucci\/jwt|web-token\/jwt-.*|defuse\/php-encryption)$/i,
   rust: /^(ring|aws-lc-rs|openssl|rustls|jsonwebtoken|josekit|ecdsa|k256|ed25519|x25519-dalek|ed25519-dalek|rsa|p256|p384|ml-kem|ml-dsa|oqs)$/i
 };
+function libraryKey(ecosystem, name) {
+  return ecosystem === "py" ? name.trim().toLowerCase().replace(/[-_.]+/g, "-") : name;
+}
+__name(libraryKey, "libraryKey");
 var WRAPPER_PATH = /(^|[\/_.-])(crypto|cryptography|cipher|ciphers|encryption|encrypt|security|keys|kms|signer|signing|keystore|vault)([\/_.-]|$)/i;
 var CENTRALIZED_MAX = 3;
 var SCATTERED_MIN = 6;
@@ -10173,12 +10374,13 @@ async function detectSec13(ctx, signal) {
     for (const d of uniqueDirect(deps.direct)) {
       const listed = lookupPqc(d.ecosystem, d.name);
       if (listed?.kind === "runtime") continue;
-      if (!listed && !KNOWN_CRYPTO_LIBS[d.ecosystem]?.test(d.name)) continue;
+      if (!listed && !KNOWN_CRYPTO_LIBS[d.ecosystem]?.test(libraryKey(d.ecosystem, d.name))) continue;
       const r = resolvePqc(d.ecosystem, d.name, d.version);
       libraries.push({ ecosystem: r.ecosystem, package: d.name, version: d.version, pqc_path: r.pqc_path, pqc_min_version: r.pqc_min_version, kind: "library", ...d.file ? { source: d.file } : {} });
     }
     const callFiles = scan.call_site_files.filter((f) => !DISCOUNTED.has(f.path_class));
-    const runtimes = await resolveRuntimes(ctx, new Set(callFiles.map((f) => f.ecosystem)));
+    const declared = new Set(ctx.manifests.map((m) => String(m.ecosystem)));
+    const runtimes = await resolveRuntimes(ctx, new Set(callFiles.map((f) => f.ecosystem).filter((e) => declared.has(e))));
     libraries.push(...runtimes);
     libraries.sort((a, b) => a.ecosystem.localeCompare(b.ecosystem) || a.package.localeCompare(b.package));
     const coreCalls = callFiles.filter((f) => f.path_class === "core");
@@ -10208,7 +10410,8 @@ async function detectSec13(ctx, signal) {
       }
     };
     const libText = libraries.slice(0, 6).map((l) => `${l.package}@${l.version ?? "?"}=${l.pqc_path}`).join(" ") || "none resolved";
-    const basis = `crypto-rules+pqc-snapshot ${PQC_SNAPSHOT_VERSION}: ${callFiles.length} direct-call files (${coreCalls.length} core); libraries ${libText}; config-selected=${configFiles.length > 0}; CBOM=${scan.cbom_path != null}; ${NOT_EXAMINED_SHORT}`;
+    const notDemonstrable = callFiles.length === 0 && !libraries.some((l) => l.kind === "library");
+    const basis = `crypto-rules v${RULE_PACK_VERSION}+pqc-snapshot ${PQC_SNAPSHOT_VERSION}: ${callFiles.length} direct-call files (${coreCalls.length} core); libraries ${libText}; config-selected=${configFiles.length > 0}; CBOM=${scan.cbom_path != null}${notDemonstrable ? "; agility not demonstrable: no crypto call sites or libraries found in source" : ""}; ${NOT_EXAMINED_SHORT}`;
     const unknownLibs = libraries.filter((l) => l.pqc_path === "unknown");
     const pointers = [
       ...coreCalls.slice(0, 4).map((f) => filePointer(f.file, "direct crypto primitive call (core)")),
@@ -11886,12 +12089,13 @@ function sec13Props(f) {
   const scattered = direct >= scatteredMin && core > 0;
   const noPath = libs.some((l) => l.pqc_path === "none" || l.pqc_path === "unknown" && !l.pqc_min_version);
   const cbom = f.cbom_present ?? false;
-  return { libs, direct, core, centralized, config, libsReady, scattered, noPath, cbom };
+  const notDemonstrable = direct === 0 && !libs.some((l) => l.kind !== "runtime");
+  return { libs, direct, core, centralized, config, libsReady, scattered, noPath, cbom, notDemonstrable };
 }
 __name(sec13Props, "sec13Props");
 function scoreSec13(f) {
   const p = sec13Props(f);
-  if (p.centralized && p.config && p.libsReady) return f.truncated_counted ? 2 : 3;
+  if (p.centralized && p.config && p.libsReady) return f.truncated_counted || p.notDemonstrable ? 2 : 3;
   if (p.scattered && p.noPath) return 0;
   const held = [p.centralized, p.config, p.libsReady].filter(Boolean).length;
   if (held >= 2 || p.cbom && held >= 1) return 2;
@@ -11904,6 +12108,7 @@ function reasonSec13(score, f) {
   const state = `${p.direct} direct-call files (${p.core} core); config-selected=${p.config}; libraries ${libs}; CBOM=${p.cbom}; snapshot ${f.snapshot_version}`;
   if (score === 3) return `${state} \u2014 per SEC-13 Green: centralized, configuration-selected, PQC-capable libraries \u2014 score 3 (estimated).`;
   if (score === 0) return `${state} \u2014 per SEC-13 Red: direct calls scattered across core paths on a library with no known PQC path \u2014 score 0 (estimated).`;
+  if (p.notDemonstrable && score === 2) return `${state} \u2014 agility not demonstrable: no crypto call sites or libraries found in source \u2014 per SEC-13 Yellow, capped at score 2 (estimated).`;
   if (score === 2) return `${state} \u2014 per SEC-13 Yellow: most agility properties hold \u2014 score 2 (estimated).`;
   return `${state} \u2014 per SEC-13 Yellow: limited agility \u2014 score 1 (estimated).`;
 }

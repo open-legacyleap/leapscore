@@ -2,7 +2,7 @@ import type { ScanContext, RawFact } from '../detector';
 import { ghErrorKind, filePointer, basisPointer, measuredFact, unknownFact, makeProvenance } from './common';
 import { scanCrypto, DISCOUNTED, RULE_PACK_VERSION } from '../crypto';
 import { SEC12_COVERED } from '../crypto/rules';
-import { NOT_EXAMINED, NOT_EXAMINED_SHORT, coreFirst, walkNote } from '../crypto/disclosure';
+import { NOT_EXAMINED, NOT_EXAMINED_SHORT, severityFirst, walkNote } from '../crypto/disclosure';
 
 const MAX_LISTED = 200;
 
@@ -26,7 +26,8 @@ export async function detectSec12(ctx: ScanContext, signal: AbortSignal): Promis
     const redCore = red.filter((f) => f.path_class === 'core');
     const yellow = counted.filter((f) => f.severity === 'yellow');
     const uncovered = scan.languages_detected.filter((l) => !SEC12_COVERED.has(l));
-    const ordered = coreFirst([...red, ...yellow, ...weak.filter((f) => DISCOUNTED.has(f.path_class))]);
+    // Counted findings lead (Red before Yellow, D1); discounted ones are listed after them.
+    const ordered = [...severityFirst([...red, ...yellow]), ...severityFirst(weak.filter((f) => DISCOUNTED.has(f.path_class)))];
 
     const facts = {
       sec12: {

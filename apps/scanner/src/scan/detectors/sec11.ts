@@ -1,7 +1,7 @@
 import type { ScanContext, RawFact } from '../detector';
 import { ghErrorKind, filePointer, basisPointer, measuredFact, unknownFact, makeProvenance } from './common';
 import { scanCrypto, DISCOUNTED, RULE_PACK_VERSION } from '../crypto';
-import { NOT_EXAMINED, NOT_EXAMINED_SHORT, coreFirst, algorithmTally, tallyText, walkNote } from '../crypto/disclosure';
+import { NOT_EXAMINED, NOT_EXAMINED_SHORT, coreFirst, severityFirst, algorithmTally, tallyText, walkNote } from '../crypto/disclosure';
 import { liftHint } from '../limits';
 
 const WHAT_IT_TAKES =
@@ -28,9 +28,9 @@ export async function detectSec11(ctx: ScanContext, signal: AbortSignal): Promis
     const pqc = scan.findings.filter((f) => f.severity === 'pqc');
     const counted = vulnerable.filter((f) => !DISCOUNTED.has(f.path_class));
     const core = counted.filter((f) => f.path_class === 'core');
-    const ordered = coreFirst([...vulnerable, ...opaque]);
+    const ordered = severityFirst([...vulnerable, ...opaque]);
     const byAlgorithm = algorithmTally(vulnerable);
-    const hybridKex = pqc.some((f) => /MLKEM|ML-KEM|sntrup|PQC-library/i.test(f.algorithm));
+    const hybridKex = pqc.some((f) => /MLKEM|ML-KEM|sntrup|X-Wing|PQC-library/i.test(f.algorithm));
 
     const facts = {
       sec11: {
@@ -45,6 +45,7 @@ export async function detectSec11(ctx: ScanContext, signal: AbortSignal): Promis
         by_algorithm: byAlgorithm,
         pqc_adoption: coreFirst(pqc).slice(0, 50).map((f) => ({ algorithm: f.algorithm, kind: f.kind, file: f.file, line: f.line, path_class: f.path_class })),
         hybrid_kex: hybridKex,
+        hybrid_components: pqc.filter((f) => f.kind === 'hybrid-component').length,
         key_material_opaque: opaque.length,
         rule_pack_version: RULE_PACK_VERSION,
         files_scanned: scan.files_scanned,

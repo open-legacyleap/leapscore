@@ -7,10 +7,26 @@ import { liftHint } from '../limits';
 export const NOT_EXAMINED = ['runtime TLS negotiation', 'CDN/HSM-terminated crypto', 'compiled binaries'] as const;
 export const NOT_EXAMINED_SHORT = 'not examined: runtime TLS, HSM/CDN, binaries';
 
-/** Core-classified findings first, then by file and line (evidence ordering, D8). */
+const SEVERITY_RANK: Record<string, number> = { red: 0, yellow: 1, quantum: 2, pqc: 3, info: 4 };
+const classRank = (c: string) => (c === 'core' ? 0 : c === 'non-core' ? 1 : 2);
+
+/** Core-classified findings first, then by file and line (SEC-11/13 evidence ordering). */
 export function coreFirst<T extends Pick<CryptoFinding, 'path_class' | 'file' | 'line'>>(fs: T[]): T[] {
-  const rank = (c: string) => (c === 'core' ? 0 : c === 'non-core' ? 1 : 2);
-  return [...fs].sort((a, b) => rank(a.path_class) - rank(b.path_class) || a.file.localeCompare(b.file) || a.line - b.line);
+  return [...fs].sort((a, b) => classRank(a.path_class) - classRank(b.path_class) || a.file.localeCompare(b.file) || a.line - b.line);
+}
+
+/** Severity-first comparator (improve-crypto-rule-accuracy D1): severity (red, yellow, quantum, pqc, info),
+ * then path class (core, non-core, discounted), then file and line. */
+export function bySeverityThenClass<T extends Pick<CryptoFinding, 'severity' | 'path_class' | 'file' | 'line'>>(a: T, b: T): number {
+  return (SEVERITY_RANK[a.severity] ?? 9) - (SEVERITY_RANK[b.severity] ?? 9)
+    || classRank(a.path_class) - classRank(b.path_class)
+    || a.file.localeCompare(b.file)
+    || a.line - b.line;
+}
+
+/** Findings ordered by {@link bySeverityThenClass}. */
+export function severityFirst<T extends Pick<CryptoFinding, 'severity' | 'path_class' | 'file' | 'line'>>(fs: T[]): T[] {
+  return [...fs].sort(bySeverityThenClass);
 }
 
 /** `RSA×14 ECDH×3` — counts by algorithm, descending then by name. */

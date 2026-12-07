@@ -264,8 +264,10 @@ export type PqcResolution = { ecosystem: string; package: string; version: strin
 export function lookupPqc(ecosystem: string, pkg: string): PqcEntry | null {
   const doc = pqcJson as unknown as PqcDoc;
   const eco = normalizeEcosystem(ecosystem);
-  const key = pkg.trim().toLowerCase();
-  return doc.entries.find((e) => normalizeEcosystem(e.ecosystem) === eco && e.package.toLowerCase() === key) ?? null;
+  // PyPI names compare under PEP 503 normalisation (`PyJWT` = `pyjwt`; runs of `-_.` are one `-`).
+  const norm = (name: string) => (eco === 'py' ? name.trim().toLowerCase().replace(/[-_.]+/g, '-') : name.trim().toLowerCase());
+  const key = norm(pkg);
+  return doc.entries.find((e) => normalizeEcosystem(e.ecosystem) === eco && norm(e.package) === key) ?? null;
 }
 
 /** Resolve a (library, locked version) against the PQC snapshot. Pure, offline. */

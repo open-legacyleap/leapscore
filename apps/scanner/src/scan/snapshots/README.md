@@ -40,3 +40,11 @@ so `generated_at` never affects the fingerprint.
 A lookup miss returns `null`/`[]`. Detectors MUST then report the row `unknown`
 with a what-it-takes note (the snapshot refresh hint in `snapshots.ts`) — never a
 permissive default such as "in support" or "clean".
+
+## PQC snapshot rows added for crypto-rule accuracy
+
+`golang.org/x/crypto` (0.39.0, the first tag exporting `ssh.KeyExchangeMLKEM768X25519`),
+`System.IdentityModel.Tokens.Jwt` (8.19.0, ML-DSA), and `io.jsonwebtoken:jjwt`,
+`jjwt-api`, `com.auth0:java-jwt` and `PyJWT` (no PQC release, `pqc_min_version: null`,
+resolving to `none`). Each row cites its upstream record and was checked on 2026-12-06.
+Adding the rows moved the `pqc-2026.12-…` version id, so `score_fingerprint` changes.

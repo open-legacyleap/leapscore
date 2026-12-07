@@ -58,7 +58,7 @@ The verify-effort tag is defined once in §1 and applies to this remediation pat
 1. Walk the tree in canonical order (shared walk, cached for SEC-12/SEC-13). Skip binaries and lockfiles. Read core paths first, then non-core, then discounted paths, within the pooled per-detector byte caps of the requested crypto detectors; a cap hit sets `truncated`, and `truncated_counted` when a core/non-core file went unread.
 2. For each text file, skip comment-only lines for known languages and apply the `call-site`, `import`, `jwt-alg`, `tls-config`, `ssh-config`, `iac-key-spec`, and `pqc-use` rules.
 3. For `.pem`, `.crt`, `.cer`, `.der` files, read the SubjectPublicKeyInfo algorithm OID and key size (RSA modulus bits, EC named curve). Private-key PEM blocks yield an algorithm-only `key-material` finding. Keystores (`.jks`, `.p12`, `.pfx`) are recorded as `key-material: opaque` with no parse attempt. No key bytes are retained.
-4. A configuration line that lists a hybrid or PQC group is a PQC adoption and its classical groups on that line are not counted as vulnerable.
+4. A line that lists a hybrid or PQC group — in **any** file family (TLS/SSH config, compose and environment files, IaC, source) — is a PQC adoption, and the classical groups or curves on that same line are not counted (no SEC-11 group finding, and no SEC-12 P-256 finding). In a source file that names a recognised hybrid construction (`X25519MLKEM768`, `mlkem768x25519`, `x25519mlkem768`, `X-Wing`, `Kyber768X25519`, `sntrup761x25519`, `SecP256r1MLKEM768`), key-exchange findings (X25519, X448, ECDH) are recorded as `pqc` / `hybrid-component` with the classical algorithm retained: they count toward `pqc_adoption` and `hybrid_components`, not toward `vulnerable_*`. The credit is file-level, because the identifier and the X25519 call usually sit on different lines. Signature algorithms (RSA, ECDSA, Ed25519, DSA) are never exempted, and a file that uses ML-KEM without a hybrid identifier keeps its X25519 findings.
 5. Classify every finding: `core`, `non-core`, `test`, `fixture`, `vendored`, `example` (path and name signals; see §10 Scope/overlaps).
 
 Preconditions: tree enumerated. No target code is executed.
@@ -74,7 +74,8 @@ Preconditions: tree enumerated. No target code is executed.
   "by_algorithm": {"RSA": 14, "ECDH": 3},
   "pqc_adoption": [{"algorithm": "X25519MLKEM768", "kind": "tls-config", "file": "deploy/nginx.conf", "line": 12, "path_class": "non-core"}],
   "hybrid_kex": true,
-  "rule_pack_version": "1.0",
+  "hybrid_components": 2,
+  "rule_pack_version": "1.1",
   "files_scanned": 412,
   "not_examined": ["runtime TLS negotiation", "CDN/HSM-terminated crypto", "compiled binaries"]}}
 ```
@@ -129,4 +130,4 @@ A report row emits the indicator name, lifecycle status, score/verdict when grad
 
 ### Scope/overlaps
 
-Classical-only asymmetric algorithms (quantum exposure). Classically broken primitives and CNSA 2.0 strength gaps are SEC-12; migration effort, library PQC paths, and CBOM presence are SEC-13; private-key exposure as a credential leak is SEC-02 (G1). Core classification narrows the global rule to path and name signals (`auth`, `login`, `session`, `token`, `jwt`, `oauth`, `crypto`, `security`, `payment`, `billing`, `pii`, `user`, `account`, `identity`); `test`/`fixture`/`example`/`vendored` paths are listed but discounted.
+Classical-only asymmetric algorithms (quantum exposure). Classically broken primitives and CNSA 2.0 strength gaps are SEC-12; migration effort, library PQC paths, and CBOM presence are SEC-13; private-key exposure as a credential leak is SEC-02 (G1). Core classification narrows the global rule to path and name signals (`auth`, `login`, `session`, `token`, `jwt`, `oauth`, `crypto`, `security`, `payment`, `billing`, `pii`, `user`, `account`, `identity`); `security`, `auth`, `crypto`, or `password` at the *end* of a compound lowercase file or directory stem (`insecurity`, `appsecurity`) is also a core signal; `keys?` and `users?` are deliberately not narrowed to whole segments, because that would demote genuine account and key-handling files such as `users_controller.rb`. `test`/`fixture`/`example`/`vendored` paths are listed but discounted.
