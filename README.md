@@ -23,6 +23,34 @@ The local scan reads `.` and writes `report.json`, `report.html`, and `report.md
 zero-socket mode: detectors use the vendored snapshots and any attempted network access
 aborts the scan.
 
+### Coverage limits
+
+A scan reads the whole target by default (`--limits relaxed`): no aggregate read budget,
+no per-module file or commit caps, and a 30-minute run killer. Large repositories take
+longer instead of sealing rows as `unknown` because a budget ran out. Per-file safety caps
+(large, generated, and minified files) and path filters (`node_modules/`, build output,
+lockfiles) apply in every profile.
+
+| Profile | Use | Behaviour |
+|---|---|---|
+| `relaxed` (default) | local and CI scans | no aggregate coverage budgets; 30 min killer |
+| `bounded` | time-boxed CI, shared services | fixed budgets (4 MB detector reads, 500-file sample, depth 12, ...); 240 s killer |
+
+```bash
+npx leapscore-scan . --out leapscore-report --limits bounded
+npx leapscore-scan . --out leapscore-report --limits bounded --limit read-budget=64MB
+LEAPSCORE_LIMITS=bounded,test-files=200 npx leapscore-scan . --out leapscore-report
+```
+
+`--limit <name>=<value>` overrides one limit on top of the profile (repeatable):
+`read-budget`, `identity-budget`, `clone-budget` (sizes), `sample-files`, `tree-depth`,
+`secrets-files`, `secrets-commits`, `source-files`, `test-files`, `churn-commits` (counts),
+`killer` (duration); `unlimited` lifts a size or count. Precedence: flag, then
+`LEAPSCORE_LIMITS`, then the default. A non-`bounded` run records `meta.limits` and the
+limits join the score fingerprint; a baseline diff across different limits classifies
+budget-dependent rows as coverage changes, so a ratchet never trips on them. The hosted
+scanner service runs `bounded` unless its operator sets `LEAPSCORE_LIMITS`.
+
 The same artifact has two secondary forms — both run the identical bundle:
 
 ```bash
@@ -64,7 +92,9 @@ jobs:
   `fail_under: <0-100>`; they are mutually exclusive. Either gate exits `3` while still
   writing all three report files.
 - Inputs: `path`, `fail_under`, `fail_under_band`, `strict`, `out_dir`, `engine_ref`,
-  `baseline`, `ratchet`, `badge`.
+  `baseline`, `ratchet`, `badge`, `limits`.
+- Set `limits: bounded` to time-box a CI scan (240 s killer, fixed read budgets); the default
+  reads the whole tree. See [Coverage limits](#coverage-limits).
 - Pin `@v1` (the moving major tag) for automatic compatible updates, `@v1.0.0` (an immutable
   release tag) for a fixed version, or a commit SHA for the strictest pin. No moving minor
   tag is published; use the exact `vX.Y.Z` tag when you want minor-level stability.

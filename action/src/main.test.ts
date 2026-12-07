@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { existsSync, mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { buildScanArgs, handleExitCode, readScore, readInputs, resolveScannerCli, run, ratchetFlag, ratchetTolerance, readDelta } from './main.js';
+import { buildScanArgs, handleExitCode, readScore, readInputs, resolveScannerCli, run, ratchetFlag, ratchetTolerance, readDelta, limitsFlags } from './main.js';
 import { main as scanMain } from '../../apps/scanner/bin/scan';
 import { headlineFromRows } from '../../apps/scanner/src/scan/diff';
 import { tierForScore, type RowStatus } from '@leapscore/contracts';
@@ -435,5 +435,37 @@ describe('6.4 workflow artifacts are uploaded in every outcome', () => {
     assert.match(yml, /uses: actions\/upload-artifact@v\d+/);
     assert.match(yml, /upload-artifact@v\d+[\s\S]*?if: always\(\)/);
     assert.match(yml, /path: leapscore-report\//);
+  });
+});
+
+describe('limits input (scan-limits)', () => {
+  it('reads the input and maps a profile plus overrides onto CLI flags', () => {
+    assert.equal(readInputs((name) => (name === 'limits' ? 'bounded' : '')).limits, 'bounded');
+    assert.equal(readInputs(() => '').limits, undefined);
+    assert.deepEqual(limitsFlags('bounded, read-budget=64MB,tree-depth=unlimited'), [
+      '--limits', 'bounded', '--limit', 'read-budget=64MB', '--limit', 'tree-depth=unlimited',
+    ]);
+    assert.deepEqual(limitsFlags(''), []);
+    assert.deepEqual(limitsFlags(undefined), []);
+  });
+  it('passes the flags into the scan argv, and none when unset', () => {
+    const set = buildScanArgs({ path: '.', strict: false, outDir: 'out', limits: 'bounded' }, 'scan.ts').args;
+    assert.equal(set[set.indexOf('--limits') + 1], 'bounded');
+    const unset = buildScanArgs({ path: '.', strict: false, outDir: 'out' }, 'scan.ts').args;
+    assert.ok(!unset.includes('--limits') && !unset.includes('--limit'));
+  });
+  it('the CLI seals what the Action passed through', async () => {
+    const target = mkdtempSync(join(tmpdir(), 'leapscore-action-limits-'));
+    const out = join(mkdtempSync(join(tmpdir(), 'leapscore-action-limits-out-')), 'out');
+    try {
+      writeFileSync(join(target, 'package.json'), JSON.stringify({ name: 'fixture', version: '1.0.0' }));
+      const { args } = buildScanArgs({ path: target, strict: true, outDir: out, limits: 'bounded,test-files=100' }, 'scan.ts');
+      const code = await scanMain(args.slice(1), { env: { LEAPSCORE_SHA: 'fixedsha' }, stdout: () => {}, stderr: () => {} });
+      assert.equal(code, 0);
+      const meta = JSON.parse(readFileSync(join(out, 'report.json'), 'utf8')).meta;
+      assert.deepEqual(meta.limits, { profile: 'bounded', overrides: { 'test-files': 100 } });
+    } finally {
+      rmSync(target, { recursive: true, force: true });
+    }
   });
 });

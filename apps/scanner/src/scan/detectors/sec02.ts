@@ -1,5 +1,6 @@
 import type { ScanContext, RawFact } from '../detector';
-import { ghErrorKind, filePointer, basisPointer, measuredFact, unknownFact } from './common';
+import { ghErrorKind, filePointer, basisPointer, measuredFact, unknownFact, countLimitPointer } from './common';
+import { liftHint, limitsOf } from '../limits';
 import { scanSecrets } from '../secrets';
 
 const WHAT_IT_TAKES =
@@ -36,9 +37,10 @@ export async function detectSec02(ctx: ScanContext, signal: AbortSignal): Promis
     const pointers = [
       ...scan.tree_findings.slice(0, 6).map((f) => filePointer(f.file, `rule ${f.rule} at line ${f.line} (unverified)`)),
       scan.history_scanned
-        ? basisPointer('git', `git log -p --all over bounded history; history_scanned_full=${scan.history_scanned_full}`)
+        ? basisPointer('git', `git log -p --all over ${Number.isFinite(limitsOf(ctx).secretsCommits) ? 'bounded' : 'full'} history; history_scanned_full=${scan.history_scanned_full}${scan.history_scanned_full ? '' : `; ${liftHint('secrets-commits')}`}`)
         : basisPointer('scan', 'no git history available — history-only findings not scanned (disclosed, never assumed clean)'),
     ];
+    if (scan.truncated) pointers.push(countLimitPointer('secret-scan files', scan.files_scanned, undefined, 'secrets-files'));
     return measuredFact({
       detectorId: 'SEC-02',
       producer: 'secret-rules',

@@ -693,7 +693,7 @@ export function scoreMvp(facts: FactRecord[], opts: { archetype?: string; planeI
     const status = measurementStatus === 'estimated' ? ('estimated' as const) : ('measured' as const);
     const reason = reasonFn ? reasonFn(score, flat) : `${name} — evidence via ${f.provenance.tool} — score ${score}.`;
     const remediation = lookupRemediation(id);
-    extraRows.push({ id, name, category_id: cat, status, score, reason, evidence: { tool: f.provenance.tool, tool_version: f.provenance.version, pointers: f.evidencePointers as unknown as [], facts: flat }, effort, remediation } as unknown as ReturnType<typeof phase1Rows>[number]);
+    extraRows.push({ id, name, category_id: cat, status, score, reason, evidence: { tool: f.provenance.tool, tool_version: f.provenance.version, pointers: f.evidencePointers as unknown as [], facts: flat, ...(f.truncated ? { truncated: true } : {}) }, effort, remediation } as unknown as ReturnType<typeof phase1Rows>[number]);
   }
   // Data-dependent N/A (detector-honesty D6): ECOS-08 with zero detected
   // frameworks has no support surface to grade (spec `na_when`). Every other

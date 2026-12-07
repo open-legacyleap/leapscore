@@ -2090,6 +2090,205 @@ __name(isReadBudgetError, "isReadBudgetError");
 
 // ../../src/scan/tree.ts
 import { join } from "node:path";
+
+// ../../src/scan/limits.ts
+var LIMITS_PROFILES = ["relaxed", "bounded"];
+var LIMIT_KEYS = {
+  "read-budget": { field: "readBudget", kind: "bytes" },
+  "identity-budget": { field: "identityBudget", kind: "bytes" },
+  "clone-budget": { field: "cloneBudget", kind: "bytes" },
+  "sample-files": { field: "sampleFiles", kind: "count" },
+  "tree-depth": { field: "treeDepth", kind: "count" },
+  "secrets-files": { field: "secretsFiles", kind: "count" },
+  "secrets-commits": { field: "secretsCommits", kind: "count" },
+  "source-files": { field: "sourceFiles", kind: "count" },
+  "test-files": { field: "testFiles", kind: "count" },
+  "churn-commits": { field: "churnCommits", kind: "count" },
+  killer: { field: "killerMs", kind: "duration" }
+};
+var NOT_COVERAGE_LIMITS = /* @__PURE__ */ new Set([
+  "max-file-bytes",
+  "large-file",
+  "file-bytes",
+  "text-bytes",
+  "line-length",
+  "long-lines",
+  "pem-blocks",
+  "key-material",
+  "skip-dirs",
+  "skip-files",
+  "per-file"
+]);
+var MB = 1024 * 1024;
+var BOUNDED_VALUES = Object.freeze({
+  readBudget: 4 * MB,
+  identityBudget: 2 * MB,
+  cloneBudget: 4 * MB,
+  sampleFiles: 500,
+  treeDepth: 12,
+  secretsFiles: 600,
+  secretsCommits: 200,
+  sourceFiles: 400,
+  testFiles: 80,
+  churnCommits: 4e3,
+  killerMs: 24e4
+});
+var RELAXED_VALUES = Object.freeze({
+  readBudget: Infinity,
+  identityBudget: Infinity,
+  cloneBudget: Infinity,
+  sampleFiles: Infinity,
+  treeDepth: Infinity,
+  secretsFiles: Infinity,
+  secretsCommits: Infinity,
+  sourceFiles: Infinity,
+  testFiles: Infinity,
+  churnCommits: Infinity,
+  killerMs: 30 * 6e4
+});
+var PROFILE_VALUES = {
+  bounded: BOUNDED_VALUES,
+  relaxed: RELAXED_VALUES
+};
+function makeScanLimits(profile, overrides = {}) {
+  const values = { ...PROFILE_VALUES[profile] };
+  const sorted = {};
+  for (const key of Object.keys(overrides).sort()) {
+    const v = overrides[key];
+    if (v === void 0) continue;
+    values[LIMIT_KEYS[key].field] = v;
+    sorted[key] = v;
+  }
+  return Object.freeze({ ...values, profile, overrides: Object.freeze(sorted) });
+}
+__name(makeScanLimits, "makeScanLimits");
+var BOUNDED = makeScanLimits("bounded");
+var RELAXED = makeScanLimits("relaxed");
+function limitsOf(ctx) {
+  return ctx?.limits ?? BOUNDED;
+}
+__name(limitsOf, "limitsOf");
+var LimitsUsageError = class extends Error {
+  static {
+    __name(this, "LimitsUsageError");
+  }
+  constructor(message) {
+    super(message);
+    this.name = "LimitsUsageError";
+  }
+};
+var VALID_KEYS_HINT = `valid limits: ${Object.keys(LIMIT_KEYS).join(", ")}`;
+function isUnlimited(raw) {
+  const s = raw.trim().toLowerCase();
+  return s === "unlimited" || s === "none" || s === "inf";
+}
+__name(isUnlimited, "isUnlimited");
+var BYTE_UNITS = { "": 1, b: 1, k: 1024, kb: 1024, m: MB, mb: MB, g: 1024 * MB, gb: 1024 * MB };
+var DURATION_UNITS = { "": 1, ms: 1, s: 1e3, m: 6e4, min: 6e4, h: 36e5 };
+function parseLimitValue(key, raw) {
+  const kind = LIMIT_KEYS[key].kind;
+  if (isUnlimited(raw)) {
+    if (kind === "duration") throw new LimitsUsageError(`--limit ${key}: the killer cannot be unlimited; give a duration such as 30m`);
+    return Infinity;
+  }
+  const m = /^\s*(\d+(?:\.\d+)?)\s*([a-z]*)\s*$/i.exec(raw);
+  const units = kind === "bytes" ? BYTE_UNITS : kind === "duration" ? DURATION_UNITS : { "": 1 };
+  const unit = m?.[2]?.toLowerCase() ?? "";
+  if (!m || !(unit in units)) {
+    const want = kind === "bytes" ? "a size such as 64MB" : kind === "duration" ? "a duration such as 30m" : "a whole number";
+    throw new LimitsUsageError(`--limit ${key}=${raw}: expected ${want} or "unlimited"`);
+  }
+  if (kind === "count" && !Number.isInteger(Number(m[1]))) {
+    throw new LimitsUsageError(`--limit ${key}=${raw}: expected a whole number or "unlimited"`);
+  }
+  const n = Math.round(Number(m[1]) * units[unit]);
+  if (!Number.isFinite(n) || n <= 0) throw new LimitsUsageError(`--limit ${key}=${raw}: value must be positive`);
+  return n;
+}
+__name(parseLimitValue, "parseLimitValue");
+function parseLimitOverrides(pairs) {
+  const out = {};
+  for (const pair of pairs) {
+    const eq = pair.indexOf("=");
+    if (eq <= 0) throw new LimitsUsageError(`--limit ${pair}: expected <name>=<value>; ${VALID_KEYS_HINT}`);
+    const name = pair.slice(0, eq).trim();
+    const value = pair.slice(eq + 1);
+    if (NOT_COVERAGE_LIMITS.has(name)) {
+      throw new LimitsUsageError(`--limit ${name}: per-file safety caps and relevance filters are not coverage limits and cannot be overridden; ${VALID_KEYS_HINT}`);
+    }
+    if (!(name in LIMIT_KEYS)) throw new LimitsUsageError(`--limit ${name}: unknown limit; ${VALID_KEYS_HINT}`);
+    out[name] = parseLimitValue(name, value);
+  }
+  return out;
+}
+__name(parseLimitOverrides, "parseLimitOverrides");
+function parseProfile(raw) {
+  const p = raw.trim().toLowerCase();
+  if (LIMITS_PROFILES.includes(p)) return p;
+  throw new LimitsUsageError(`--limits ${raw}: unknown profile; valid profiles: ${LIMITS_PROFILES.join(", ")}`);
+}
+__name(parseProfile, "parseProfile");
+function parseLimitsEnv(raw) {
+  if (raw == null || raw.trim() === "") return { overrides: [] };
+  const parts = raw.split(",").map((s) => s.trim()).filter(Boolean);
+  let profile;
+  const overrides = [];
+  for (const part of parts) {
+    if (part.includes("=")) overrides.push(part);
+    else if (profile === void 0) profile = parseProfile(part);
+    else throw new LimitsUsageError(`LEAPSCORE_LIMITS: more than one profile given (${raw})`);
+  }
+  return { profile, overrides };
+}
+__name(parseLimitsEnv, "parseLimitsEnv");
+function defaultProfileFor(entryPoint) {
+  return entryPoint === "hosted" ? "bounded" : "relaxed";
+}
+__name(defaultProfileFor, "defaultProfileFor");
+function resolveScanLimits(input2) {
+  const env = input2.env ?? {};
+  const fromEnv = parseLimitsEnv(env.LEAPSCORE_LIMITS);
+  const profile = input2.flag != null ? parseProfile(input2.flag) : fromEnv.profile ?? defaultProfileFor(input2.entryPoint);
+  const overrides = { ...parseLimitOverrides(fromEnv.overrides), ...parseLimitOverrides(input2.overrides ?? []) };
+  const killerEnv = env.LEAPSCORE_KILLER_MS;
+  if (killerEnv != null && killerEnv !== "") {
+    const n = Number(killerEnv);
+    if (Number.isFinite(n) && n > 0) overrides.killer = n;
+  }
+  return makeScanLimits(profile, overrides);
+}
+__name(resolveScanLimits, "resolveScanLimits");
+function resultOverrides(limits) {
+  return Object.entries(limits.overrides).filter(([k]) => k !== "killer");
+}
+__name(resultOverrides, "resultOverrides");
+function isPlainBounded(limits) {
+  return limits == null || limits.profile === "bounded" && resultOverrides(limits).length === 0;
+}
+__name(isPlainBounded, "isPlainBounded");
+function canonicalLimits(limits) {
+  const parts = [limits.profile];
+  for (const [k, v] of resultOverrides(limits)) parts.push(`${k}=${v === Infinity ? "unlimited" : v}`);
+  return parts.join(",");
+}
+__name(canonicalLimits, "canonicalLimits");
+function limitsMeta(limits) {
+  const overrides = {};
+  for (const [k, v] of resultOverrides(limits)) overrides[k] = v === Infinity ? "unlimited" : v;
+  return { profile: limits.profile, overrides };
+}
+__name(limitsMeta, "limitsMeta");
+function describeLimits(limits) {
+  const o = Object.entries(limits.overrides).map(([k, v]) => `${k}=${v === Infinity ? "unlimited" : v}`);
+  return `Limits \u2014 ${limits.profile}${o.length ? ` (${o.join(", ")})` : ""}`;
+}
+__name(describeLimits, "describeLimits");
+function liftHint(key) {
+  return `re-run with --limits relaxed, or raise it with --limit ${key}=<value>`;
+}
+__name(liftHint, "liftHint");
+
+// ../../src/scan/tree.ts
 var SKIP_DIRS = /* @__PURE__ */ new Set([
   "node_modules",
   "dist",
@@ -2106,6 +2305,10 @@ var SKIP_DIRS = /* @__PURE__ */ new Set([
   "__history",
   "__recovery"
 ]);
+function walkContextTree(ctx) {
+  return walkSortedTree(ctx.clonePath, { maxDepth: limitsOf(ctx).treeDepth });
+}
+__name(walkContextTree, "walkContextTree");
 async function walkSortedTree(root, opts = {}) {
   const maxDepth = opts.maxDepth ?? 12;
   const out = [];
@@ -2411,9 +2614,14 @@ function measuredFact(opts) {
 }
 __name(measuredFact, "measuredFact");
 function readBudgetNote(read, total, surface) {
-  return `reads hit the per-detector read budget after ${read} of ${total} ${surface} \u2014 the read surface is incomplete, so this row is unknown rather than graded over it; scan a narrower sub-tree (or raise the scan read budget) to measure it`;
+  return `reads hit the per-detector read budget after ${read} of ${total} ${surface} \u2014 the read surface is incomplete, so this row is unknown rather than graded over it; scan a narrower sub-tree, or ${liftHint("read-budget")}, to measure it`;
 }
 __name(readBudgetNote, "readBudgetNote");
+function countLimitPointer(surface, read, total, key) {
+  const of = total != null ? ` of ${total}` : "";
+  return basisPointer("limits", `${surface}: read ${read}${of} before the ${key} limit; ${liftHint(key)}`);
+}
+__name(countLimitPointer, "countLimitPointer");
 function unknownFact(detectorId, producer, started, whatItTakes, opts = {}) {
   return {
     detectorId,
@@ -3202,7 +3410,7 @@ async function scanStackCensus(ctx, signal, opts = {}) {
     paths = opts.paths.filter((p) => !p.endsWith("/"));
   } else {
     try {
-      const walk = await walkSortedTree(ctx.clonePath);
+      const walk = await walkContextTree(ctx);
       paths = walk.paths.filter((p) => !p.endsWith("/"));
     } catch {
       truncated = true;
@@ -3270,6 +3478,16 @@ function identityValueLabel(item) {
   return item.status === "estimated" ? `~${text}` : text;
 }
 __name(identityValueLabel, "identityValueLabel");
+function effectiveLimits(meta) {
+  return meta?.limits ?? { profile: "bounded", overrides: {} };
+}
+__name(effectiveLimits, "effectiveLimits");
+function limitsKey(limits) {
+  const parts = [limits.profile];
+  for (const k of Object.keys(limits.overrides).sort()) parts.push(`${k}=${limits.overrides[k]}`);
+  return parts.join(",");
+}
+__name(limitsKey, "limitsKey");
 function normalizeRepoForSlug(raw) {
   if (!raw) return "django/django";
   const cleaned = raw.trim().replace(/^https?:\/\//, "").replace(/^github\.com\//i, "").replace(/\.git$/i, "");
@@ -6225,7 +6443,7 @@ async function extractPins(ctx, signal, pinReads) {
   } catch {
   }
   try {
-    const walk = await walkSortedTree(ctx.clonePath);
+    const walk = await walkContextTree(ctx);
     const dockerfiles = walk.paths.filter((p) => !p.endsWith("/") && /(^|\/)Dockerfile(\.[\w.-]+)?$/.test(p)).sort().slice(0, 5);
     for (const df of dockerfiles) {
       const text = await read(df);
@@ -7068,7 +7286,6 @@ __name(detectEcos02, "detectEcos02");
 
 // ../../src/scan/sourcefiles.ts
 var SOURCE_EXT = /\.(m|c)?[jt]sx?$|\.py$|\.go$|\.java$|\.rb$|\.php$|\.rs$|\.kt$|\.scala$|\.cs$|\.vb$/;
-var MAX_SOURCE_FILES = 400;
 var MAX_BYTES_PER_FILE = 256 * 1024;
 var FACADE_DIR = /(^|\/)(adapters?|ports?|facade|gateways?|clients?|infra|infrastructure)(\/|$)/i;
 async function readText2(ctx, path, max = MAX_BYTES_PER_FILE) {
@@ -7130,7 +7347,7 @@ __name(matchesDependency, "matchesDependency");
 async function scanSourceImports(ctx, signal) {
   let paths = [];
   try {
-    const walk = await walkSortedTree(ctx.clonePath);
+    const walk = await walkContextTree(ctx);
     paths = walk.paths.filter((p) => !p.endsWith("/"));
   } catch {
     paths = [];
@@ -7146,7 +7363,7 @@ async function scanSourceImports(ctx, signal) {
       truncated = true;
       break;
     }
-    if (filesScanned >= MAX_SOURCE_FILES) {
+    if (filesScanned >= limitsOf(ctx).sourceFiles) {
       truncated = true;
       break;
     }
@@ -7199,7 +7416,7 @@ __name(cachedSourceImports, "cachedSourceImports");
 async function readWorkflows(ctx, signal) {
   let paths = [];
   try {
-    const walk = await walkSortedTree(ctx.clonePath);
+    const walk = await walkContextTree(ctx);
     paths = walk.paths.filter((p) => !p.endsWith("/"));
   } catch {
     paths = [];
@@ -7298,6 +7515,7 @@ async function detectEcos03(ctx, signal) {
       ...scan.lockfiles.map((l) => filePointer(l.path, `${l.packages} lockfile package entries resolved against the package-metadata table`)).slice(0, 3),
       basisPointer("eol-snapshot", `last-release metadata from snapshot ${snapshotVersions()["eol-snapshot"]}`)
     ];
+    if (imports.filesScanned < imports.sourceFiles) pointers.push(countLimitPointer("source files (import graph)", imports.filesScanned, imports.sourceFiles, "source-files"));
     if (resolvable === 0) {
       return unknownFact(
         "ECOS-03",
@@ -7369,7 +7587,7 @@ async function detectEcos05(ctx, signal) {
     copyleftStrong.sort((a, b) => a.name.localeCompare(b.name));
     let paths = [];
     try {
-      paths = (await walkSortedTree(ctx.clonePath)).paths.filter((p) => !p.endsWith("/"));
+      paths = (await walkContextTree(ctx)).paths.filter((p) => !p.endsWith("/"));
     } catch {
       paths = [];
     }
@@ -7487,6 +7705,10 @@ function bump(m, k) {
   m.set(k, (m.get(k) ?? 0) + 1);
 }
 __name(bump, "bump");
+function maxCountArg(maxCommits) {
+  return Number.isFinite(maxCommits) ? [`--max-count=${maxCommits}`] : [];
+}
+__name(maxCountArg, "maxCountArg");
 async function gitChurn(root, opts = {}) {
   const windowDays = opts.sinceDays ?? 365;
   const maxCommits = opts.maxCommits ?? 4e3;
@@ -7494,7 +7716,7 @@ async function gitChurn(root, opts = {}) {
   const sinceIso = new Date(nowMs - windowDays * 864e5).toISOString();
   const r = await runGit(
     root,
-    ["log", `--since=${sinceIso}`, `--max-count=${maxCommits}`, "--name-only", "--pretty=format:%ct%s"],
+    ["log", `--since=${sinceIso}`, ...maxCountArg(maxCommits), "--name-only", "--pretty=format:%ct%s"],
     opts
   );
   if (!r) return null;
@@ -7559,7 +7781,7 @@ async function gitCommitCount(root, opts = {}) {
 __name(gitCommitCount, "gitCommitCount");
 async function gitLogPatch(root, opts = {}) {
   const maxCommits = opts.maxCommits ?? 200;
-  const r = await runGit(root, ["log", "-p", "--all", "--no-merges", `--max-count=${maxCommits}`, "--format=%H"], opts);
+  const r = await runGit(root, ["log", "-p", "--all", "--no-merges", ...maxCountArg(maxCommits), "--format=%H"], opts);
   if (!r) return null;
   const commits = (r.stdout.match(/^\u0001[0-9a-f]{4,40}$/gm) ?? []).length;
   return { patch: r.stdout, commits, truncated: commits >= maxCommits };
@@ -7711,6 +7933,7 @@ async function detectSec01(ctx, signal) {
       }
     };
     const measurement = uncovered.length > 0 ? { status: "estimated", confidence: "low", scopeLimited: true } : imports.truncated ? { status: "measured", confidence: "low", scopeLimited: true } : { status: "measured", confidence: "medium" };
+    if (imports.filesScanned < imports.sourceFiles) pointers.push(countLimitPointer("source files (import graph)", imports.filesScanned, imports.sourceFiles, "source-files"));
     return measuredFact({
       detectorId: "SEC-01",
       producer: "advisory-snapshot",
@@ -7749,7 +7972,6 @@ var SECRET_RULES = [
   { id: "generic-secret-assignment", description: "Assigned secret/password/token literal", re: /(?:\bpassword|\bpasswd|\bsecret|\bapi[_-]?key|\baccess[_-]?token|\bauth[_-]?token)\b\s*[:=]\s*['"][^'"\s]{8,}['"]/i }
 ];
 var PLACEHOLDER = /\$\{|\$\(|process\.env|os\.environ|getenv|xxxx|changeme|example|placeholder|your[_-]?|dummy|redacted|<[^>]+>|\.\.\.|test[_-]?secret/i;
-var MAX_FILES = 600;
 var MAX_BYTES_PER_FILE2 = 256 * 1024;
 function lineMatches(line) {
   const ids = [];
@@ -7774,9 +7996,10 @@ async function readText3(ctx, path) {
 __name(readText3, "readText");
 async function scanSecrets(ctx, signal) {
   const rulesApplied = SECRET_RULES.map((r) => r.id);
+  const limits = limitsOf(ctx);
   let paths = [];
   try {
-    const walk = await walkSortedTree(ctx.clonePath);
+    const walk = await walkContextTree(ctx);
     paths = walk.paths.filter((p) => !p.endsWith("/"));
   } catch {
     paths = [];
@@ -7791,7 +8014,7 @@ async function scanSecrets(ctx, signal) {
       truncated = true;
       break;
     }
-    if (filesScanned >= MAX_FILES) {
+    if (filesScanned >= limits.secretsFiles) {
       truncated = true;
       break;
     }
@@ -7806,7 +8029,11 @@ async function scanSecrets(ctx, signal) {
     }
   }
   treeFindings.sort((a, b) => a.file.localeCompare(b.file) || a.line - b.line || a.rule.localeCompare(b.rule));
-  const patch = await gitLogPatch(ctx.clonePath, { maxCommits: 200, signal });
+  let patch = await gitLogPatch(ctx.clonePath, { maxCommits: limits.secretsCommits, signal });
+  if (patch == null && limits.secretsCommits > BOUNDED_VALUES.secretsCommits && !signal?.aborted) {
+    const fallback = await gitLogPatch(ctx.clonePath, { maxCommits: BOUNDED_VALUES.secretsCommits, signal });
+    if (fallback) patch = { ...fallback, truncated: true };
+  }
   const historyScanned = patch != null;
   const historyScannedFull = patch != null && !patch.truncated;
   const historyOnly = [];
@@ -7872,8 +8099,9 @@ async function detectSec02(ctx, signal) {
     };
     const pointers = [
       ...scan.tree_findings.slice(0, 6).map((f) => filePointer(f.file, `rule ${f.rule} at line ${f.line} (unverified)`)),
-      scan.history_scanned ? basisPointer("git", `git log -p --all over bounded history; history_scanned_full=${scan.history_scanned_full}`) : basisPointer("scan", "no git history available \u2014 history-only findings not scanned (disclosed, never assumed clean)")
+      scan.history_scanned ? basisPointer("git", `git log -p --all over ${Number.isFinite(limitsOf(ctx).secretsCommits) ? "bounded" : "full"} history; history_scanned_full=${scan.history_scanned_full}${scan.history_scanned_full ? "" : `; ${liftHint("secrets-commits")}`}`) : basisPointer("scan", "no git history available \u2014 history-only findings not scanned (disclosed, never assumed clean)")
     ];
+    if (scan.truncated) pointers.push(countLimitPointer("secret-scan files", scan.files_scanned, void 0, "secrets-files"));
     return measuredFact({
       detectorId: "SEC-02",
       producer: "secret-rules",
@@ -7937,7 +8165,12 @@ async function detectArch05(ctx, signal) {
         `history too thin: ${commits} commits / ${ageDays}d (< ${MIN_COMMITS} commits or < ${MIN_AGE_DAYS}d) \u2014 ${whatItTakes}`
       );
     }
-    const churn = await gitChurn(ctx.clonePath, { sinceDays: WINDOW_DAYS, signal, nowMs });
+    const maxCommits = limitsOf(ctx).churnCommits;
+    let churn = await gitChurn(ctx.clonePath, { sinceDays: WINDOW_DAYS, maxCommits, signal, nowMs });
+    if (!churn && maxCommits > BOUNDED_VALUES.churnCommits && !signal.aborted) {
+      const fallback = await gitChurn(ctx.clonePath, { sinceDays: WINDOW_DAYS, maxCommits: BOUNDED_VALUES.churnCommits, signal, nowMs });
+      if (fallback) churn = { ...fallback, historyTruncated: true };
+    }
     if (!churn || churn.commitsAnalyzed === 0) return unknownFact("ARCH-05", "git", started, whatItTakes);
     const entries = [...churn.fileCommits.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
     const totalTouch = entries.reduce((a, [, n]) => a + n, 0);
@@ -8033,7 +8266,6 @@ var SKIP_MARKERS = [
   /\bAssert\.Ignore\s*\(/g,
   /\bAssert\.Inconclusive\s*\(/g
 ];
-var MAX_TEST_FILES_READ = 80;
 var MAX_BYTES_PER_FILE3 = 256 * 1024;
 function isTestPath(p) {
   return TEST_PATH_PATTERNS.some((r) => r.test(p));
@@ -8082,7 +8314,7 @@ __name(boundedText, "boundedText");
 async function scanTestFiles(ctx, signal) {
   let paths;
   try {
-    const walk = await walkSortedTree(ctx.clonePath);
+    const walk = await walkContextTree(ctx);
     paths = walk.paths.filter((p) => !p.endsWith("/"));
   } catch {
     paths = [];
@@ -8096,7 +8328,7 @@ async function scanTestFiles(ctx, signal) {
       truncated = true;
       break;
     }
-    if (files.length >= MAX_TEST_FILES_READ) {
+    if (files.length >= limitsOf(ctx).testFiles) {
       truncated = true;
       break;
     }
@@ -8198,6 +8430,7 @@ async function detectTest03(ctx, signal) {
       }
     };
     const pointers = scan.files.slice(0, 10).map((f) => filePointer(f.path, `tier ${f.tier}${f.highConfidence ? "" : " (low-confidence)"}; ${f.tests} test defs`));
+    if (scan.truncated && scan.files.length < scan.total) pointers.push(countLimitPointer("test files", scan.files.length, scan.total, "test-files"));
     return measuredFact({
       detectorId: "TEST-03",
       producer: "test-classify",
@@ -8271,6 +8504,7 @@ async function detectTest05(ctx, signal) {
       ...withSkips.slice(0, 8).map((f) => filePointer(f.path, `${f.skips.length} skip marker(s) at line(s) ${f.skips.slice(0, 5).join(", ")}`)),
       ...git ? [basisPointer("git", `git blame -L for ${agedSkips.length} skip marker(s)${blameAvailable ? "" : " (blame partially unavailable)"}`)] : [basisPointer("scan", "no git history \u2014 skip age dropped")]
     ];
+    if (scan.truncated && scan.files.length < scan.total) pointers.push(countLimitPointer("test files", scan.files.length, scan.total, "test-files"));
     return measuredFact({
       detectorId: "TEST-05",
       producer: "test-scan",
@@ -8744,6 +8978,7 @@ async function detectEcos08(ctx, signal) {
       ...[...ecosystems].sort().map((eco) => filePointer(`manifest:${eco}`, "framework dependency declared here")),
       basisPointer("eol-snapshot", `framework lifecycle from snapshot ${snapshotVersions()["eol-snapshot"]}`)
     ];
+    if (imports.filesScanned < imports.sourceFiles) pointers.push(countLimitPointer("source files (import graph)", imports.filesScanned, imports.sourceFiles, "source-files"));
     if (frameworks.length === 0 && unresolvable.length === 0) {
       return measuredFact({
         detectorId: "ECOS-08",
@@ -9460,7 +9695,7 @@ function scanCrypto(ctx, signal, opts = {}) {
   if (!e.promise) {
     e.promise = (async () => {
       await null;
-      return runWalk(ctx.clonePath, e.readers.length ? e.readers : e.fallback, signal);
+      return runWalk(ctx, e.readers.length ? e.readers : e.fallback, signal);
     })();
   }
   return e.promise;
@@ -9475,10 +9710,11 @@ function isCandidate(path) {
   return familyOf(path).family != null;
 }
 __name(isCandidate, "isCandidate");
-async function runWalk(root, readers, signal) {
+async function runWalk(ctx, readers, signal) {
+  const root = ctx.clonePath;
   let paths = [];
   try {
-    paths = (await walkSortedTree(root)).paths.filter((p) => !p.endsWith("/"));
+    paths = (await walkContextTree(ctx)).paths.filter((p) => !p.endsWith("/"));
   } catch {
     paths = [];
   }
@@ -9674,14 +9910,14 @@ function tallyText(t) {
 }
 __name(tallyText, "tallyText");
 function walkNote(s) {
-  const trunc = s.truncated_counted ? "; read budget ended before every core/non-core file was read (scope-limited)" : s.truncated ? "; read budget ended in test/fixture/vendored paths only" : "";
+  const trunc = s.truncated_counted ? `; read budget ended before every core/non-core file was read (scope-limited; ${liftHint("read-budget")})` : s.truncated ? "; read budget ended in test/fixture/vendored paths only" : "";
   const large = s.files_skipped_large ? `; ${s.files_skipped_large} file(s) > 1 MB skipped` : "";
   return `${s.files_scanned}/${s.files_total} candidate files read${trunc}${large}`;
 }
 __name(walkNote, "walkNote");
 
 // ../../src/scan/detectors/sec11.ts
-var WHAT_IT_TAKES15 = "run the crypto rule pack over every core and non-core file (the read budget ended first); scan a narrower sub-tree or raise the scan read budget";
+var WHAT_IT_TAKES15 = `run the crypto rule pack over every core and non-core file (the read budget ended first); scan a narrower sub-tree, or ${liftHint("read-budget")}`;
 var MAX_LISTED = 200;
 async function detectSec11(ctx, signal) {
   const started = Date.now();
@@ -9980,7 +10216,7 @@ async function detectSec13(ctx, signal) {
       basisPointer("pqc-snapshot", `${basis} \u2014 ${walkNote(scan)}${unknownLibs.length ? `; ${unknownLibs.length} librar${unknownLibs.length === 1 ? "y" : "ies"} unknown to the snapshot \u2014 ${SNAPSHOT_REFRESH_HINT}` : ""}`)
     ];
     if (deps.readBudgetExhausted) {
-      return unknownFact("SEC-13", "crypto-rules", started, `manifest reads hit the per-detector read budget before every crypto library was resolved \u2014 scan a narrower sub-tree to measure it; ${NOT_EXAMINED_SHORT}`, { facts, pointers });
+      return unknownFact("SEC-13", "crypto-rules", started, `manifest reads hit the per-detector read budget before every crypto library was resolved \u2014 scan a narrower sub-tree, or ${liftHint("read-budget")}, to measure it; ${NOT_EXAMINED_SHORT}`, { facts, pointers });
     }
     return measuredFact({
       detectorId: "SEC-13",
@@ -10057,7 +10293,8 @@ async function* runUnifiedScan(repoUrl, opts = {}) {
   const ids = opts.indicatorIds ?? EXPANDED_IDS;
   const { budgetMs, breakdown, indicatorCount } = getUnifiedBudget(ids);
   const totalCost = ids.reduce((a, id) => a + (BUDGET_COST[INDICATOR_BUDGET_CLASS[id] ?? "fast"] ?? 5e3), 0) + (ids.some((id) => INDICATOR_BUDGET_CLASS[id] === "slow-dissolvable") ? 3e4 : 5e3);
-  const budget = createBudgetControllerForIndicators(ids, { withCloneBase: ids.some((id) => INDICATOR_BUDGET_CLASS[id] === "slow-dissolvable"), killerMs: opts.killerMs });
+  const limits = opts.limits ?? BOUNDED;
+  const budget = createBudgetControllerForIndicators(ids, { withCloneBase: ids.some((id) => INDICATOR_BUDGET_CLASS[id] === "slow-dissolvable"), killerMs: opts.killerMs ?? limits.killerMs });
   const start = Date.now();
   const scannedAt = (/* @__PURE__ */ new Date()).toISOString();
   const signal = budget.signal;
@@ -10067,6 +10304,7 @@ async function* runUnifiedScan(repoUrl, opts = {}) {
   {
     const elapsedMs = Date.now() - start;
     yield { type: "trace", ts: elapsedMs, elapsedMs, label: `Budget ${Math.ceil(budgetMs / 1e3)}s \xB7 ${indicatorCount} indicators \u2014 ${Object.entries(breakdown).map(([k, v]) => `${k}:${v}`).join(" ")}`, phase: "budget" };
+    yield { type: "trace", ts: elapsedMs, elapsedMs, label: describeLimits(limits), phase: "budget" };
   }
   let ingest;
   try {
@@ -10185,7 +10423,7 @@ async function* runUnifiedScan(repoUrl, opts = {}) {
     const queue = createQueue({ concurrency: 1 });
     const cloneStartMs = Date.now();
     const job = queue.enqueue("unified-clone", async (sig) => {
-      const clone = await shallowClone(repoUrl, { signal: sig, byteCap: 4 * 1024 * 1024 });
+      const clone = await shallowClone(repoUrl, { signal: sig, byteCap: limits.cloneBudget });
       const cloneDurationMs = Date.now() - cloneStartMs;
       job._cloneMeta = { cloneDurationMs, commitSha: clone.commitSha };
       try {
@@ -10203,8 +10441,8 @@ async function* runUnifiedScan(repoUrl, opts = {}) {
         }
         let treeWalk = null;
         try {
-          treeWalk = await walkSortedTree(clone.clonePath);
-          budget.setSampleN(computeSampleN(treeWalk.fileCount));
+          treeWalk = await walkSortedTree(clone.clonePath, { maxDepth: limits.treeDepth });
+          budget.setSampleN(computeSampleN(treeWalk.fileCount, { maxFiles: limits.sampleFiles }));
         } catch {
         }
         const ctx = {
@@ -10216,7 +10454,8 @@ async function* runUnifiedScan(repoUrl, opts = {}) {
           cache: { get: /* @__PURE__ */ __name(() => void 0, "get"), set: /* @__PURE__ */ __name(() => {
           }, "set") },
           toolVersions: buildToolVersions(),
-          readFile: clone.readFile
+          readFile: clone.readFile,
+          limits
         };
         if (treeWalk) {
           const identityStart = Date.now();
@@ -10226,7 +10465,7 @@ async function* runUnifiedScan(repoUrl, opts = {}) {
             identity = await deriveIdentity({
               walk: treeWalk,
               manifests: ctx.manifests,
-              readFile: clone.partitionedReadFile(IDENTITY_READ_ALLOCATION),
+              readFile: clone.partitionedReadFile(limits.identityBudget),
               archetype: archRes,
               census,
               subject,
@@ -10270,7 +10509,7 @@ async function* runUnifiedScan(repoUrl, opts = {}) {
           }
         }
         const starts = reqDetectors.map(() => Date.now());
-        const perDetectorCap = partitionByteCap(DETECTOR_TREE_BYTE_BUDGET, Math.max(1, reqDetectors.length));
+        const perDetectorCap = partitionByteCap(limits.readBudget, Math.max(1, reqDetectors.length));
         const settled = await Promise.all(reqDetectors.map((fn, idx) => {
           const s = starts[idx];
           const dctx = { ...ctx, readFile: clone.partitionedReadFile(perDetectorCap) };
@@ -10588,7 +10827,8 @@ async function* runLocalScan(targetPath, opts = {}) {
   const ids = requested.filter((id) => LOCAL_IDS.includes(id));
   const { budgetMs, breakdown, indicatorCount } = budgetForIndicators(ids, { withCloneBase: true });
   const totalCost = ids.reduce((a, id) => a + (BUDGET_COST[INDICATOR_BUDGET_CLASS[id] ?? "fast"] ?? 5e3), 0) + 3e4;
-  const budget = createBudgetControllerForIndicators(ids, { withCloneBase: true, byteCap: opts.byteCap, killerMs: opts.killerMs });
+  const limits = opts.byteCap != null ? makeScanLimits((opts.limits ?? BOUNDED).profile, { ...(opts.limits ?? BOUNDED).overrides, "read-budget": opts.byteCap, "clone-budget": opts.byteCap }) : opts.limits ?? BOUNDED;
+  const budget = createBudgetControllerForIndicators(ids, { withCloneBase: true, byteCap: limits.cloneBudget, killerMs: opts.killerMs ?? limits.killerMs });
   const start = Date.now();
   const scannedAt = (/* @__PURE__ */ new Date()).toISOString();
   const signal = budget.signal;
@@ -10599,14 +10839,15 @@ async function* runLocalScan(targetPath, opts = {}) {
   {
     const elapsedMs = Date.now() - start;
     yield { type: "trace", ts: elapsedMs, elapsedMs, label: `Budget ${Math.ceil(budgetMs / 1e3)}s \xB7 ${indicatorCount} indicators (local, no clone)`, phase: "budget" };
+    yield { type: "trace", ts: elapsedMs, elapsedMs, label: describeLimits(limits), phase: "budget" };
   }
-  const readFile2 = bindLocalReadFile(absPath, { byteCap: opts.byteCap, signal });
+  const readFile2 = bindLocalReadFile(absPath, { byteCap: limits.cloneBudget, signal });
   const commitSha = opts.scannedCommitOverride ?? await resolveLocalCommit(absPath);
   let sampleN;
   let treeWalk = null;
   try {
-    treeWalk = await walkSortedTree(absPath);
-    sampleN = computeSampleN(treeWalk.fileCount);
+    treeWalk = await walkSortedTree(absPath, { maxDepth: limits.treeDepth });
+    sampleN = computeSampleN(treeWalk.fileCount, { maxFiles: limits.sampleFiles });
     budget.setSampleN(sampleN);
     const elapsedMs = Date.now() - start;
     yield { type: "trace", ts: elapsedMs, elapsedMs, label: `Tree walk \u2014 ${treeWalk.fileCount} files, sampleN ${sampleN ?? "full"} (canonical sorted order)`, phase: "budget" };
@@ -10650,7 +10891,8 @@ async function* runLocalScan(targetPath, opts = {}) {
     readFile: readFile2,
     // Deterministic scan instant: date-derived facts (EOL days, staleness,
     // abandonment) reference the scan start, not each detector's wall clock.
-    scanMs: start
+    scanMs: start,
+    limits
   };
   let identity;
   if (treeWalk) {
@@ -10661,7 +10903,7 @@ async function* runLocalScan(targetPath, opts = {}) {
       identity = await deriveIdentity({
         walk: treeWalk,
         manifests: ctx.manifests,
-        readFile: bindLocalReadFile(absPath, { byteCap: IDENTITY_READ_ALLOCATION, signal }),
+        readFile: bindLocalReadFile(absPath, { byteCap: limits.identityBudget, signal }),
         archetype: archetypeResult,
         census,
         subject,
@@ -10712,7 +10954,7 @@ async function* runLocalScan(targetPath, opts = {}) {
     }
   }
   const starts = reqDetectors.map(() => Date.now());
-  const partitioned = bindLocalReadFilePartitioned(absPath, { byteCap: opts.byteCap, signal });
+  const partitioned = bindLocalReadFilePartitioned(absPath, { byteCap: limits.readBudget, signal });
   const perDetectorCap = partitionByteCap(partitioned.totalCap, Math.max(1, reqDetectors.length));
   const detectorCtxs = reqDetectors.map(() => ({ ...ctx, readFile: partitioned.forDetector(perDetectorCap) }));
   let settled;
@@ -11008,7 +11250,7 @@ function factsToRows(facts) {
       status: "measured",
       score,
       reason: reasonFor(d.id, score, flat),
-      evidence: { tool: f.provenance.tool, tool_version: f.provenance.version, pointers: f.evidencePointers, facts: flat },
+      evidence: { tool: f.provenance.tool, tool_version: f.provenance.version, pointers: f.evidencePointers, facts: flat, ...f.truncated ? { truncated: true } : {} },
       effort: d.effort,
       remediation: lookupRemediation(d.id)
     };
@@ -11789,7 +12031,7 @@ function scoreMvp(facts, opts = {}) {
     const status2 = measurementStatus === "estimated" ? "estimated" : "measured";
     const reason = reasonFn ? reasonFn(score2, flat) : `${name} \u2014 evidence via ${f.provenance.tool} \u2014 score ${score2}.`;
     const remediation = lookupRemediation2(id);
-    extraRows.push({ id, name, category_id: cat, status: status2, score: score2, reason, evidence: { tool: f.provenance.tool, tool_version: f.provenance.version, pointers: f.evidencePointers, facts: flat }, effort, remediation });
+    extraRows.push({ id, name, category_id: cat, status: status2, score: score2, reason, evidence: { tool: f.provenance.tool, tool_version: f.provenance.version, pointers: f.evidencePointers, facts: flat, ...f.truncated ? { truncated: true } : {} }, effort, remediation });
   }
   const dataNotApplicable = /* @__PURE__ */ new Set();
   {
@@ -11959,7 +12201,8 @@ function computeScoreFingerprint(input2) {
     strict: input2.strict,
     indicator_set: [...input2.indicatorSet].sort(),
     archetype: input2.archetype,
-    score_policy: input2.scorePolicy ?? "frozen"
+    score_policy: input2.scorePolicy ?? "frozen",
+    ...input2.limits ? { limits: input2.limits } : {}
   };
   return createHash("sha256").update(stableStringify(payload)).digest("hex");
 }
@@ -12248,7 +12491,8 @@ function sealScan(input2) {
     strict: !!input2.strict,
     indicatorSet: input2.facts.map((f) => String(f.detectorId ?? "")),
     archetype: effectiveArch,
-    scorePolicy: policy
+    scorePolicy: policy,
+    ...isPlainBounded(input2.limits) ? {} : { limits: canonicalLimits(input2.limits) }
   });
   const meta = {
     repo: normalizedRepo,
@@ -12275,7 +12519,8 @@ function sealScan(input2) {
     // that already join the fingerprint (`indicator_set`, `score_policy`), so
     // recording them changes no fingerprint. Never `[]` for "unknown".
     requested_indicators: requestedIndicatorsFromRows(mvp.rows),
-    score_policy: policy
+    score_policy: policy,
+    ...isPlainBounded(input2.limits) ? {} : { limits: limitsMeta(input2.limits) }
   };
   return { report, meta, traceToPersist, stdoutLine: formatStdout(report), durationMs, runId, repoSha: String(repoSha) };
 }
@@ -12589,6 +12834,10 @@ function renderBadgeSnippet(viewModel, opts) {
 __name(renderBadgeSnippet, "renderBadgeSnippet");
 
 // ../../src/scan/diff.ts
+function limitSensitive(row) {
+  return row.evidence?.truncated === true;
+}
+__name(limitSensitive, "limitSensitive");
 var ABSENT_ROW = "not_implemented";
 function rowsOf(report) {
   if (!report) return [];
@@ -12742,7 +12991,8 @@ function comparability(base, cur) {
     cause,
     inputs: [...inputs, input(name, false, detail)],
     exclusions: empty,
-    requestedDiffer: false
+    requestedDiffer: false,
+    limitsDiffer: false
   }), "refuse");
   const bSubject = subjectOf(base.envelope);
   const cSubject = subjectOf(cur.envelope);
@@ -12803,6 +13053,10 @@ function comparability(base, cur) {
   const bPolicy = bMeta.score_policy ?? headlineOf(base.envelope).policy ?? "frozen";
   const cPolicy = cMeta.score_policy ?? headlineOf(cur.envelope).policy ?? "frozen";
   inputs.push(input("score-policy", bPolicy === cPolicy, `${bPolicy} vs ${cPolicy}`));
+  const bLimits = limitsKey(effectiveLimits(bMeta));
+  const cLimits = limitsKey(effectiveLimits(cMeta));
+  const limitsDiffer = bLimits !== cLimits;
+  inputs.push(input("limits", !limitsDiffer, `${bLimits} vs ${cLimits}`));
   inputs.push(
     input(
       "producer-versions",
@@ -12810,8 +13064,8 @@ function comparability(base, cur) {
       exclusions.rows.length ? `${exclusions.rows.length} row(s) withheld: ${exclusions.producers.map((p) => `${p.tool} ${p.baseline_version}\u2192${p.current_version}`).join(", ")}` : "producing tool versions match for every row graded in both runs"
     )
   );
-  const status = exclusions.rows.length > 0 ? "comparable-with-row-exclusions" : requestedDiffer ? "comparable-with-coverage-change" : "comparable";
-  return { status, inputs, exclusions, requestedDiffer };
+  const status = exclusions.rows.length > 0 ? "comparable-with-row-exclusions" : requestedDiffer || limitsDiffer ? "comparable-with-coverage-change" : "comparable";
+  return { status, inputs, exclusions, requestedDiffer, limitsDiffer };
 }
 __name(comparability, "comparability");
 function transitionFor(baseStatus, curStatus) {
@@ -12842,7 +13096,7 @@ function transitionEvidence(row) {
   return pointers.map((p) => [p.file, p.line != null ? `:${p.line}` : "", p.detail ? ` \u2014 ${p.detail}` : ""].join("")).filter((s) => s.trim().length > 0);
 }
 __name(transitionEvidence, "transitionEvidence");
-function rowCases(base, cur, exclusions) {
+function rowCases(base, cur, exclusions, limitsDiffer = false) {
   const ids = [.../* @__PURE__ */ new Set([...cur.order, ...base.order])].sort();
   const cases = [];
   for (const id of ids) {
@@ -12853,10 +13107,12 @@ function rowCases(base, cur, exclusions) {
     const gradedBoth = isGraded(baseRow.status) && isGraded(curRow.status);
     const scoreMoved = gradedBoth && Number(baseRow.score ?? 0) !== Number(curRow.score ?? 0);
     const statusMoved = baseRow.status !== curRow.status;
+    const limitBound = limitsDiffer && (limitSensitive(baseRow) || limitSensitive(curRow));
     let kind = "none";
     if (excluded) kind = "model-change";
     else if (transition) kind = TRANSITION_KIND[transition];
     else if (statusMoved) kind = "coverage-change";
+    else if (scoreMoved && limitBound) kind = "coverage-change";
     else if (scoreMoved) kind = "scored-change";
     if (kind === "none") continue;
     cases.push({ id, kind, baseRow, curRow, excluded });
@@ -13009,7 +13265,7 @@ function computeDelta(baseline, current) {
     };
   }
   const excluded = new Set(comparabilityOutcome.exclusions.rows);
-  const cases = rowCases(base, cur, excluded);
+  const cases = rowCases(base, cur, excluded, comparabilityOutcome.limitsDiffer);
   const rows = cases.map(rowDifference);
   const transitions = cases.filter((c) => rowDifference(c).transition).map((c) => {
     const diff = rowDifference(c);
@@ -13033,6 +13289,12 @@ function computeDelta(baseline, current) {
   if (transitionRows.length) {
     notes.push(
       `${transitionRows.length} row(s) entered or left the graded set (coverage, applicability, or implementation) and contribute no code movement`
+    );
+  }
+  if (comparabilityOutcome.limitsDiffer) {
+    const limitsInput = comparabilityOutcome.inputs.find((i) => i.name === "limits");
+    notes.push(
+      `the runs sealed under different coverage limits (${limitsInput?.detail ?? "limits differ"}) \u2014 rows truncated by a limit in either run are classified coverage-change and excluded from code attribution`
     );
   }
   if (basePolicy !== curPolicy) {
@@ -13092,7 +13354,7 @@ function ratchetOutcome(delta, tolerance) {
 __name(ratchetOutcome, "ratchetOutcome");
 
 // ../../bin/scan.ts
-var USAGE = `leapscore-scan [scan] [<path> | --repo <owner/repo>] --out <dir> [--strict] [--fail-under <0-100> | --fail-under-band <critical|high|moderate|low>] [--baseline <report.json> [--ratchet[=<tolerance-pp>]]] [--badge <path>] [--sha <sha>] [--engine-ref <sha>] [--score-policy frozen|legacy]
+var USAGE = `leapscore-scan [scan] [<path> | --repo <owner/repo>] --out <dir> [--strict] [--fail-under <0-100> | --fail-under-band <critical|high|moderate|low>] [--baseline <report.json> [--ratchet[=<tolerance-pp>]]] [--badge <path>] [--sha <sha>] [--engine-ref <sha>] [--score-policy frozen|legacy] [--limits relaxed|bounded] [--limit <name>=<value>]...
 
   scan <path>             Local directory scan (default entry): no clone, no GH-API, 28 local detectors
   --repo <owner/repo>     Remote scan subject as owner/repo (no https:// prefix, no .git suffix)
@@ -13115,6 +13377,13 @@ var USAGE = `leapscore-scan [scan] [<path> | --repo <owner/repo>] --out <dir> [-
                           report trio or the score fingerprint. Refuses fixtures and delta documents.
   --engine-ref <sha>      Pinned engine ref for meta.engineSha7 identity (else LEAPSCORE_SHA/git/unknown)
   --score-policy <p>      Headline policy: frozen (default; unknowns disclosed as unscored) or legacy (renormalized reference as headline, one-release escape hatch)
+  --limits <profile>      Coverage limits: relaxed (default; no aggregate read/count budgets, 30 min killer) or
+                          bounded (the fixed budgets, 240s killer). Env: LEAPSCORE_LIMITS=<profile>[,<name>=<value>...].
+                          A non-bounded profile is recorded in meta.limits and joins the score fingerprint.
+  --limit <name>=<value>  Override one coverage limit on top of the profile (repeatable): read-budget, identity-budget,
+                          clone-budget (sizes, e.g. 64MB), sample-files, tree-depth, secrets-files, secrets-commits,
+                          source-files, test-files, churn-commits (counts), killer (duration, e.g. 30m); "unlimited"
+                          lifts a size or count. Per-file safety caps and path filters are not overridable.
   --help                  Print this usage
 
   Exits: 0 pass \xB7 1 crash \xB7 2 usage-or-refused \xB7 3 threshold trip (--fail-under / --fail-under-band) or ratchet trip (--ratchet)
@@ -13155,6 +13424,10 @@ function parseArgs(argv) {
     } else if (a.startsWith("--ratchet=")) out.ratchet = a.slice("--ratchet=".length);
     else if (a === "--badge") out.badge = argv[++i] ?? "";
     else if (a === "--score-policy") out.scorePolicy = argv[++i];
+    else if (a === "--limits") out.limits = argv[++i] ?? "";
+    else if (a === "--limit") (out.limitOverrides ??= []).push(argv[++i] ?? "");
+    else if (a.startsWith("--limits=")) out.limits = a.slice("--limits=".length);
+    else if (a.startsWith("--limit=")) (out.limitOverrides ??= []).push(a.slice("--limit=".length));
     else if (a === "--surface-from") out.surfaceFrom = argv[++i];
     else if (a === "--repo-a") out.repoA = argv[++i];
     else if (a === "--run-url") out.runUrl = argv[++i];
@@ -13397,6 +13670,14 @@ ${USAGE}`);
     stderr(e instanceof Error ? e.message : String(e));
     return EXIT_USAGE;
   }
+  let limits;
+  try {
+    limits = resolveScanLimits({ flag: args.limits, overrides: args.limitOverrides, env, entryPoint: "cli" });
+  } catch (e) {
+    stderr(`${e instanceof Error ? e.message : String(e)}
+${USAGE}`);
+    return EXIT_USAGE;
+  }
   let badgePath;
   try {
     badgePath = parseBadgePath(args.badge);
@@ -13440,11 +13721,11 @@ ${USAGE}`);
   const startMs = Date.now();
   const trace = [];
   if (useLocal) {
-    return await runLocalMain(args.path, { env, stdout, stderr, outDir, startMs, trace, failUnder, failUnderBand, scorePolicy, strict: !!args.strict, engineRef: args.engineRef, baseline, ratchet, badge: badgePath });
+    return await runLocalMain(args.path, { env, stdout, stderr, outDir, startMs, trace, failUnder, failUnderBand, scorePolicy, limits, strict: !!args.strict, engineRef: args.engineRef, baseline, ratchet, badge: badgePath });
   }
   const repo = validateRepoSafe(args.repo, stderr);
   if (!repo) return EXIT_USAGE;
-  return await runRemoteMain(repo, { env, stdout, stderr, outDir, startMs, trace, failUnder, failUnderBand, scorePolicy, engineRef: args.engineRef, baseline, ratchet, badge: badgePath });
+  return await runRemoteMain(repo, { env, stdout, stderr, outDir, startMs, trace, failUnder, failUnderBand, scorePolicy, limits, engineRef: args.engineRef, baseline, ratchet, badge: badgePath });
 }
 __name(main, "main");
 function validateRepoSafe(raw, stderr) {
@@ -13475,9 +13756,7 @@ async function runLocalMain(targetPath, o) {
   let identity;
   let scanId;
   try {
-    const killerEnv = o.env.LEAPSCORE_KILLER_MS ?? "";
-    const killerMs = killerEnv !== "" && Number.isFinite(Number(killerEnv)) ? Number(killerEnv) : void 0;
-    const gen = runLocalScan(absPath, { strict: o.strict, killerMs });
+    const gen = runLocalScan(absPath, { strict: o.strict, limits: o.limits });
     for await (const evt of gen) {
       if (evt.type === "meta") {
         budgetMs = evt.budgetMs ?? 0;
@@ -13540,7 +13819,8 @@ async function runLocalMain(targetPath, o) {
     // Name-only: a local report must never publish the machine path (scan-local).
     repoUrl: `file://${basename2(absPath)}`,
     strict: o.strict,
-    scorePolicy: o.scorePolicy
+    scorePolicy: o.scorePolicy,
+    limits: o.limits
   });
   return await writeReportsAndExit(sealed, o);
 }
@@ -13555,9 +13835,7 @@ async function runRemoteMain(repo, o) {
   let identity;
   let scanId;
   try {
-    const killerEnv = o.env.LEAPSCORE_KILLER_MS ?? "";
-    const killerMs = killerEnv !== "" && Number.isFinite(Number(killerEnv)) ? Number(killerEnv) : void 0;
-    const gen = runUnifiedScan(repoUrl, { ...token ? { token } : {}, ...killerMs != null ? { killerMs } : {} });
+    const gen = runUnifiedScan(repoUrl, { ...token ? { token } : {}, limits: o.limits });
     for await (const evt of gen) {
       if (evt.type === "meta") {
         budgetMs = evt.budgetMs ?? 0;
@@ -13617,7 +13895,8 @@ async function runRemoteMain(repo, o) {
     scanId,
     repo,
     strict: false,
-    scorePolicy: o.scorePolicy
+    scorePolicy: o.scorePolicy,
+    limits: o.limits
   });
   return await writeReportsAndExit(sealed, o);
 }

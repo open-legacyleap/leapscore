@@ -42,6 +42,10 @@ export interface Evidence {
   args?: string;
   pointers: EvidencePointer[];
   facts: Record<string, string | number | boolean>;
+  /** Present (always `true`) when the producing fact hit a deterministic bound,
+   * e.g. a read budget or count limit (scan-limits). A differ treats such a row
+   * as dependent on the run's limits; absent means the fact was not truncated. */
+  truncated?: true;
 }
 
 export interface Basis {
@@ -465,6 +469,31 @@ export interface EnvelopeMeta {
    * (`frozen` | `legacy`). Already a fingerprinted input; recorded here so a
    * differ can read it from `meta` without opening the report body. */
   score_policy?: string;
+  /** Comparability input (scan-limits / report-envelope): the coverage limits
+   * profile and explicit per-limit overrides the run used. Written only when the
+   * limits differ from plain `bounded`; absent means `bounded` with no overrides,
+   * which is what every run before this field existed used. Already a
+   * fingerprinted input whenever present. */
+  limits?: LimitsMeta;
+}
+
+/** Envelope view of a run's coverage limits: profile + explicit overrides only
+ * (normalized bytes / counts / ms, or `"unlimited"`), never resolved numbers. */
+export type LimitsMeta = {
+  profile: "relaxed" | "bounded";
+  overrides: Record<string, number | "unlimited">;
+};
+
+/** The profile a run sealed under; an envelope without the field is `bounded`. */
+export function effectiveLimits(meta: { limits?: LimitsMeta } | null | undefined): LimitsMeta {
+  return meta?.limits ?? { profile: "bounded", overrides: {} };
+}
+
+/** Canonical comparison key for limits: profile plus sorted overrides. */
+export function limitsKey(limits: LimitsMeta): string {
+  const parts: string[] = [limits.profile];
+  for (const k of Object.keys(limits.overrides).sort()) parts.push(`${k}=${limits.overrides[k]}`);
+  return parts.join(",");
 }
 
 export type TracePhase =
@@ -1236,7 +1265,8 @@ export type ComparabilityInputName =
   | "requested-indicators"
   | "producer-versions"
   | "engine-identity"
-  | "score-policy";
+  | "score-policy"
+  | "limits";
 
 export interface ComparabilityInputReport {
   name: ComparabilityInputName;

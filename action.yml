@@ -37,6 +37,10 @@ inputs:
     description: "Ratchet gate on the code-attributable part of the delta: 'true' for tolerance 0, or a tolerance in points (e.g. '2.5'). Empty or 'false' disables the gate. Requires baseline."
     required: false
     default: ""
+  limits:
+    description: "Coverage limits: 'relaxed' (default; no aggregate read/count budgets) or 'bounded' (the fixed budgets and 240s killer), optionally followed by comma-separated overrides, e.g. 'bounded,read-budget=64MB'. Recorded in the sealed envelope and the score fingerprint."
+    required: false
+    default: ""
   badge:
     description: "Path to write the score badge SVG (e.g. 'leapscore-report/badge.svg'); an empty value writes no badge. The embed snippet is written beside it as '<name>.snippet.md'."
     required: false

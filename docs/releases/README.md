@@ -11,6 +11,10 @@ all derive from that tag in one workflow run.
   notes: [1.1.0](./1.1.0.md). Precision pass and G9 decision:
   [1.1.0-crypto-precision](./1.1.0-crypto-precision.md). Advisory source status:
   [1.1.0-nsa-source-note](./1.1.0-nsa-source-note.md).
+- **Coverage limits are a run-time profile.** Local and Action scans default to `relaxed`
+  and read the whole tree. `--limits bounded`, `LEAPSCORE_LIMITS`, or the Action's `limits`
+  input restore the fixed 1.0.x budgets and the 240 s killer. The hosted service stays
+  `bounded`. See [1.1.0](./1.1.0.md#coverage-limits-are-a-run-time-profile).
 - **Badge snippets are unlinked by default.** The scanner is stateless and serves no
   per-run report, so the emitted snippet no longer wraps the SVG in a permalink the
   deployment cannot resolve. Existing linked snippets are not regenerated; the badge

@@ -1,6 +1,6 @@
 import type { ScanContext, RawFact } from '../detector';
 import { ghErrorKind, filePointer, basisPointer, measuredFact, unknownFact, readBudgetNote, readText, makeReadBudgetTracker } from './common';
-import { walkSortedTree } from '../tree';
+import { walkContextTree } from '../tree';
 import { scanDependencies, uniqueDirect, type DirectDep } from '../deps';
 import { lookupPackage, snapshotVersions } from '../snapshots';
 import { cachedWorkflows } from '../sourcefiles';
@@ -64,7 +64,7 @@ export async function detectEcos05(ctx: ScanContext, signal: AbortSignal): Promi
 
     let paths: string[] = [];
     try {
-      paths = (await walkSortedTree(ctx.clonePath)).paths.filter((p) => !p.endsWith('/'));
+      paths = (await walkContextTree(ctx)).paths.filter((p) => !p.endsWith('/'));
     } catch { paths = []; }
     const sbomPresent = paths.some((p) => SBOM_PATH.test(p));
 

@@ -1,5 +1,5 @@
 /** engine/orchestrator.ts — unified budgeted scan (GH-API + clone under one deadline) */
-import { createBudgetControllerForIndicators, budgetForIndicators, BUDGET_COST, INDICATOR_BUDGET_CLASS, computeSampleN, partitionByteCap, isKillerTrip, DETECTOR_TREE_BYTE_BUDGET, IDENTITY_READ_ALLOCATION } from './budget';
+import { createBudgetControllerForIndicators, budgetForIndicators, BUDGET_COST, INDICATOR_BUDGET_CLASS, computeSampleN, partitionByteCap, isKillerTrip } from './budget';
 import { walkSortedTree } from './tree';
 import { buildToolVersions, toolVersion } from './detectors/common';
 import { createGhClient, GhRateLimitError } from './gh';
@@ -49,6 +49,7 @@ import { detectSec11 } from './detectors/sec11';
 import { detectSec12 } from './detectors/sec12';
 import { detectSec13 } from './detectors/sec13';
 import type { Phase1ScanContext, ScanContext } from './detector';
+import { BOUNDED, describeLimits, type ScanLimits } from './limits';
 
 const phase1Ids = ['VEL-06','VEL-09','VEL-08','VEL-10','SEC-07','TEST-08'];
 const phase2MvpIds = ['ECOS-01','ECOS-02','ECOS-03','ECOS-05','ECOS-07','SEC-01','SEC-06','SEC-02','ARCH-01','ARCH-08','ARCH-05','TEST-03','TEST-05'];
@@ -90,11 +91,12 @@ function errorKindForFact(f: FactRecord): "cap" | "crash" | "rate-limit" | undef
 }
 
 /** Unified scan: single budget covering GH + clone detectors, streaming meta/progress/trace/done */
-export async function* runUnifiedScan(repoUrl: string, opts: { token?: string; indicatorIds?: string[]; killerMs?: number } = {}): AsyncGenerator<{ type: string; budgetMs?: number; breakdown?: Record<string, number>; indicatorCount?: number; pct?: number; elapsedMs?: number; remainingMs?: number; completedIds?: string[]; completedCost?: number; totalCost?: number; facts?: FactRecord[]; snapshot?: unknown; identity?: ReportIdentity; id?: string; error?: string; reason?: string; detail?: string; milestone?: string; ts?: number; label?: string; phase?: string; detectorId?: string; durationMs?: number; status?: string; errorKind?: string }> {
+export async function* runUnifiedScan(repoUrl: string, opts: { token?: string; indicatorIds?: string[]; killerMs?: number; limits?: ScanLimits } = {}): AsyncGenerator<{ type: string; budgetMs?: number; breakdown?: Record<string, number>; indicatorCount?: number; pct?: number; elapsedMs?: number; remainingMs?: number; completedIds?: string[]; completedCost?: number; totalCost?: number; facts?: FactRecord[]; snapshot?: unknown; identity?: ReportIdentity; id?: string; error?: string; reason?: string; detail?: string; milestone?: string; ts?: number; label?: string; phase?: string; detectorId?: string; durationMs?: number; status?: string; errorKind?: string }> {
   const ids = opts.indicatorIds ?? EXPANDED_IDS;
   const { budgetMs, breakdown, indicatorCount } = getUnifiedBudget(ids);
   const totalCost = ids.reduce((a, id) => a + (BUDGET_COST[INDICATOR_BUDGET_CLASS[id] ?? 'fast'] ?? 5000), 0) + (ids.some(id => INDICATOR_BUDGET_CLASS[id] === 'slow-dissolvable') ? 30000 : 5000);
-  const budget = createBudgetControllerForIndicators(ids, { withCloneBase: ids.some(id => INDICATOR_BUDGET_CLASS[id] === 'slow-dissolvable'), killerMs: opts.killerMs });
+  const limits = opts.limits ?? BOUNDED;
+  const budget = createBudgetControllerForIndicators(ids, { withCloneBase: ids.some(id => INDICATOR_BUDGET_CLASS[id] === 'slow-dissolvable'), killerMs: opts.killerMs ?? limits.killerMs });
   const start = Date.now();
   // One scan instant, shared by the snapshot and the identity subject, so the two
   // statements of "when" cannot disagree.
@@ -109,6 +111,8 @@ export async function* runUnifiedScan(repoUrl: string, opts: { token?: string; i
   {
     const elapsedMs = Date.now() - start;
     yield { type: 'trace', ts: elapsedMs, elapsedMs, label: `Budget ${Math.ceil(budgetMs/1000)}s · ${indicatorCount} indicators — ${Object.entries(breakdown).map(([k,v])=>`${k}:${v}`).join(" ")}`, phase: 'budget' };
+    // scan-limits: the effective profile and every override, disclosed in the trace.
+    yield { type: 'trace', ts: elapsedMs, elapsedMs, label: describeLimits(limits), phase: 'budget' };
   }
 
   let ingest: Awaited<ReturnType<typeof ingestRepoUrl>>;
@@ -243,7 +247,7 @@ export async function* runUnifiedScan(repoUrl: string, opts: { token?: string; i
     const queue = createQueue({ concurrency: 1 });
     const cloneStartMs = Date.now();
     const job = queue.enqueue('unified-clone', async (sig) => {
-      const clone = await shallowClone(repoUrl, { signal: sig, byteCap: 4*1024*1024 });
+      const clone = await shallowClone(repoUrl, { signal: sig, byteCap: limits.cloneBudget });
       const cloneDurationMs = Date.now() - cloneStartMs;
       // will emit trace outside via yield after job resolves — capture metadata via closure object
       (job as unknown as { _cloneMeta?: unknown })._cloneMeta = { cloneDurationMs, commitSha: clone.commitSha };
@@ -268,8 +272,8 @@ export async function* runUnifiedScan(repoUrl: string, opts: { token?: string; i
         // identity adds no traversal of its own.
         let treeWalk: Awaited<ReturnType<typeof walkSortedTree>> | null = null;
         try {
-          treeWalk = await walkSortedTree(clone.clonePath);
-          budget.setSampleN(computeSampleN(treeWalk.fileCount));
+          treeWalk = await walkSortedTree(clone.clonePath, { maxDepth: limits.treeDepth });
+          budget.setSampleN(computeSampleN(treeWalk.fileCount, { maxFiles: limits.sampleFiles }));
         } catch { /* walk failure: detectors fall back to full reads */ }
         const ctx: ScanContext = {
           clonePath: clone.clonePath,
@@ -280,6 +284,7 @@ export async function* runUnifiedScan(repoUrl: string, opts: { token?: string; i
           cache: { get: () => undefined, set: () => {} },
           toolVersions: buildToolVersions(),
           readFile: clone.readFile,
+          limits,
         };
         // Identity pass (report-identity D2): scan-driver work beside archetype
         // classification, never a detector. It reads through its own
@@ -293,7 +298,7 @@ export async function* runUnifiedScan(repoUrl: string, opts: { token?: string; i
             identity = await deriveIdentity({
               walk: treeWalk,
               manifests: ctx.manifests,
-              readFile: clone.partitionedReadFile(IDENTITY_READ_ALLOCATION),
+              readFile: clone.partitionedReadFile(limits.identityBudget),
               archetype: archRes,
               census,
               subject,
@@ -338,7 +343,7 @@ export async function* runUnifiedScan(repoUrl: string, opts: { token?: string; i
         const starts = reqDetectors.map(() => Date.now());
         // Partitioned byte budgets (1.3): independent per-detector counters over
         // the detector tree budget — unchanged by the identity reservation.
-        const perDetectorCap = partitionByteCap(DETECTOR_TREE_BYTE_BUDGET, Math.max(1, reqDetectors.length));
+        const perDetectorCap = partitionByteCap(limits.readBudget, Math.max(1, reqDetectors.length));
         const settled = await Promise.all(reqDetectors.map((fn, idx) => {
           const s = starts[idx];
           const dctx: ScanContext = { ...ctx, readFile: clone.partitionedReadFile(perDetectorCap) };

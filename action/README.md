@@ -63,6 +63,10 @@ README; it wraps the badge in the sealed report permalink and carries the full s
   tolerance `0`, or a tolerance in points (e.g. `'2.5'`). Requires `baseline`.
 - `badge` (default empty) — path for the score badge SVG; empty writes no badge. The embed
   snippet is written beside it as `<name>.snippet.md`.
+- `limits` (default empty = `relaxed`) — coverage limits: `relaxed` reads the whole tree
+  (30 min killer); `bounded` applies the fixed read/count budgets and the 240 s killer.
+  Optional comma-separated overrides follow the profile, e.g. `bounded,read-budget=64MB`.
+  Recorded in the sealed envelope and the score fingerprint.
 
 Reports are still written and uploaded (`if: always()`), even when a gate trips.
 

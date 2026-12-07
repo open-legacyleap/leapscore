@@ -22,6 +22,8 @@ export type RowSpec = {
   toolVersion?: string;
   reason?: string;
   pointers?: Array<{ file?: string; line?: number; detail?: string }>;
+  /** The producing fact hit a deterministic bound (sealed `evidence.truncated`). */
+  truncated?: boolean;
 };
 
 export type EnvelopeSpec = {
@@ -42,6 +44,8 @@ export type EnvelopeSpec = {
   suppressed?: boolean;
   fingerprint?: string;
   runId?: string;
+  /** meta.limits; omit for a plain-bounded (or pre-field) envelope. */
+  limits?: { profile: 'relaxed' | 'bounded'; overrides: Record<string, number | 'unlimited'> };
 };
 
 export function rowsOfSpec(spec: RowSpec[]): DiffRow[] {
@@ -56,6 +60,7 @@ export function rowsOfSpec(spec: RowSpec[]): DiffRow[] {
       ...(r.tool ? { tool: r.tool } : {}),
       ...(r.toolVersion ? { tool_version: r.toolVersion } : {}),
       ...(r.pointers ? { pointers: r.pointers } : {}),
+      ...(r.truncated ? { truncated: true } : {}),
     },
   }));
 }
@@ -111,6 +116,7 @@ export function makeEnvelope(spec: EnvelopeSpec): ReportEnvelope {
       ...(spec.fingerprint ? { score_fingerprint: spec.fingerprint } : {}),
       ...(spec.requested ? { requested_indicators: spec.requested } : {}),
       score_policy: policy,
+      ...(spec.limits ? { limits: spec.limits } : {}),
     },
     trace: [],
     contractVersion: CONTRACT_VERSION,

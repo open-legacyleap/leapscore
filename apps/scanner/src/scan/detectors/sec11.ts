@@ -2,9 +2,10 @@ import type { ScanContext, RawFact } from '../detector';
 import { ghErrorKind, filePointer, basisPointer, measuredFact, unknownFact, makeProvenance } from './common';
 import { scanCrypto, DISCOUNTED, RULE_PACK_VERSION } from '../crypto';
 import { NOT_EXAMINED, NOT_EXAMINED_SHORT, coreFirst, algorithmTally, tallyText, walkNote } from '../crypto/disclosure';
+import { liftHint } from '../limits';
 
 const WHAT_IT_TAKES =
-  'run the crypto rule pack over every core and non-core file (the read budget ended first); scan a narrower sub-tree or raise the scan read budget';
+  `run the crypto rule pack over every core and non-core file (the read budget ended first); scan a narrower sub-tree, or ${liftHint('read-budget')}`;
 const MAX_LISTED = 200;
 
 /**

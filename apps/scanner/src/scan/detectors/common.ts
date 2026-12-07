@@ -1,6 +1,7 @@
 import type { Evidence, RawFact, ScanContext } from '../detector';
 import { GhRateLimitError } from '../gh';
 import { isReadBudgetError } from '../budget';
+import { liftHint, type LimitKey } from '../limits';
 
 /** Per-detector read-budget accounting for a surface read (legacy-stacks 8.3).
  * `reads` = reads that returned content (a genuinely missing path counts as
@@ -173,7 +174,14 @@ export function measuredFact(opts: {
  * deterministic prefix — not a gradeable surface. The row stays `unknown` and
  * this note names the coverage and the measure path. */
 export function readBudgetNote(read: number, total: number, surface: string): string {
-  return `reads hit the per-detector read budget after ${read} of ${total} ${surface} — the read surface is incomplete, so this row is unknown rather than graded over it; scan a narrower sub-tree (or raise the scan read budget) to measure it`;
+  return `reads hit the per-detector read budget after ${read} of ${total} ${surface} — the read surface is incomplete, so this row is unknown rather than graded over it; scan a narrower sub-tree, or ${liftHint('read-budget')}, to measure it`;
+}
+
+/** Disclosure for a count-limit truncation (scan-limits): names the surface, the
+ * coverage reached, and the override that would lift the limit. */
+export function countLimitPointer(surface: string, read: number, total: number | undefined, key: LimitKey): Evidence {
+  const of = total != null ? ` of ${total}` : '';
+  return basisPointer('limits', `${surface}: read ${read}${of} before the ${key} limit; ${liftHint(key)}`);
 }
 
 /** The honest "cannot measure" result (measure-or-unknown): no fabricated

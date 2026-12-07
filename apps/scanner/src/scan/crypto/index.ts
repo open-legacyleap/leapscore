@@ -17,7 +17,7 @@
 import { stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { ScanContext } from '../detector';
-import { walkSortedTree } from '../tree';
+import { walkContextTree } from '../tree';
 import { isReadBudgetError } from '../budget';
 import { classifyPath, readPriority, DISCOUNTED, type PathClass } from './pathclass';
 import { readKeyMaterial, KEY_MATERIAL_EXT, KEYSTORE_EXT } from './der';
@@ -100,7 +100,7 @@ export function scanCrypto(ctx: ScanContext, signal?: AbortSignal, opts: { fallb
     e.promise = (async () => {
       // Yield once so the remaining crypto detectors of this scan register.
       await null;
-      return runWalk(ctx.clonePath, e.readers.length ? e.readers : e.fallback, signal);
+      return runWalk(ctx, e.readers.length ? e.readers : e.fallback, signal);
     })();
   }
   return e.promise;
@@ -115,10 +115,11 @@ function isCandidate(path: string): boolean {
   return familyOf(path).family != null;
 }
 
-async function runWalk(root: string, readers: Reader[], signal?: AbortSignal): Promise<CryptoScan> {
+async function runWalk(ctx: ScanContext, readers: Reader[], signal?: AbortSignal): Promise<CryptoScan> {
+  const root = ctx.clonePath;
   let paths: string[] = [];
   try {
-    paths = (await walkSortedTree(root)).paths.filter((p) => !p.endsWith('/'));
+    paths = (await walkContextTree(ctx)).paths.filter((p) => !p.endsWith('/'));
   } catch {
     paths = [];
   }

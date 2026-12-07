@@ -15,6 +15,7 @@ import {
 } from "@leapscore/contracts";
 import { runUnifiedScan, EXPANDED_IDS } from "./scan/orchestrator.js";
 import { sealScan } from "./scan/scoring/seal.js";
+import { resolveScanLimits, type ScanLimits } from "./scan/limits.js";
 import type { FactRecord } from "./scan/facts.js";
 import { AdmissionController } from "./admission.js";
 import { ENGINE_VERSION } from "./identity.js";
@@ -54,7 +55,14 @@ function send(res: http.ServerResponse, line: string): boolean {
   return res.write(line);
 }
 
-async function handleScan(req: http.IncomingMessage, res: http.ServerResponse, url: URL): Promise<void> {
+/** Hosted limits are operator-only (scan-limits): resolved once from the
+ * service's own environment, `bounded` unless LEAPSCORE_LIMITS says otherwise.
+ * No request parameter, header, or body field is ever read for limits. */
+export function resolveServerLimits(env: Record<string, string | undefined> = process.env): ScanLimits {
+  return resolveScanLimits({ entryPoint: "hosted", env });
+}
+
+async function handleScan(req: http.IncomingMessage, res: http.ServerResponse, url: URL, limits: ScanLimits): Promise<void> {
   const repo = url.searchParams.get("repo");
   if (!repo || !repo.trim()) {
     res.writeHead(200, NDJSON_HEADERS);
@@ -137,7 +145,7 @@ async function handleScan(req: http.IncomingMessage, res: http.ServerResponse, u
     const scanUrl = toScanUrl(repo);
     const repoSlug = repoSlugFromUrl(repo);
     void repoSlug;
-    const gen = runUnifiedScan(scanUrl);
+    const gen = runUnifiedScan(scanUrl, { limits });
     let finalFacts: FactRecord[] | undefined;
     let snapshot: unknown;
     let scanId: string | undefined;
@@ -226,6 +234,7 @@ async function handleScan(req: http.IncomingMessage, res: http.ServerResponse, u
       execImpl: gitExec,
       scanId,
       repo,
+      limits,
     });
     const result: SealedResult = {
       report: sealed.report,
@@ -251,7 +260,9 @@ async function handleScan(req: http.IncomingMessage, res: http.ServerResponse, u
   }
 }
 
-export function createServer(): http.Server {
+export function createServer(opts: { limits?: ScanLimits } = {}): http.Server {
+  // Resolved at startup: a malformed LEAPSCORE_LIMITS fails the service fast.
+  const limits = opts.limits ?? resolveServerLimits();
   return http.createServer((req, res) => {
     const host = req.headers.host ?? "localhost";
     const url = new URL(req.url ?? "/", `http://${host}`);
@@ -266,7 +277,7 @@ export function createServer(): http.Server {
       return;
     }
     if (url.pathname === "/scan" && req.method === "GET") {
-      void handleScan(req, res, url);
+      void handleScan(req, res, url, limits);
       return;
     }
     res.writeHead(404, { "content-type": "application/json", ...CORS_HEADERS });
@@ -287,6 +298,6 @@ const port = Number(process.env.SCANNER_PORT ?? 4100);
 if (process.env.SCANNER_NO_LISTEN !== "1") {
   const server = createServer();
   server.listen(port, () => {
-    console.log(`[scanner] listening on :${port} engine=${resolveScannerEngineSha7()}`);
+    console.log(`[scanner] listening on :${port} engine=${resolveScannerEngineSha7()} limits=${resolveServerLimits().profile}`);
   });
 }

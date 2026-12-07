@@ -4,6 +4,7 @@ import { scanCrypto, DISCOUNTED, RULE_PACK_VERSION } from '../crypto';
 import { NOT_EXAMINED, NOT_EXAMINED_SHORT, walkNote } from '../crypto/disclosure';
 import { scanDependencies, uniqueDirect, type DirectDep } from '../deps';
 import { lookupPqc, resolvePqc, PQC_SNAPSHOT_VERSION, SNAPSHOT_REFRESH_HINT, type PqcResolution } from '../snapshots';
+import { liftHint } from '../limits';
 
 /** Crypto libraries the rule pack knows but the PQC snapshot may not list —
  * resolved as `unknown` (never ready) when absent from the snapshot. */
@@ -154,7 +155,7 @@ export async function detectSec13(ctx: ScanContext, signal: AbortSignal): Promis
       basisPointer('pqc-snapshot', `${basis} — ${walkNote(scan)}${unknownLibs.length ? `; ${unknownLibs.length} librar${unknownLibs.length === 1 ? 'y' : 'ies'} unknown to the snapshot — ${SNAPSHOT_REFRESH_HINT}` : ''}`),
     ];
     if (deps.readBudgetExhausted) {
-      return unknownFact('SEC-13', 'crypto-rules', started, `manifest reads hit the per-detector read budget before every crypto library was resolved — scan a narrower sub-tree to measure it; ${NOT_EXAMINED_SHORT}`, { facts: facts as unknown as Record<string, unknown>, pointers });
+      return unknownFact('SEC-13', 'crypto-rules', started, `manifest reads hit the per-detector read budget before every crypto library was resolved — scan a narrower sub-tree, or ${liftHint('read-budget')}, to measure it; ${NOT_EXAMINED_SHORT}`, { facts: facts as unknown as Record<string, unknown>, pointers });
     }
     return measuredFact({
       detectorId: 'SEC-13',

@@ -1,5 +1,5 @@
 import type { ScanContext, RawFact } from '../detector';
-import { ghErrorKind, filePointer, basisPointer, measuredFact, unknownFact, readBudgetNote } from './common';
+import { ghErrorKind, filePointer, basisPointer, measuredFact, unknownFact, readBudgetNote, countLimitPointer } from './common';
 import { scanDependencies, uniqueDirect, type DirectDep } from '../deps';
 import { resolveFramework, snapshotVersions, SNAPSHOT_REFRESH_HINT } from '../snapshots';
 import { cachedSourceImports, couplingFor } from '../sourcefiles';
@@ -85,6 +85,7 @@ export async function detectEcos08(ctx: ScanContext, signal: AbortSignal): Promi
       ...[...ecosystems].sort().map((eco) => filePointer(`manifest:${eco}`, 'framework dependency declared here')),
       basisPointer('eol-snapshot', `framework lifecycle from snapshot ${snapshotVersions()['eol-snapshot']}`),
     ];
+    if (imports.filesScanned < imports.sourceFiles) pointers.push(countLimitPointer('source files (import graph)', imports.filesScanned, imports.sourceFiles, 'source-files'));
 
     // na_when: no framework-class dependency detected — the scorer marks this
     // not_applicable; the fact is a real enumeration, not a constant.

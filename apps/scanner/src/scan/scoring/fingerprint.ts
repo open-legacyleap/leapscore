@@ -22,6 +22,9 @@ type FingerprintInput = {
   indicatorSet: string[];
   archetype: string;
   scorePolicy?: string;
+  /** Canonical limits string (scan-limits); omitted for plain `bounded` so a
+   * bounded run hashes exactly as before limits were selectable. */
+  limits?: string;
 };
 
 /** Stable stringify: sorted object keys, arrays in order. */
@@ -80,6 +83,7 @@ export function computeScoreFingerprint(input: FingerprintInput): string {
     indicator_set: [...input.indicatorSet].sort(),
     archetype: input.archetype,
     score_policy: input.scorePolicy ?? 'frozen',
+    ...(input.limits ? { limits: input.limits } : {}),
   };
   return createHash('sha256').update(stableStringify(payload)).digest('hex');
 }

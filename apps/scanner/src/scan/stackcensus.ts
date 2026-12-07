@@ -7,7 +7,7 @@
  * on `cachedSourceImports`, the census is memoised per scan so pins (ECOS-01),
  * plane evidence and disclosures share one traversal.
  */
-import { walkSortedTree } from './tree';
+import { walkContextTree } from './tree';
 import type { ScanContext } from './detector';
 
 export type StackCensusEntry = {
@@ -62,7 +62,7 @@ export async function scanStackCensus(
     paths = opts.paths.filter((p) => !p.endsWith('/'));
   } else {
     try {
-      const walk = await walkSortedTree(ctx.clonePath);
+      const walk = await walkContextTree(ctx);
       paths = walk.paths.filter((p) => !p.endsWith('/'));
     } catch {
       truncated = true;

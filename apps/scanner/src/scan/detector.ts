@@ -1,4 +1,5 @@
 /** engine/detector.ts — Detector contract (05 §1.1, Q2) */
+import type { ScanLimits } from './limits';
 export type IndicatorId = string; // e.g. "SEC-02"
 export type Tier = 'A' | 'B' | 'C' | 'D';
 export type BudgetClass = 'fast' | 'slow-dissolvable' | 'api-budgeted';
@@ -30,6 +31,8 @@ export type ScanContext = {
    * facts (EOL days, staleness, abandonment). Defaults to `Date.now()` when the
    * orchestrator does not thread it (detector-honesty: repeat-run determinism). */
   scanMs?: number;
+  /** Effective coverage limits (scan-limits). Absent means `bounded`. */
+  limits?: ScanLimits;
 };
 
 export type EcosystemManifest = { root: string; ecosystem: Ecosystem; lockfile: string; manifest: string };

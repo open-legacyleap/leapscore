@@ -24,6 +24,9 @@ export type ActionInputs = {
   ratchet?: string;
   /** Output path for the score badge SVG; unset = no badge written. */
   badge?: string;
+  /** Coverage limits (scan-limits): `<profile>[,<name>=<value>...]`, same grammar
+   * as LEAPSCORE_LIMITS; unset = the CLI default (relaxed). */
+  limits?: string;
 };
 
 export function readInputs(getInput: (name: string) => string = core.getInput): ActionInputs {
@@ -37,6 +40,7 @@ export function readInputs(getInput: (name: string) => string = core.getInput): 
     baseline: getInput('baseline') || undefined,
     ratchet: getInput('ratchet') || undefined,
     badge: getInput('badge') || undefined,
+    limits: getInput('limits') || undefined,
   };
 }
 
@@ -88,6 +92,19 @@ function cliReadable(cli: string): boolean {
   }
 }
 
+/** Translate the `limits` input into CLI flags, unchanged in meaning: a bare
+ * token is the profile (`--limits`), a `name=value` token an override
+ * (`--limit`). Validation stays in the CLI, which refuses bad values with exit 2. */
+export function limitsFlags(raw: string | undefined): string[] {
+  if (!raw || !raw.trim()) return [];
+  const flags: string[] = [];
+  for (const part of raw.split(',').map((s) => s.trim()).filter(Boolean)) {
+    if (part.includes('=')) flags.push('--limit', part);
+    else flags.push('--limits', part);
+  }
+  return flags;
+}
+
 /** Build the `scan <path>` argv. `--strict` + `--repo` can never occur: this wrapper never passes `--repo`. */
 export function buildScanArgs(inputs: ActionInputs, scanBin: string): { cmd: string; args: string[] } {
   const args = [scanBin, 'scan', inputs.path, '--out', inputs.outDir];
@@ -99,6 +116,7 @@ export function buildScanArgs(inputs: ActionInputs, scanBin: string): { cmd: str
   const ratchet = ratchetFlag(inputs.ratchet);
   if (ratchet) args.push(ratchet);
   if (inputs.badge) args.push('--badge', inputs.badge);
+  args.push(...limitsFlags(inputs.limits));
   // The committed artifact runs on the runner's own node: no npx, no tsx, no registry.
   return { cmd: process.execPath, args };
 }

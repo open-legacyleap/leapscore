@@ -1,5 +1,5 @@
 import type { ScanContext, RawFact } from '../detector';
-import { ghErrorKind, filePointer, basisPointer, measuredFact, unknownFact, readBudgetNote } from './common';
+import { ghErrorKind, filePointer, basisPointer, measuredFact, unknownFact, readBudgetNote, countLimitPointer } from './common';
 import { scanDependencies } from '../deps';
 import { matchAdvisories, advisoryCoveredEcosystems, advisoryAgeDays, snapshotVersions } from '../snapshots';
 import { cachedSourceImports, isDependencyImported } from '../sourcefiles';
@@ -85,6 +85,7 @@ export async function detectSec01(ctx: ScanContext, signal: AbortSignal): Promis
       : imports.truncated
         ? { status: 'measured' as const, confidence: 'low' as const, scopeLimited: true }
         : { status: 'measured' as const, confidence: 'medium' as const };
+    if (imports.filesScanned < imports.sourceFiles) pointers.push(countLimitPointer('source files (import graph)', imports.filesScanned, imports.sourceFiles, 'source-files'));
     return measuredFact({
       detectorId: 'SEC-01',
       producer: 'advisory-snapshot',

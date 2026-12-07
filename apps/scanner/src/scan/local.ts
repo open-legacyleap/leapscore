@@ -3,7 +3,7 @@ import { stat, readFile as fsReadFile } from 'node:fs/promises';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { basename, join, resolve } from 'node:path';
-import { createBudgetControllerForIndicators, budgetForIndicators, BUDGET_COST, INDICATOR_BUDGET_CLASS, computeSampleN, partitionByteCap, isKillerTrip, IDENTITY_READ_ALLOCATION } from './budget';
+import { createBudgetControllerForIndicators, budgetForIndicators, BUDGET_COST, INDICATOR_BUDGET_CLASS, computeSampleN, partitionByteCap, isKillerTrip, } from './budget';
 import { walkSortedTree } from './tree';
 import { buildToolVersions, toolVersion } from './detectors/common';
 import { snapshotVersions } from './snapshots';
@@ -44,6 +44,7 @@ import { detectSec11 } from './detectors/sec11';
 import { detectSec12 } from './detectors/sec12';
 import { detectSec13 } from './detectors/sec13';
 import type { ScanContext } from './detector';
+import { BOUNDED, describeLimits, makeScanLimits, type ScanLimits } from './limits';
 
 /** The 6 GH-API detectors never run on local paths. */
 export const GH_ONLY_IDS = new Set(['VEL-06', 'VEL-09', 'VEL-08', 'VEL-10', 'SEC-07', 'TEST-08']);
@@ -82,8 +83,10 @@ export type LocalScanOpts = {
   fetchImpl?: typeof fetch;
   byteCap?: number;
   scannedCommitOverride?: string;
-  /** Override the wall-clock killer (4.1 verification only; default KILLER_TIMEOUT_MS). */
+  /** Override the wall-clock killer (4.1 verification only; default: the limits' killer). */
   killerMs?: number;
+  /** Effective coverage limits (scan-limits). Default `bounded`; the CLI resolves and passes them. */
+  limits?: ScanLimits;
 };
 
 export type LocalScanEvent = {
@@ -196,7 +199,11 @@ export async function* runLocalScan(
   const ids = requested.filter((id) => LOCAL_IDS.includes(id));
   const { budgetMs, breakdown, indicatorCount } = budgetForIndicators(ids, { withCloneBase: true });
   const totalCost = ids.reduce((a, id) => a + (BUDGET_COST[INDICATOR_BUDGET_CLASS[id] ?? 'fast'] ?? 5000), 0) + 30000;
-  const budget = createBudgetControllerForIndicators(ids, { withCloneBase: true, byteCap: opts.byteCap, killerMs: opts.killerMs });
+  // `byteCap` is the legacy test knob: it caps both the shared reader and the detector budget.
+  const limits: ScanLimits = opts.byteCap != null
+    ? makeScanLimits((opts.limits ?? BOUNDED).profile, { ...(opts.limits ?? BOUNDED).overrides, 'read-budget': opts.byteCap, 'clone-budget': opts.byteCap })
+    : (opts.limits ?? BOUNDED);
+  const budget = createBudgetControllerForIndicators(ids, { withCloneBase: true, byteCap: limits.cloneBudget, killerMs: opts.killerMs ?? limits.killerMs });
   const start = Date.now();
   // One scan instant, shared by the snapshot and the identity subject.
   const scannedAt = new Date().toISOString();
@@ -210,9 +217,11 @@ export async function* runLocalScan(
   {
     const elapsedMs = Date.now() - start;
     yield { type: 'trace', ts: elapsedMs, elapsedMs, label: `Budget ${Math.ceil(budgetMs / 1000)}s · ${indicatorCount} indicators (local, no clone)`, phase: 'budget' };
+    // scan-limits: the effective profile and every override, disclosed in the trace.
+    yield { type: 'trace', ts: elapsedMs, elapsedMs, label: describeLimits(limits), phase: 'budget' };
   }
 
-  const readFile = bindLocalReadFile(absPath, { byteCap: opts.byteCap, signal });
+  const readFile = bindLocalReadFile(absPath, { byteCap: limits.cloneBudget, signal });
   const commitSha = opts.scannedCommitOverride ?? await resolveLocalCommit(absPath);
 
   // Deterministic bounding (1.2): single canonical sorted walk → fileCount → sampleN,
@@ -221,8 +230,8 @@ export async function* runLocalScan(
   let sampleN: number | undefined;
   let treeWalk: Awaited<ReturnType<typeof walkSortedTree>> | null = null;
   try {
-    treeWalk = await walkSortedTree(absPath);
-    sampleN = computeSampleN(treeWalk.fileCount);
+    treeWalk = await walkSortedTree(absPath, { maxDepth: limits.treeDepth });
+    sampleN = computeSampleN(treeWalk.fileCount, { maxFiles: limits.sampleFiles });
     budget.setSampleN(sampleN);
     const elapsedMs = Date.now() - start;
     yield { type: 'trace', ts: elapsedMs, elapsedMs, label: `Tree walk — ${treeWalk.fileCount} files, sampleN ${sampleN ?? 'full'} (canonical sorted order)`, phase: 'budget' };
@@ -271,6 +280,7 @@ export async function* runLocalScan(
     // Deterministic scan instant: date-derived facts (EOL days, staleness,
     // abandonment) reference the scan start, not each detector's wall clock.
     scanMs: start,
+    limits,
   };
 
   // Identity pass (report-identity D2): scan-driver work beside archetype
@@ -286,7 +296,7 @@ export async function* runLocalScan(
       identity = await deriveIdentity({
         walk: treeWalk,
         manifests: ctx.manifests,
-        readFile: bindLocalReadFile(absPath, { byteCap: IDENTITY_READ_ALLOCATION, signal }),
+        readFile: bindLocalReadFile(absPath, { byteCap: limits.identityBudget, signal }),
         archetype: archetypeResult,
         census,
         subject,
@@ -341,7 +351,7 @@ export async function* runLocalScan(
   const starts = reqDetectors.map(() => Date.now());
   // Partitioned byte budgets (1.3): each detector reads through an independent
   // counter so scheduling order cannot let one detector starve another.
-  const partitioned = bindLocalReadFilePartitioned(absPath, { byteCap: opts.byteCap, signal });
+  const partitioned = bindLocalReadFilePartitioned(absPath, { byteCap: limits.readBudget, signal });
   const perDetectorCap = partitionByteCap(partitioned.totalCap, Math.max(1, reqDetectors.length));
   const detectorCtxs = reqDetectors.map(() => ({ ...ctx, readFile: partitioned.forDetector(perDetectorCap) }));
   let settled: Array<{ ok: boolean; value?: FactRecord; error?: unknown; durationMs: number }>;

@@ -6,11 +6,11 @@
  * caller can label the derived fact `estimated`/`scope-limited` rather than
  * `measured` over a partial surface.
  */
-import { walkSortedTree } from './tree';
+import { walkContextTree } from './tree';
 import type { ScanContext } from './detector';
+import { limitsOf } from './limits';
 
 const SOURCE_EXT = /\.(m|c)?[jt]sx?$|\.py$|\.go$|\.java$|\.rb$|\.php$|\.rs$|\.kt$|\.scala$|\.cs$|\.vb$/;
-const MAX_SOURCE_FILES = 400;
 const MAX_BYTES_PER_FILE = 256 * 1024;
 
 const FACADE_DIR = /(^|\/)(adapters?|ports?|facade|gateways?|clients?|infra|infrastructure)(\/|$)/i;
@@ -106,7 +106,7 @@ export function matchesDependency(token: string, depName: string): boolean {
 export async function scanSourceImports(ctx: ScanContext, signal?: AbortSignal): Promise<ImportScan> {
   let paths: string[] = [];
   try {
-    const walk = await walkSortedTree(ctx.clonePath);
+    const walk = await walkContextTree(ctx);
     paths = walk.paths.filter((p) => !p.endsWith('/'));
   } catch {
     paths = [];
@@ -119,7 +119,7 @@ export async function scanSourceImports(ctx: ScanContext, signal?: AbortSignal):
   let truncated = false;
   for (const path of sourcePaths) {
     if (signal?.aborted) { truncated = true; break; }
-    if (filesScanned >= MAX_SOURCE_FILES) { truncated = true; break; }
+    if (filesScanned >= limitsOf(ctx).sourceFiles) { truncated = true; break; }
     const read = await readText(ctx, path);
     if (read == null) continue;
     if (read.capped) truncated = true; // byte-capped read: the file contributed a partial import surface
@@ -175,7 +175,7 @@ export async function cachedSourceImports(ctx: ScanContext, signal?: AbortSignal
 export async function readWorkflows(ctx: ScanContext, signal?: AbortSignal): Promise<{ text: string; files: string[] }> {
   let paths: string[] = [];
   try {
-    const walk = await walkSortedTree(ctx.clonePath);
+    const walk = await walkContextTree(ctx);
     paths = walk.paths.filter((p) => !p.endsWith('/'));
   } catch {
     paths = [];

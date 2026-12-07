@@ -1,5 +1,5 @@
 import type { ScanContext, RawFact } from '../detector';
-import { ghErrorKind, filePointer, measuredFact, unknownFact, readBudgetNote } from './common';
+import { ghErrorKind, filePointer, measuredFact, unknownFact, readBudgetNote, countLimitPointer } from './common';
 import { scanTestFiles } from '../testfiles';
 
 const WHAT_IT_TAKES =
@@ -42,6 +42,7 @@ export async function detectTest03(ctx: ScanContext, signal: AbortSignal): Promi
       },
     };
     const pointers = scan.files.slice(0, 10).map((f) => filePointer(f.path, `tier ${f.tier}${f.highConfidence ? '' : ' (low-confidence)'}; ${f.tests} test defs`));
+    if (scan.truncated && scan.files.length < scan.total) pointers.push(countLimitPointer('test files', scan.files.length, scan.total, 'test-files'));
     return measuredFact({
       detectorId: 'TEST-03',
       producer: 'test-classify',

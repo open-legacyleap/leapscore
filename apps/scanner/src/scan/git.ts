@@ -49,6 +49,11 @@ function bump(m: Map<string, number>, k: string): void {
 
 /** Bounded `git log --name-only` churn + bugfix-subject proxy (ARCH-05).
  * `null` when history is unavailable. */
+/** `--max-count` for a commit limit; an unbounded limit (`Infinity`) passes none. */
+function maxCountArg(maxCommits: number): string[] {
+  return Number.isFinite(maxCommits) ? [`--max-count=${maxCommits}`] : [];
+}
+
 export async function gitChurn(
   root: string,
   opts: { sinceDays?: number; maxCommits?: number; signal?: AbortSignal; timeoutMs?: number; nowMs?: number } = {},
@@ -59,7 +64,7 @@ export async function gitChurn(
   const sinceIso = new Date(nowMs - windowDays * 86_400_000).toISOString();
   const r = await runGit(
     root,
-    ['log', `--since=${sinceIso}`, `--max-count=${maxCommits}`, '--name-only', '--pretty=format:\u0001%ct\u001f%s'],
+    ['log', `--since=${sinceIso}`, ...maxCountArg(maxCommits), '--name-only', '--pretty=format:\u0001%ct\u001f%s'],
     opts,
   );
   if (!r) return null;
@@ -149,7 +154,7 @@ export async function gitLogPatch(
   opts: { maxCommits?: number; signal?: AbortSignal; timeoutMs?: number } = {},
 ): Promise<GitPatch | null> {
   const maxCommits = opts.maxCommits ?? 200;
-  const r = await runGit(root, ['log', '-p', '--all', '--no-merges', `--max-count=${maxCommits}`, '--format=\u0001%H'], opts);
+  const r = await runGit(root, ['log', '-p', '--all', '--no-merges', ...maxCountArg(maxCommits), '--format=\u0001%H'], opts);
   if (!r) return null;
   const commits = (r.stdout.match(/^\u0001[0-9a-f]{4,40}$/gm) ?? []).length;
   return { patch: r.stdout, commits, truncated: commits >= maxCommits };

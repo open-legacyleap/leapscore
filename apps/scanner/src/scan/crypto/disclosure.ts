@@ -1,6 +1,7 @@
 /** crypto/disclosure.ts — shared disclosure for the crypto detectors
  * (cryptographic-posture: "Unseen crypto is disclosed, never assumed clean"). */
 import type { CryptoFinding } from './index';
+import { liftHint } from '../limits';
 
 /** What static analysis did not examine — stated on every SEC-11/12/13 row. */
 export const NOT_EXAMINED = ['runtime TLS negotiation', 'CDN/HSM-terminated crypto', 'compiled binaries'] as const;
@@ -26,7 +27,7 @@ export function tallyText(t: Record<string, number>): string {
 
 /** Coverage disclosure for the walk (files scanned / total, truncation). */
 export function walkNote(s: { files_scanned: number; files_total: number; truncated: boolean; truncated_counted: boolean; files_skipped_large: number }): string {
-  const trunc = s.truncated_counted ? '; read budget ended before every core/non-core file was read (scope-limited)' : s.truncated ? '; read budget ended in test/fixture/vendored paths only' : '';
+  const trunc = s.truncated_counted ? `; read budget ended before every core/non-core file was read (scope-limited; ${liftHint('read-budget')})` : s.truncated ? '; read budget ended in test/fixture/vendored paths only' : '';
   const large = s.files_skipped_large ? `; ${s.files_skipped_large} file(s) > 1 MB skipped` : '';
   return `${s.files_scanned}/${s.files_total} candidate files read${trunc}${large}`;
 }

@@ -1,5 +1,5 @@
 import type { ScanContext, RawFact } from '../detector';
-import { ghErrorKind, filePointer, basisPointer, measuredFact, unknownFact, readBudgetNote } from './common';
+import { ghErrorKind, filePointer, basisPointer, measuredFact, unknownFact, readBudgetNote, countLimitPointer } from './common';
 import { scanTestFiles } from '../testfiles';
 import { isGitRepo, gitBlameLineAgeDays } from '../git';
 import { readWorkflows } from '../sourcefiles';
@@ -65,6 +65,7 @@ export async function detectTest05(ctx: ScanContext, signal: AbortSignal): Promi
       ...withSkips.slice(0, 8).map((f) => filePointer(f.path, `${f.skips.length} skip marker(s) at line(s) ${f.skips.slice(0, 5).join(', ')}`)),
       ...(git ? [basisPointer('git', `git blame -L for ${agedSkips.length} skip marker(s)${blameAvailable ? '' : ' (blame partially unavailable)'}`)] : [basisPointer('scan', 'no git history — skip age dropped')]),
     ];
+    if (scan.truncated && scan.files.length < scan.total) pointers.push(countLimitPointer('test files', scan.files.length, scan.total, 'test-files'));
     return measuredFact({
       detectorId: 'TEST-05',
       producer: 'test-scan',

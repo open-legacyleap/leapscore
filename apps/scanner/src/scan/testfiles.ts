@@ -10,9 +10,10 @@
  * and VB `<…>` forms) and their skip forms, plus `truncated` when either read
  * bound (file count, per-file bytes) drops part of the surface.
  */
-import { walkSortedTree } from './tree';
+import { walkContextTree } from './tree';
 import { isReadBudgetError } from './budget';
 import type { ScanContext } from './detector';
+import { limitsOf } from './limits';
 
 export type TestTier = 'unit' | 'integration' | 'e2e' | 'unclassified';
 
@@ -107,7 +108,6 @@ const SKIP_MARKERS = [
   /\bAssert\.Inconclusive\s*\(/g,
 ];
 
-const MAX_TEST_FILES_READ = 80;
 const MAX_BYTES_PER_FILE = 256 * 1024;
 
 function isTestPath(p: string): boolean {
@@ -154,7 +154,7 @@ async function boundedText(ctx: ScanContext, path: string): Promise<{ text: stri
 export async function scanTestFiles(ctx: ScanContext, signal?: AbortSignal): Promise<TestScan> {
   let paths: string[];
   try {
-    const walk = await walkSortedTree(ctx.clonePath);
+    const walk = await walkContextTree(ctx);
     paths = walk.paths.filter((p) => !p.endsWith('/'));
   } catch {
     paths = [];
@@ -165,7 +165,7 @@ export async function scanTestFiles(ctx: ScanContext, signal?: AbortSignal): Pro
   let unreadByBudget = 0;
   for (const path of testPaths) {
     if (signal?.aborted) { truncated = true; break; }
-    if (files.length >= MAX_TEST_FILES_READ) { truncated = true; break; }
+    if (files.length >= limitsOf(ctx).testFiles) { truncated = true; break; }
     const fromPath = classifyByPath(path);
     const read = await boundedText(ctx, path);
     if (read?.budgetBlocked) {

@@ -1,6 +1,7 @@
 /** apps/scanner/src/scan/tree.ts — canonical sorted file-tree walk (deterministic-scoring D1/D2) */
 import { readdir } from 'node:fs/promises';
 import { join } from 'node:path';
+import { limitsOf, type ScanLimits } from './limits';
 
 /** Sorted readdir: canonical byte-order so every consumer sees the same order on any machine. */
 export async function sortedReaddir(dir: string): Promise<string[]> {
@@ -32,6 +33,11 @@ const SKIP_DIRS = new Set([
   // .NET bin/Debug|Release outputs are covered transitively.
   'obj', 'target', '.gradle', '.vs', '__history', '__recovery',
 ]);
+
+/** The canonical walk of a scan context, at the context's tree-depth limit. */
+export function walkContextTree(ctx: { clonePath: string; limits?: ScanLimits }): Promise<SortedWalk> {
+  return walkSortedTree(ctx.clonePath, { maxDepth: limitsOf(ctx).treeDepth });
+}
 
 /** Walk the target tree once in canonical sorted order. Shared by the scan seam (D1). */
 export async function walkSortedTree(root: string, opts: { maxDepth?: number } = {}): Promise<SortedWalk> {

@@ -1,5 +1,5 @@
 import type { ScanContext, RawFact } from '../detector';
-import { ghErrorKind, filePointer, basisPointer, measuredFact, unknownFact, readBudgetNote } from './common';
+import { ghErrorKind, filePointer, basisPointer, measuredFact, unknownFact, readBudgetNote, countLimitPointer } from './common';
 import { scanDependencies, uniqueDirect, type DirectDep } from '../deps';
 import { lookupPackage, snapshotVersions } from '../snapshots';
 import { cachedSourceImports, isDependencyImported } from '../sourcefiles';
@@ -87,6 +87,7 @@ export async function detectEcos03(ctx: ScanContext, signal: AbortSignal): Promi
       ...scan.lockfiles.map((l) => filePointer(l.path, `${l.packages} lockfile package entries resolved against the package-metadata table`)).slice(0, 3),
       basisPointer('eol-snapshot', `last-release metadata from snapshot ${snapshotVersions()['eol-snapshot']}`),
     ];
+    if (imports.filesScanned < imports.sourceFiles) pointers.push(countLimitPointer('source files (import graph)', imports.filesScanned, imports.sourceFiles, 'source-files'));
     if (resolvable === 0) {
       return unknownFact('ECOS-03', 'lockfile-parse', started,
         `every load-bearing dependency is unresolvable against the vendored package-metadata table (${total} deps)`,

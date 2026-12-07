@@ -15,6 +15,8 @@
  *   deltas for rows graded in one (spec: row-wise comparison and transitions);
  * - one kind per difference with `model-change` taking precedence over
  *   `scored-change` (D4);
+ * - a limits-profile difference is classified, never refused: rows truncated
+ *   by a coverage limit in either run are `coverage-change` (scan-limits D5);
  * - headline decomposition by kind with a disclosed residual (D8);
  * - ratchet semantics: gate the code-attributable part, refuse on
  *   `incomparable` rather than passing (D6/D7).
@@ -22,6 +24,8 @@
 import {
   DELTA_DOCUMENT,
   DELTA_SCHEMA_VERSION,
+  effectiveLimits,
+  limitsKey,
   resolveRequestedIndicators,
   type ComparabilityBlockingCause,
   type ComparabilityInputReport,
@@ -55,8 +59,17 @@ export type DiffRow = {
   score?: number;
   reason?: string;
   unknown_measure_path?: string;
-  evidence?: { tool?: string; tool_version?: string; pointers?: DiffEvidencePointer[] };
+  evidence?: { tool?: string; tool_version?: string; pointers?: DiffEvidencePointer[]; truncated?: boolean };
 };
+
+/** A row whose producing fact hit a deterministic bound (read budget / count
+ *  limit). Under different limits its value depends on the budget, not only on
+ *  the code. The marker may also be set by non-limit causes (abort, missing
+ *  history); classifying those as coverage is the conservative error — it never
+ *  blames code (scan-limits D5). */
+function limitSensitive(row: DiffRow): boolean {
+  return row.evidence?.truncated === true;
+}
 
 /** A row absent from a run's table is `not_implemented` for that run — the one
  *  honest reading of "this slice does not build it". */
@@ -244,6 +257,7 @@ type ComparabilityOutcome = {
   inputs: ComparabilityInputReport[];
   exclusions: { rows: string[]; producers: DeltaProducerExclusion[] };
   requestedDiffer: boolean;
+  limitsDiffer: boolean;
 };
 
 function comparability(base: RunView, cur: RunView): ComparabilityOutcome {
@@ -263,6 +277,7 @@ function comparability(base: RunView, cur: RunView): ComparabilityOutcome {
     inputs: [...inputs, input(name, false, detail)],
     exclusions: empty,
     requestedDiffer: false,
+    limitsDiffer: false,
   });
 
   // Subject identity.
@@ -341,6 +356,13 @@ function comparability(base: RunView, cur: RunView): ComparabilityOutcome {
   const cPolicy = cMeta.score_policy ?? headlineOf(cur.envelope).policy ?? 'frozen';
   inputs.push(input('score-policy', bPolicy === cPolicy, `${bPolicy} vs ${cPolicy}`));
 
+  // Coverage limits (scan-limits): classified, never blocking. An envelope
+  // without the field sealed under plain `bounded`.
+  const bLimits = limitsKey(effectiveLimits(bMeta));
+  const cLimits = limitsKey(effectiveLimits(cMeta));
+  const limitsDiffer = bLimits !== cLimits;
+  inputs.push(input('limits', !limitsDiffer, `${bLimits} vs ${cLimits}`));
+
   inputs.push(
     input(
       'producer-versions',
@@ -356,10 +378,10 @@ function comparability(base: RunView, cur: RunView): ComparabilityOutcome {
   const status: ComparabilityVerdict =
     exclusions.rows.length > 0
       ? 'comparable-with-row-exclusions'
-      : requestedDiffer
+      : requestedDiffer || limitsDiffer
         ? 'comparable-with-coverage-change'
         : 'comparable';
-  return { status, inputs, exclusions, requestedDiffer };
+  return { status, inputs, exclusions, requestedDiffer, limitsDiffer };
 }
 
 // ---------------------------------------------------------------------------
@@ -408,7 +430,7 @@ type RowCase = {
   excluded: boolean;
 };
 
-function rowCases(base: RunView, cur: RunView, exclusions: Set<string>): RowCase[] {
+function rowCases(base: RunView, cur: RunView, exclusions: Set<string>, limitsDiffer = false): RowCase[] {
   const ids = [...new Set([...cur.order, ...base.order])].sort();
   const cases: RowCase[] = [];
   for (const id of ids) {
@@ -420,10 +442,14 @@ function rowCases(base: RunView, cur: RunView, exclusions: Set<string>): RowCase
     const scoreMoved = gradedBoth && Number(baseRow.score ?? 0) !== Number(curRow.score ?? 0);
     const statusMoved = baseRow.status !== curRow.status;
 
+    const limitBound = limitsDiffer && (limitSensitive(baseRow) || limitSensitive(curRow));
+
     let kind: DeltaKind | 'none' = 'none';
     if (excluded) kind = 'model-change';
     else if (transition) kind = TRANSITION_KIND[transition];
     else if (statusMoved) kind = 'coverage-change';
+    // Different limits: a truncated row's movement is the budget's, not the code's.
+    else if (scoreMoved && limitBound) kind = 'coverage-change';
     else if (scoreMoved) kind = 'scored-change';
 
     if (kind === 'none') continue;
@@ -615,7 +641,7 @@ export function computeDelta(baseline: ReportEnvelope, current: ReportEnvelope):
   }
 
   const excluded = new Set(comparabilityOutcome.exclusions.rows);
-  const cases = rowCases(base, cur, excluded);
+  const cases = rowCases(base, cur, excluded, comparabilityOutcome.limitsDiffer);
   const rows = cases.map(rowDifference);
   const transitions: DeltaTransitionEntry[] = cases
     .filter((c) => rowDifference(c).transition)
@@ -644,6 +670,12 @@ export function computeDelta(baseline: ReportEnvelope, current: ReportEnvelope):
   if (transitionRows.length) {
     notes.push(
       `${transitionRows.length} row(s) entered or left the graded set (coverage, applicability, or implementation) and contribute no code movement`,
+    );
+  }
+  if (comparabilityOutcome.limitsDiffer) {
+    const limitsInput = comparabilityOutcome.inputs.find((i) => i.name === 'limits');
+    notes.push(
+      `the runs sealed under different coverage limits (${limitsInput?.detail ?? 'limits differ'}) — rows truncated by a limit in either run are classified coverage-change and excluded from code attribution`,
     );
   }
   if (basePolicy !== curPolicy) {

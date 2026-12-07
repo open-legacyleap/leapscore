@@ -8,6 +8,7 @@ import { stat } from 'node:fs/promises';
 import { resolve, basename, dirname } from 'node:path';
 import { runUnifiedScan } from '../src/scan/orchestrator';
 import { runLocalScan } from '../src/scan/local';
+import { resolveScanLimits, type ScanLimits } from '../src/scan/limits';
 import { sealScan, CONTRACT_VERSION, localSlugFromPath, formatStdout } from '../src/scan/scoring/seal';
 import { renderHtml, renderMarkdown } from '../src/scan/render';
 import { renderBadgeSvg, renderBadgeSnippet } from '../src/scan/badge';
@@ -25,7 +26,7 @@ import {
   type ReportIdentity,
 } from '@leapscore/contracts';
 
-export const USAGE = `leapscore-scan [scan] [<path> | --repo <owner/repo>] --out <dir> [--strict] [--fail-under <0-100> | --fail-under-band <critical|high|moderate|low>] [--baseline <report.json> [--ratchet[=<tolerance-pp>]]] [--badge <path>] [--sha <sha>] [--engine-ref <sha>] [--score-policy frozen|legacy]
+export const USAGE = `leapscore-scan [scan] [<path> | --repo <owner/repo>] --out <dir> [--strict] [--fail-under <0-100> | --fail-under-band <critical|high|moderate|low>] [--baseline <report.json> [--ratchet[=<tolerance-pp>]]] [--badge <path>] [--sha <sha>] [--engine-ref <sha>] [--score-policy frozen|legacy] [--limits relaxed|bounded] [--limit <name>=<value>]...
 
   scan <path>             Local directory scan (default entry): no clone, no GH-API, 28 local detectors
   --repo <owner/repo>     Remote scan subject as owner/repo (no https:// prefix, no .git suffix)
@@ -48,6 +49,13 @@ export const USAGE = `leapscore-scan [scan] [<path> | --repo <owner/repo>] --out
                           report trio or the score fingerprint. Refuses fixtures and delta documents.
   --engine-ref <sha>      Pinned engine ref for meta.engineSha7 identity (else LEAPSCORE_SHA/git/unknown)
   --score-policy <p>      Headline policy: frozen (default; unknowns disclosed as unscored) or legacy (renormalized reference as headline, one-release escape hatch)
+  --limits <profile>      Coverage limits: relaxed (default; no aggregate read/count budgets, 30 min killer) or
+                          bounded (the fixed budgets, 240s killer). Env: LEAPSCORE_LIMITS=<profile>[,<name>=<value>...].
+                          A non-bounded profile is recorded in meta.limits and joins the score fingerprint.
+  --limit <name>=<value>  Override one coverage limit on top of the profile (repeatable): read-budget, identity-budget,
+                          clone-budget (sizes, e.g. 64MB), sample-files, tree-depth, secrets-files, secrets-commits,
+                          source-files, test-files, churn-commits (counts), killer (duration, e.g. 30m); "unlimited"
+                          lifts a size or count. Per-file safety caps and path filters are not overridable.
   --help                  Print this usage
 
   Exits: 0 pass · 1 crash · 2 usage-or-refused · 3 threshold trip (--fail-under / --fail-under-band) or ratchet trip (--ratchet)
@@ -80,6 +88,10 @@ export type ParsedArgs = {
   /** Output path for the score badge SVG; unset = no badge written. */
   badge?: string;
   scorePolicy?: string;
+  /** `--limits <profile>` (scan-limits). */
+  limits?: string;
+  /** Repeatable `--limit <name>=<value>` overrides, in order. */
+  limitOverrides?: string[];
   surface?: boolean;
   surfaceFrom?: string;
   repoA?: string;
@@ -115,6 +127,10 @@ export function parseArgs(argv: string[]): ParsedArgs {
     } else if (a.startsWith('--ratchet=')) out.ratchet = a.slice('--ratchet='.length);
     else if (a === '--badge') out.badge = argv[++i] ?? '';
     else if (a === '--score-policy') out.scorePolicy = argv[++i];
+    else if (a === '--limits') out.limits = argv[++i] ?? '';
+    else if (a === '--limit') (out.limitOverrides ??= []).push(argv[++i] ?? '');
+    else if (a.startsWith('--limits=')) out.limits = a.slice('--limits='.length);
+    else if (a.startsWith('--limit=')) (out.limitOverrides ??= []).push(a.slice('--limit='.length));
     else if (a === '--surface-from') out.surfaceFrom = argv[++i];
     else if (a === '--repo-a') out.repoA = argv[++i];
     else if (a === '--run-url') out.runUrl = argv[++i];
@@ -403,6 +419,15 @@ export async function main(argv: string[], opts: MainOpts = {}): Promise<number>
     stderr(e instanceof Error ? e.message : String(e));
     return EXIT_USAGE;
   }
+  // Coverage limits (scan-limits): resolved once, before any work; an unknown
+  // profile, key, or value is a usage error that writes nothing.
+  let limits: ScanLimits;
+  try {
+    limits = resolveScanLimits({ flag: args.limits, overrides: args.limitOverrides, env, entryPoint: 'cli' });
+  } catch (e) {
+    stderr(`${e instanceof Error ? e.message : String(e)}\n${USAGE}`);
+    return EXIT_USAGE;
+  }
   let badgePath: string | undefined;
   try {
     badgePath = parseBadgePath(args.badge);
@@ -450,11 +475,11 @@ export async function main(argv: string[], opts: MainOpts = {}): Promise<number>
   const trace: Array<{ ts: number; elapsedMs: number; label: string; type?: string }> = [];
 
   if (useLocal) {
-    return await runLocalMain(args.path!, { env, stdout, stderr, outDir, startMs, trace, failUnder, failUnderBand, scorePolicy, strict: !!args.strict, engineRef: args.engineRef, baseline, ratchet, badge: badgePath });
+    return await runLocalMain(args.path!, { env, stdout, stderr, outDir, startMs, trace, failUnder, failUnderBand, scorePolicy, limits, strict: !!args.strict, engineRef: args.engineRef, baseline, ratchet, badge: badgePath });
   }
   const repo = validateRepoSafe(args.repo, stderr);
   if (!repo) return EXIT_USAGE;
-  return await runRemoteMain(repo, { env, stdout, stderr, outDir, startMs, trace, failUnder, failUnderBand, scorePolicy, engineRef: args.engineRef, baseline, ratchet, badge: badgePath });
+  return await runRemoteMain(repo, { env, stdout, stderr, outDir, startMs, trace, failUnder, failUnderBand, scorePolicy, limits, engineRef: args.engineRef, baseline, ratchet, badge: badgePath });
 }
 
 function validateRepoSafe(raw: string | undefined, stderr: (s: string) => void): string | null {
@@ -477,6 +502,9 @@ type RunOpts = {
   /** Public band name (critical|high|moderate|low); mutex with failUnder. */
   failUnderBand: string | undefined;
   scorePolicy: ScorePolicy;
+  /** Effective coverage limits (scan-limits), resolved by `main` before any
+   * work. Absent (direct callers) means plain `bounded`. */
+  limits?: ScanLimits;
   engineRef?: string;
   /** Parsed + validated baseline envelope; absent for an unbaselined run. */
   baseline?: ReportEnvelope;
@@ -509,9 +537,8 @@ async function runLocalMain(
   let identity: RenderInput['identity'] | undefined;
   let scanId: string | undefined;
   try {
-    const killerEnv = (o.env.LEAPSCORE_KILLER_MS ?? '') as string;
-    const killerMs = killerEnv !== '' && Number.isFinite(Number(killerEnv)) ? Number(killerEnv) : undefined;
-    const gen = runLocalScan(absPath, { strict: o.strict, killerMs });
+    // LEAPSCORE_KILLER_MS is folded into the resolved limits' killer.
+    const gen = runLocalScan(absPath, { strict: o.strict, limits: o.limits });
     for await (const evt of gen) {
       if (evt.type === 'meta') {
         budgetMs = (evt.budgetMs as number) ?? 0;
@@ -576,6 +603,7 @@ async function runLocalMain(
     repoUrl: `file://${basename(absPath)}`,
     strict: o.strict,
     scorePolicy: o.scorePolicy,
+    limits: o.limits,
   });
 
   return await writeReportsAndExit(sealed, o);
@@ -592,9 +620,8 @@ async function runRemoteMain(repo: string, o: RunOpts): Promise<number> {
   let identity: RenderInput['identity'] | undefined;
   let scanId: string | undefined;
   try {
-    const killerEnv = (o.env.LEAPSCORE_KILLER_MS ?? '') as string;
-    const killerMs = killerEnv !== '' && Number.isFinite(Number(killerEnv)) ? Number(killerEnv) : undefined;
-    const gen = runUnifiedScan(repoUrl, { ...(token ? { token } : {}), ...(killerMs != null ? { killerMs } : {}) });
+    // LEAPSCORE_KILLER_MS is folded into the resolved limits' killer.
+    const gen = runUnifiedScan(repoUrl, { ...(token ? { token } : {}), limits: o.limits });
     for await (const evt of gen) {
       if (evt.type === 'meta') {
         budgetMs = evt.budgetMs ?? 0;
@@ -656,6 +683,7 @@ async function runRemoteMain(repo: string, o: RunOpts): Promise<number> {
     repo,
     strict: false,
     scorePolicy: o.scorePolicy,
+    limits: o.limits,
   });
 
   return await writeReportsAndExit(sealed, o);

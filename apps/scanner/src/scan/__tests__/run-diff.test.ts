@@ -160,7 +160,7 @@ describe('3.6 identical inputs yield comparable and every verdict names its inpu
     const delta = computeDelta(base, cur);
     expect(delta.verdict.status).toBe('comparable');
     const names = delta.verdict.inputs.map((i) => i.name).sort();
-    expect(names).toEqual(['engine-identity', 'fingerprint-era', 'producer-versions', 'requested-indicators', 'rubric-version', 'score-policy', 'subject']);
+    expect(names).toEqual(['engine-identity', 'fingerprint-era', 'limits', 'producer-versions', 'requested-indicators', 'rubric-version', 'score-policy', 'subject']);
     for (const i of delta.verdict.inputs) expect(i.matched, i.name).toBe(true);
   });
   it('a verdict names which inputs matched and which differed', () => {

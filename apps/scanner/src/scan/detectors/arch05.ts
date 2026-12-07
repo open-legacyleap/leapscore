@@ -1,6 +1,7 @@
 import type { ScanContext, RawFact } from '../detector';
 import { ghErrorKind, basisPointer, filePointer, measuredFact, unknownFact } from './common';
 import { isGitRepo, gitChurn, gitRepoAgeDays, gitCommitCount } from '../git';
+import { BOUNDED_VALUES, limitsOf } from '../limits';
 
 const MIN_COMMITS = 200;
 const MIN_AGE_DAYS = 180;
@@ -33,7 +34,14 @@ export async function detectArch05(ctx: ScanContext, signal: AbortSignal): Promi
       return unknownFact('ARCH-05', 'git', started,
         `history too thin: ${commits} commits / ${ageDays}d (< ${MIN_COMMITS} commits or < ${MIN_AGE_DAYS}d) — ${whatItTakes}`);
     }
-    const churn = await gitChurn(ctx.clonePath, { sinceDays: WINDOW_DAYS, signal, nowMs });
+    const maxCommits = limitsOf(ctx).churnCommits;
+    let churn = await gitChurn(ctx.clonePath, { sinceDays: WINDOW_DAYS, maxCommits, signal, nowMs });
+    // Unlimited churn can overflow git's output buffer: fall back to the bounded
+    // depth and disclose it as truncated history (scan-limits design D7).
+    if (!churn && maxCommits > BOUNDED_VALUES.churnCommits && !signal.aborted) {
+      const fallback = await gitChurn(ctx.clonePath, { sinceDays: WINDOW_DAYS, maxCommits: BOUNDED_VALUES.churnCommits, signal, nowMs });
+      if (fallback) churn = { ...fallback, historyTruncated: true };
+    }
     if (!churn || churn.commitsAnalyzed === 0) return unknownFact('ARCH-05', 'git', started, whatItTakes);
 
     const entries = [...churn.fileCommits.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));

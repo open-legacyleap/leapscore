@@ -1,6 +1,6 @@
 import type { ScanContext, RawFact } from '../detector';
 import { ghErrorKind, filePointer, basisPointer, measuredFact, unknownFact, readBudgetNote, readText, makeReadBudgetTracker, type ReadBudgetTracker } from './common';
-import { walkSortedTree } from '../tree';
+import { walkContextTree } from '../tree';
 import { resolveRuntime, cmpVersion, snapshotVersions, SNAPSHOT_REFRESH_HINT } from '../snapshots';
 import { cachedStackCensus } from '../stackcensus';
 
@@ -199,7 +199,7 @@ async function extractPins(ctx: ScanContext, signal: AbortSignal, pinReads: Read
 
   // Container base images (core deploy path).
   try {
-    const walk = await walkSortedTree(ctx.clonePath);
+    const walk = await walkContextTree(ctx);
     const dockerfiles = walk.paths.filter((p) => !p.endsWith('/') && /(^|\/)Dockerfile(\.[\w.-]+)?$/.test(p)).sort().slice(0, 5);
     for (const df of dockerfiles) {
       const text = await read(df);

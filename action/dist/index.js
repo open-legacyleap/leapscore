@@ -20497,7 +20497,8 @@ function readInputs(getInput2 = core.getInput) {
     engineRef: getInput2("engine_ref") || void 0,
     baseline: getInput2("baseline") || void 0,
     ratchet: getInput2("ratchet") || void 0,
-    badge: getInput2("badge") || void 0
+    badge: getInput2("badge") || void 0,
+    limits: getInput2("limits") || void 0
   };
 }
 __name(readInputs, "readInputs");
@@ -20535,6 +20536,16 @@ function cliReadable(cli) {
   }
 }
 __name(cliReadable, "cliReadable");
+function limitsFlags(raw) {
+  if (!raw || !raw.trim()) return [];
+  const flags = [];
+  for (const part of raw.split(",").map((s) => s.trim()).filter(Boolean)) {
+    if (part.includes("=")) flags.push("--limit", part);
+    else flags.push("--limits", part);
+  }
+  return flags;
+}
+__name(limitsFlags, "limitsFlags");
 function buildScanArgs(inputs, scanBin) {
   const args = [scanBin, "scan", inputs.path, "--out", inputs.outDir];
   if (inputs.strict) args.push("--strict");
@@ -20545,6 +20556,7 @@ function buildScanArgs(inputs, scanBin) {
   const ratchet = ratchetFlag(inputs.ratchet);
   if (ratchet) args.push(ratchet);
   if (inputs.badge) args.push("--badge", inputs.badge);
+  args.push(...limitsFlags(inputs.limits));
   return { cmd: process.execPath, args };
 }
 __name(buildScanArgs, "buildScanArgs");
@@ -20664,6 +20676,7 @@ export {
   EXIT_USAGE,
   buildScanArgs,
   handleExitCode,
+  limitsFlags,
   ratchetFlag,
   ratchetTolerance,
   readDelta,

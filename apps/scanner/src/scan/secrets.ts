@@ -6,9 +6,10 @@
  * disclosed (`wider_scanners_run: []`), and history that was not scanned is
  * stated explicitly (`history_scanned_full: false`) — never presented as clean.
  */
-import { walkSortedTree } from './tree';
+import { walkContextTree } from './tree';
 import { gitLogPatch } from './git';
 import type { ScanContext } from './detector';
+import { BOUNDED_VALUES, limitsOf } from './limits';
 
 export type SecretRule = { id: string; description: string; re: RegExp };
 
@@ -42,7 +43,6 @@ export type SecretScan = {
   truncated: boolean;
 };
 
-const MAX_FILES = 600;
 const MAX_BYTES_PER_FILE = 256 * 1024;
 
 function lineMatches(line: string): string[] {
@@ -70,9 +70,10 @@ async function readText(ctx: ScanContext, path: string): Promise<string | null> 
 /** Scan the tree (+ bounded git history where available) with the built-in rule set. */
 export async function scanSecrets(ctx: ScanContext, signal?: AbortSignal): Promise<SecretScan> {
   const rulesApplied = SECRET_RULES.map((r) => r.id);
+  const limits = limitsOf(ctx);
   let paths: string[] = [];
   try {
-    const walk = await walkSortedTree(ctx.clonePath);
+    const walk = await walkContextTree(ctx);
     paths = walk.paths.filter((p) => !p.endsWith('/'));
   } catch {
     paths = [];
@@ -89,7 +90,7 @@ export async function scanSecrets(ctx: ScanContext, signal?: AbortSignal): Promi
   let truncated = false;
   for (const path of candidates) {
     if (signal?.aborted) { truncated = true; break; }
-    if (filesScanned >= MAX_FILES) { truncated = true; break; }
+    if (filesScanned >= limits.secretsFiles) { truncated = true; break; }
     const text = await readText(ctx, path);
     if (text == null) continue;
     filesScanned++;
@@ -103,7 +104,14 @@ export async function scanSecrets(ctx: ScanContext, signal?: AbortSignal): Promi
   treeFindings.sort((a, b) => a.file.localeCompare(b.file) || a.line - b.line || a.rule.localeCompare(b.rule));
 
   // History scan: bounded `git log -p` over added lines when the target is a git repo.
-  const patch = await gitLogPatch(ctx.clonePath, { maxCommits: 200, signal });
+  // An unlimited history can overflow git's fixed output buffer or timeout. Rather
+  // than lose history entirely, fall back to the bounded depth and disclose the
+  // partial history (scan-limits design D7).
+  let patch = await gitLogPatch(ctx.clonePath, { maxCommits: limits.secretsCommits, signal });
+  if (patch == null && limits.secretsCommits > BOUNDED_VALUES.secretsCommits && !signal?.aborted) {
+    const fallback = await gitLogPatch(ctx.clonePath, { maxCommits: BOUNDED_VALUES.secretsCommits, signal });
+    if (fallback) patch = { ...fallback, truncated: true };
+  }
   const historyScanned = patch != null;
   const historyScannedFull = patch != null && !patch.truncated;
   const historyOnly: Array<{ rule: string; file: string; commit: string }> = [];

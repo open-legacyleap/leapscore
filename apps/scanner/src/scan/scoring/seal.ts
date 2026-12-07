@@ -30,6 +30,7 @@ import {
   type TraceEntry as ContractTrace,
   type ReportEnvelope as ContractEnvelope,
 } from '@leapscore/contracts';
+import { canonicalLimits, isPlainBounded, limitsMeta, type ScanLimits } from '../limits';
 
 export type SealTraceEntry = ContractTrace;
 export type SealMeta = Omit<ContractMeta, 'contractVersion'> & { coverage?: unknown };
@@ -189,6 +190,8 @@ export type SealInput = {
   strict?: boolean;
   /** Headline policy (4.2): frozen (default) or legacy escape hatch. Joins the fingerprint. */
   scorePolicy?: 'frozen' | 'legacy';
+  /** Effective coverage limits (scan-limits). Absent means plain `bounded`. */
+  limits?: ScanLimits;
 };
 
 export type SealOutput = {
@@ -334,6 +337,7 @@ export function sealScan(input: SealInput): SealOutput {
     indicatorSet: input.facts.map((f) => String((f as unknown as { detectorId?: string }).detectorId ?? '')),
     archetype: effectiveArch,
     scorePolicy: policy,
+    ...(isPlainBounded(input.limits) ? {} : { limits: canonicalLimits(input.limits!) }),
   });
   const meta: ContractMeta = {
     repo: normalizedRepo,
@@ -361,6 +365,7 @@ export function sealScan(input: SealInput): SealOutput {
     // recording them changes no fingerprint. Never `[]` for "unknown".
     requested_indicators: requestedIndicatorsFromRows(mvp.rows as Array<{ id: string; status: string }>),
     score_policy: policy,
+    ...(isPlainBounded(input.limits) ? {} : { limits: limitsMeta(input.limits!) }),
   };
 
   return { report, meta, traceToPersist, stdoutLine: formatStdout(report as never), durationMs, runId, repoSha: String(repoSha) };
