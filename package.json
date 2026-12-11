@@ -37,8 +37,9 @@
     "release:gates": "tsx tooling/scripts/release-gates.ts"
   },
   "devDependencies": {
+    "ajv": "6.15.0",
+    "esbuild": "0.27.2",
     "tsx": "^4.19.0",
-    "typescript": "^5",
-    "esbuild": "0.27.2"
+    "typescript": "^5"
   }
 }

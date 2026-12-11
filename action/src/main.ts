@@ -27,6 +27,8 @@ export type ActionInputs = {
   badge?: string;
   /** Output path for the PQC readiness badge SVG; unset = none written. */
   pqcBadge?: string;
+  /** Output path for the CycloneDX CBOM; unset = none written. */
+  cbom?: string;
   /** Coverage limits (scan-limits): `<profile>[,<name>=<value>...]`, same grammar
    * as LEAPSCORE_LIMITS; unset = the CLI default (relaxed). */
   limits?: string;
@@ -48,6 +50,7 @@ export function readInputs(getInput: (name: string) => string = core.getInput): 
     ratchet: getInput('ratchet') || undefined,
     badge: getInput('badge') || undefined,
     pqcBadge: getInput('pqc_badge') || undefined,
+    cbom: getInput('cbom') || undefined,
     limits: getInput('limits') || undefined,
     pqcProfile: getInput('pqc_profile') || undefined,
     pqcMinVerdict: getInput('pqc_min_verdict') || undefined,
@@ -128,6 +131,7 @@ export function buildScanArgs(inputs: ActionInputs, scanBin: string): { cmd: str
   if (ratchet) args.push(ratchet);
   if (inputs.badge) args.push('--badge', inputs.badge);
   if (inputs.pqcBadge) args.push('--pqc-badge', inputs.pqcBadge);
+  if (inputs.cbom) args.push('--cbom', inputs.cbom);
   // PQC flags pass through unchanged; validation (unknown profile, strict without a threshold) stays in the CLI, exit 2.
   if (inputs.pqcProfile) args.push('--pqc-profile', inputs.pqcProfile);
   if (inputs.pqcMinVerdict) args.push('--pqc-min-verdict', inputs.pqcMinVerdict);
@@ -208,6 +212,8 @@ export function handleExitCode(
   if (score != null) deps.setOutput('score', String(score));
   if (tier != null) deps.setOutput('tier', String(tier));
   if (inputs.badge) deps.setOutput('badge-path', inputs.badge);
+  // The CBOM is written even when a gate trips, so the output is set whenever the file exists.
+  if (inputs.cbom && existsSync(inputs.cbom)) deps.setOutput('cbom-path', inputs.cbom);
   // A refused PQC badge writes no file, so the output is set only for a badge that exists.
   if (inputs.pqcBadge && existsSync(inputs.pqcBadge)) deps.setOutput('pqc-badge-path', inputs.pqcBadge);
   const pqc = readPqc(inputs.outDir);

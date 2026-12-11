@@ -92,7 +92,7 @@ jobs:
   `fail_under: <0-100>`; they are mutually exclusive. Either gate exits `3` while still
   writing all three report files.
 - Inputs: `path`, `fail_under`, `fail_under_band`, `strict`, `out_dir`, `engine_ref`,
-  `baseline`, `ratchet`, `badge`, `pqc_badge`, `limits`.
+  `baseline`, `ratchet`, `badge`, `pqc_badge`, `cbom`, `limits`.
 - Set `limits: bounded` to time-box a CI scan (240 s killer, fixed read budgets); the default
   reads the whole tree. See [Coverage limits](#coverage-limits).
 - Pin `@v1` (the moving major tag) for automatic compatible updates, `@v1.0.0` (an immutable

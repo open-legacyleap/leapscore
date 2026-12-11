@@ -59,7 +59,7 @@ The verify-effort tag is defined once in §1 and applies to this remediation pat
 1. Reuse the cached crypto walk: the set of distinct files carrying `call-site` findings, with path classes; files whose path names a crypto wrapper (`crypto`, `cipher`, `security`, `keys`) are wrapper candidates.
 2. Parse manifests and lockfiles; keep dependencies the snapshot or the crypto-library list names; resolve each locked version against `pqc.json`: `ready` (version ≥ `pqc_min_version`), `upgrade-required` (below it), `none` (snapshot lists the library with no PQC version), `unknown` (no snapshot entry, or no resolved version — never treated as ready).
 3. Config-selected algorithms: the *algorithm identifier itself* is read from configuration or the environment. Two shapes count: (a) a config/env access whose key or attribute names the algorithm — `config.get('JWT_ALGORITHM')`, `os.environ["JWT_ALG"]`, `settings.SIGNING_ALGORITHM`, `@Value("${jwt.algorithm}")`, `viper.GetString("crypto.kem")`; (b) an algorithm-named assignment or keyword argument whose value is such an access — `algorithm=settings.JWT_ALG`. A line that reads a key or secret from configuration while the algorithm is a literal (`jwt.decode(t, app.config.get('SECRET_KEY'), algorithms=["HS256"])`, `key = os.environ["SIGNING_KEY"]`) does not count.
-4. CBOM presence: a CycloneDX document declaring `cryptographic-asset` components (`bom.json`, `*.cdx.json`, `cbom.json`).
+4. CBOM presence: a CycloneDX document declaring `cryptographic-asset` components (`bom.json`, `*.cdx.json`, `cbom.json`). A CBOM whose `metadata.tools` names `leapscore-scan` is excluded (`cbom_excluded`) and never counts, so LeapScore's own output cannot raise the producing repository's grade.
 5. Runtime rows (`node`, `jdk`, `dotnet`, `go-stdlib`) are emitted only when that ecosystem's manifest is declared in the tree *and* a direct call site exists in that ecosystem. JavaScript call sites in a tree with no `package.json` (for example browser assets in a Maven project) add no `node` row.
 
 ## 7. Fact schema
@@ -74,6 +74,7 @@ The verify-effort tag is defined once in §1 and applies to this remediation pat
   "config_selected_algorithms": false,
   "cbom_present": false,
   "cbom_path": null,
+  "cbom_excluded": [],
   "snapshot_version": "2026-12-05.1"}}
 ```
 

@@ -48,6 +48,8 @@ export async function detectSec12(ctx: ScanContext, signal: AbortSignal): Promis
         yellow_counted: yellow.length,
         // Uncapped CNSA-strength tally for the PQC strength grade (add-pqc-readiness-score D2/D7); P-256 is graded as exposure, not here.
         cnsa_strength: cnsaStrength(weak.filter((f) => f.severity === 'yellow' && f.weak === 'cnsa-strength' && f.algorithm !== 'P-256')),
+        // Uncapped inventory-only tally (add-cbom-export D5): strong primitives the pack does not grade. Never a count or grade input.
+        inventory: cnsaStrength(scan.findings.filter((f) => f.kind === 'inventory')),
         discounted: weak.length - counted.length,
         suppressed: scan.suppressed,
         ecosystems_detected: scan.languages_detected,

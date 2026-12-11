@@ -10,6 +10,7 @@ import { snapshotVersions } from './snapshots';
 import { sniffEcosystems } from './ecosystem';
 import { classifyArchetype, classifyArchetypePerRoot } from './archetype';
 import { cachedStackCensus } from './stackcensus';
+import { peekCryptoScan } from './crypto';
 import { degradedIdentity, deriveIdentity } from './identity';
 import type { ReportIdentity } from '@leapscore/contracts';
 import { validateFact, type FactRecord } from './facts';
@@ -462,5 +463,5 @@ export async function* runLocalScan(
     snapshot.planeInventory = { has_server: false, has_data: false, has_deploy: false, has_client: false, has_test: false, evidence: { has_server: [], has_data: [], has_deploy: [], has_client: [], has_test: [] } };
     snapshot.archetype_evidence = ['local scan — archetype unavailable'];
   }
-  yield { type: 'done', facts, snapshot, id: scanId, strict: !!opts.strict, identity };
+  yield { type: 'done', facts, snapshot, id: scanId, strict: !!opts.strict, identity, cryptoScan: await peekCryptoScan(ctx) };
 }

@@ -124,6 +124,35 @@ one line:
 ![LeapScore badge](docs/leapscore-badge.svg) ![PQC readiness](docs/pqc-badge.svg)
 ```
 
+## Cryptographic bill of materials (CBOM)
+
+`--cbom <path>` writes a CycloneDX 1.6 JSON CBOM of what the crypto walk saw, in local-path and `--repo` modes.
+It is opt-in, derived from the scan only (no change to the report or `score_fingerprint`), and written even when a gate trips:
+
+```sh
+leapscore-scan scan ./claims-core --out ./out --cbom ./out/cbom.cdx.json
+```
+
+The Action input is `cbom`, the output `cbom-path`. The file validates offline against the vendored CycloneDX 1.6 schema
+(`npm run check:schemas`) and is byte-identical for identical scan content: `serialNumber` is a UUIDv5 of the score
+fingerprint and `metadata.timestamp` is the scan time.
+
+| Scan observation | CycloneDX |
+|---|---|
+| Algorithm use (RSA, ECDSA, ML-KEM-768, AES-256, SHA-512, …) | `cryptographic-asset`, `assetType: algorithm`; one per algorithm, parameter set and use; `primitive` from the use (`signature`, `key-agree`, `kem`, `combiner`, `block-cipher`, `ae`, `hash`, `mac`, `kdf`, else `unknown`) |
+| Parameter set / curve | `parameterSetIdentifier` (`768`) / `curve`, only when visible in source; never guessed |
+| NIST quantum security level | `nistQuantumSecurityLevel`: 0 for classical asymmetric; the FIPS 203/204/205 category for a named ML-KEM, ML-DSA or SLH-DSA set; AES-192 3, AES-256 5, SHA-384 4. Omitted otherwise |
+| Every occurrence | `evidence.occurrences[{location, line}]`, sorted, with `leapscore:path_class=<class>` in `additionalContext`; none dropped |
+| Committed key or certificate | `related-crypto-material` / `certificate` asset: algorithm, size and file only. No key bytes, certificate bodies or names |
+| TLS / SSH configuration | `assetType: protocol` with `cryptoRefArray` to the groups and host-key algorithms it configures (a hybrid group also references its classical half) |
+| Crypto library | `library` component: package URL, locked version, `leapscore:pqc_path` |
+| Rule pack, covered and uncovered ecosystems, not examined, truncation | `metadata.properties` (`leapscore:*`); a truncated walk says the inventory is a lower bound |
+
+Strong primitives the pack does not grade (AES-192/256, ChaCha20-Poly1305, SHA-384/512, SHA-3, HMAC, HKDF, PBKDF2, Argon2,
+scrypt, bcrypt) are recorded as inventory-only findings: they appear in the CBOM and in `sec12.inventory` and enter no count or
+grade. A CBOM produced by `leapscore-scan` never counts as a CBOM present for SEC-13 (its `metadata.tools` names the tool).
+Static analysis only: an empty inventory is not evidence that no cryptography is used.
+
 ## Generic CI (any pipeline, not just GitHub Actions)
 
 The bundle is the portable unit: copy `leapscore-scan.mjs` (or the container image) into

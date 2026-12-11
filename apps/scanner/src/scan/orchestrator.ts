@@ -11,6 +11,7 @@ import type { FactRecord } from './facts';
 import { validateFact } from './facts';
 import { classifyArchetype, classifyArchetypePerRoot } from './archetype';
 import { cachedStackCensus } from './stackcensus';
+import { peekCryptoScan, type CryptoScan } from './crypto';
 import { degradedIdentity, deriveIdentity } from './identity';
 import type { ReportIdentity } from '@leapscore/contracts';
 import { ENGINE_VERSION } from '../identity';
@@ -91,7 +92,9 @@ function errorKindForFact(f: FactRecord): "cap" | "crash" | "rate-limit" | undef
 }
 
 /** Unified scan: single budget covering GH + clone detectors, streaming meta/progress/trace/done */
-export async function* runUnifiedScan(repoUrl: string, opts: { token?: string; indicatorIds?: string[]; killerMs?: number; limits?: ScanLimits } = {}): AsyncGenerator<{ type: string; budgetMs?: number; breakdown?: Record<string, number>; indicatorCount?: number; pct?: number; elapsedMs?: number; remainingMs?: number; completedIds?: string[]; completedCost?: number; totalCost?: number; facts?: FactRecord[]; snapshot?: unknown; identity?: ReportIdentity; id?: string; error?: string; reason?: string; detail?: string; milestone?: string; ts?: number; label?: string; phase?: string; detectorId?: string; durationMs?: number; status?: string; errorKind?: string }> {
+export async function* runUnifiedScan(repoUrl: string, opts: { token?: string; indicatorIds?: string[]; killerMs?: number; limits?: ScanLimits } = {}): AsyncGenerator<{ type: string; budgetMs?: number; breakdown?: Record<string, number>; indicatorCount?: number; pct?: number; elapsedMs?: number; remainingMs?: number; completedIds?: string[]; completedCost?: number; totalCost?: number; facts?: FactRecord[]; snapshot?: unknown; identity?: ReportIdentity; cryptoScan?: CryptoScan | null; id?: string; error?: string; reason?: string; detail?: string; milestone?: string; ts?: number; label?: string; phase?: string; detectorId?: string; durationMs?: number; status?: string; errorKind?: string }> {
+  // The shared crypto walk's result, for the opt-in CBOM (add-cbom-export D1); null when no crypto detector ran.
+  let cryptoScan: Promise<CryptoScan> | null = null;
   const ids = opts.indicatorIds ?? EXPANDED_IDS;
   const { budgetMs, breakdown, indicatorCount } = getUnifiedBudget(ids);
   const totalCost = ids.reduce((a, id) => a + (BUDGET_COST[INDICATOR_BUDGET_CLASS[id] ?? 'fast'] ?? 5000), 0) + (ids.some(id => INDICATOR_BUDGET_CLASS[id] === 'slow-dissolvable') ? 30000 : 5000);
@@ -281,7 +284,11 @@ export async function* runUnifiedScan(repoUrl: string, opts: { token?: string; i
           gh,
           manifests: manifests.map(m => ({ root: m.root, ecosystem: m.ecosystem as never, lockfile: m.lockfile, manifest: m.manifest })),
           budgetLease: budget.lease(),
-          cache: { get: () => undefined, set: () => {} },
+          // A real per-scan store (as in the local lane): the crypto detectors share one walk, and the CBOM reads it.
+          cache: (() => {
+            const store = new Map<string, unknown>();
+            return { get: (key: string) => store.get(key), set: (key: string, value: unknown) => { store.set(key, value); } };
+          })(),
           toolVersions: buildToolVersions(),
           readFile: clone.readFile,
           limits,
@@ -352,6 +359,7 @@ export async function* runUnifiedScan(repoUrl: string, opts: { token?: string; i
             e => ({ ok: false as const, error: e, durationMs: Date.now() - s }),
           );
         }));
+        cryptoScan = peekCryptoScan(ctx);
         const perDetectorMeta = settled.map((r, i) => {
           const id = reqPhase2Ids[i];
           if (r.ok) {
@@ -496,7 +504,7 @@ export async function* runUnifiedScan(repoUrl: string, opts: { token?: string; i
     snapshot.planeInventory = { has_server: false, has_data: false, has_deploy: false, has_client: false, has_test: false, evidence: { has_server: [], has_data: [], has_deploy: [], has_client: [], has_test: [] } };
     snapshot.archetype_evidence = ['no clone — GH-only scan'];
   }
-  yield { type: 'done', facts: allFacts, snapshot, id: scanId, identity };
+  yield { type: 'done', facts: allFacts, snapshot, id: scanId, identity, cryptoScan: cryptoScan ? await cryptoScan : null };
 }
 
 /** Back-compat: two-phase generator now delegates to unified scan but preserves legacy shape for callers that still consume phase events */

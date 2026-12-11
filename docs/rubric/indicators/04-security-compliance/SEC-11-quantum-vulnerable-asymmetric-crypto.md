@@ -77,7 +77,7 @@ Preconditions: tree enumerated. No target code is executed.
   "pqc_adoption": [{"algorithm": "X25519MLKEM768", "kind": "tls-config", "file": "deploy/nginx.conf", "line": 12, "path_class": "non-core", "token": "X25519MLKEM768", "std_class": "fips", "param_set": "ML-KEM-768"}],
   "hybrid_kex": true,
   "hybrid_components": 2,
-  "rule_pack_version": "1.2",
+  "rule_pack_version": "1.3",
   "files_scanned": 412,
   "not_examined": ["runtime TLS negotiation", "CDN/HSM-terminated crypto", "compiled binaries"]}}
 ```

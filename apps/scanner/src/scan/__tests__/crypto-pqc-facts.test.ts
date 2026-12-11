@@ -106,7 +106,7 @@ describe('1.3 declared use on classical rules', () => {
     const f = scanOne('go', 'var _ = tls.X25519MLKEM768\nk, _ := ecdh.X25519().GenerateKey(r)');
     expect(f.filter((x) => x.kind === 'hybrid-component').every((x) => x.use === undefined)).toBe(true);
   });
-  it('bumps the rule pack to 1.2', () => expect(RULE_PACK_VERSION).toBe('1.2'));
+  it('bumps the rule pack to 1.3', () => expect(RULE_PACK_VERSION).toBe('1.3'));
 });
 
 describe('1.3a uncapped aggregates', () => {

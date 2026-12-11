@@ -15,7 +15,8 @@ Released as `v1.3.0`. Notes: [1.3.0](./1.3.0.md). Headline score impact: none.
 - **A separate PQC readiness verdict and score** beside the headline: `report.pqc`, `--pqc-profile`
   (`nist` default, `cnsa2`), `--pqc-min-verdict` / `--pqc-strict` gates (exit `3`), matching Action
   inputs and outputs, and a one-line `PQC:` summary after the sealed-run stdout line. Rule pack
-  `1.1` → `1.2`; the fingerprint era moves.
+  `1.1` → `1.3`; the fingerprint era moves.
+- **Opt-in artifacts:** `--pqc-badge` (PQC readiness badge) and `--cbom` (CycloneDX 1.6 CBOM).
 
 ## 1.2.1
 

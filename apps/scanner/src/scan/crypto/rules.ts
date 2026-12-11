@@ -11,11 +11,11 @@
  * Regex plus context heuristics, no AST and no dependency (D3). Rules that need a
  * security context (`context: 'security'`, MD5/SHA-1) are filtered by the walker.
  */
-export const RULE_PACK_VERSION = '1.2';
+export const RULE_PACK_VERSION = '1.3';
 
 export type CryptoEcosystem = 'java' | 'js' | 'py' | 'go' | 'csharp' | 'ruby' | 'php' | 'rust';
 export type FileFamily = CryptoEcosystem | 'tls-config' | 'ssh-config' | 'iac' | 'config';
-export type SourceKind = 'call-site' | 'import' | 'jwt-alg' | 'tls-config' | 'ssh-config' | 'iac-key-spec' | 'key-material' | 'pqc-use' | 'hybrid-component';
+export type SourceKind = 'call-site' | 'import' | 'jwt-alg' | 'tls-config' | 'ssh-config' | 'iac-key-spec' | 'key-material' | 'pqc-use' | 'hybrid-component' | 'inventory';
 export type Severity = 'quantum' | 'pqc' | 'red' | 'yellow' | 'info';
 export type WeakKind = 'broken-hash' | 'broken-cipher' | 'ecb-mode' | 'short-rsa' | 'static-iv' | 'cnsa-strength';
 
@@ -427,3 +427,36 @@ export const CONFIG_SELECTED = new RegExp([
 /** CycloneDX CBOM markers (SEC-13 presence check). */
 export const CBOM_FILE = /(^|\/)(cbom|bom|[^/]+\.cdx|[^/]+\.cbom|cyclonedx[^/]*)\.json$/i;
 export const CBOM_CONTENT = /"bomFormat"\s*:\s*"CycloneDX"[\s\S]{0,200000}"cryptographic-asset"|"cryptographic-asset"[\s\S]{0,200000}"bomFormat"\s*:\s*"CycloneDX"/;
+
+/** Inventory-only rules (add-cbom-export D5): strong primitives the pack does not grade. A match is an `info`
+ * finding of kind `inventory` that feeds only the uncapped `sec12.inventory` aggregate and the CBOM — it never
+ * enters a SEC-11/12/13 count, grade, status, suppression or evidence ordering. Applied to source files only. */
+export type InventoryRule = { id: string; algorithm: string; primitive: 'block-cipher' | 'ae' | 'hash' | 'mac' | 'kdf'; key_bits?: number; re: RegExp };
+export const INVENTORY_RULES: InventoryRule[] = [
+  { id: 'inv-aes-256', algorithm: 'AES-256', primitive: 'block-cipher', key_bits: 256, re: /\bAES[-_ ]?256\b|\baes-?256-(?:gcm|cbc|ctr|ccm)\b|\bAes256\w*/i },
+  { id: 'inv-aes-192', algorithm: 'AES-192', primitive: 'block-cipher', key_bits: 192, re: /\bAES[-_ ]?192\b|\baes-?192-(?:gcm|cbc|ctr|ccm)\b|\bAes192\w*/i },
+  { id: 'inv-chacha20-poly1305', algorithm: 'ChaCha20-Poly1305', primitive: 'ae', re: /chacha20[-_]?poly1305/i },
+  { id: 'inv-sha-384', algorithm: 'SHA-384', primitive: 'hash', re: /\bSHA[-_]?384\b/i },
+  { id: 'inv-sha-512', algorithm: 'SHA-512', primitive: 'hash', re: /\bSHA[-_]?512\b/i },
+  { id: 'inv-sha3', algorithm: 'SHA-3', primitive: 'hash', re: /\bSHA[-_]?3(?:[-_]?(?:224|256|384|512))?\b/i },
+  { id: 'inv-hmac', algorithm: 'HMAC', primitive: 'mac', re: /\b(?:createHmac|hash_hmac)\b|\bhmac\.(?:new|New)\(|\bHmac[A-Z]\w*|\bHMAC(?:SHA\d+)?\b/ },
+  { id: 'inv-hkdf', algorithm: 'HKDF', primitive: 'kdf', re: /\bhkdf\w*/i },
+  { id: 'inv-pbkdf2', algorithm: 'PBKDF2', primitive: 'kdf', re: /\bpbkdf2\w*/i },
+  { id: 'inv-argon2', algorithm: 'Argon2', primitive: 'kdf', re: /(?<![A-Za-z0-9])argon2(?:id|i|d)?(?![A-Za-z0-9])/i },
+  { id: 'inv-scrypt', algorithm: 'scrypt', primitive: 'kdf', re: /(?<![A-Za-z0-9])scrypt(?:Sync)?(?![A-Za-z0-9])/i },
+  { id: 'inv-bcrypt', algorithm: 'bcrypt', primitive: 'kdf', re: /(?<![A-Za-z0-9])bcrypt(?![A-Za-z0-9])/i },
+];
+export const INVENTORY_PRIMITIVE: Record<string, InventoryRule['primitive']> = Object.fromEntries(INVENTORY_RULES.map((r) => [r.algorithm, r.primitive]));
+
+/** Whether a committed CBOM was produced by `leapscore-scan` itself (add-cbom-export D7): its tool metadata names
+ * the producer. A third-party CBOM, or unparseable JSON that does not name it, is not excluded. */
+export function isLeapscoreCbom(text: string): boolean {
+  try {
+    const tools = (JSON.parse(text) as { metadata?: { tools?: unknown } }).metadata?.tools as
+      | Array<{ name?: string }> | { components?: Array<{ name?: string }>; services?: Array<{ name?: string }> } | undefined;
+    const list = Array.isArray(tools) ? tools : [...(tools?.components ?? []), ...(tools?.services ?? [])];
+    return list.some((t) => t?.name === 'leapscore-scan');
+  } catch {
+    return /"name"\s*:\s*"leapscore-scan"/.test(text.slice(0, 16384));
+  }
+}

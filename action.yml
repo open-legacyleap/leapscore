@@ -49,6 +49,10 @@ inputs:
     description: "Path to write the PQC readiness badge SVG (e.g. 'leapscore-report/pqc-badge.svg'); an empty value writes none. The embed snippet is written beside it as '<name>.snippet.md'. A refusal (no PQC block) is logged and does not fail the run."
     required: false
     default: ""
+  cbom:
+    description: "Path to write a CycloneDX 1.6 cryptographic bill of materials (e.g. 'leapscore-report/cbom.cdx.json'); an empty value writes none. Written even when a gate trips."
+    required: false
+    default: ""
   pqc_profile:
     description: "PQC readiness standard: 'nist' (default; NIST IR 8547) or 'cnsa2' (CNSA 2.0). Changes only the PQC block; the headline, rows and score fingerprint are identical under either profile."
     required: false
@@ -75,6 +79,8 @@ outputs:
     description: "Sealed PQC score 0-100 (unset when the verdict is unscored)"
   badge-path:
     description: "Path of the written badge SVG (when the badge input was set)"
+  cbom-path:
+    description: "Path of the written CycloneDX CBOM (when the cbom input was set and the file was written)"
   pqc-badge-path:
     description: "Path of the written PQC readiness badge SVG (when the pqc_badge input was set)"
 

@@ -147,6 +147,7 @@ export async function detectSec13(ctx: ScanContext, signal: AbortSignal): Promis
         config_selected_files: configFiles.slice(0, 10).map((f) => f.file),
         cbom_present: scan.cbom_path != null,
         cbom_path: scan.cbom_path,
+        cbom_excluded: scan.cbom_excluded,
         snapshot_version: PQC_SNAPSHOT_VERSION,
         rule_pack_version: RULE_PACK_VERSION,
         centralized_max_files: CENTRALIZED_MAX,
@@ -161,7 +162,7 @@ export async function detectSec13(ctx: ScanContext, signal: AbortSignal): Promis
     };
     const libText = libraries.slice(0, 6).map((l) => `${l.package}@${l.version ?? '?'}=${l.pqc_path}`).join(' ') || 'none resolved';
     const notDemonstrable = callFiles.length === 0 && !libraries.some((l) => l.kind === 'library');
-    const basis = `crypto-rules v${RULE_PACK_VERSION}+pqc-snapshot ${PQC_SNAPSHOT_VERSION}: ${callFiles.length} direct-call files (${coreCalls.length} core); libraries ${libText}; config-selected=${configFiles.length > 0}; CBOM=${scan.cbom_path != null}${notDemonstrable ? '; agility not demonstrable: no crypto call sites or libraries found in source' : ''}; ${NOT_EXAMINED_SHORT}`;
+    const basis = `crypto-rules v${RULE_PACK_VERSION}+pqc-snapshot ${PQC_SNAPSHOT_VERSION}: ${callFiles.length} direct-call files (${coreCalls.length} core); libraries ${libText}; config-selected=${configFiles.length > 0}; CBOM=${scan.cbom_path != null}${scan.cbom_excluded.length ? ` (excluded leapscore-generated: ${scan.cbom_excluded.join(', ')})` : ''}${notDemonstrable ? '; agility not demonstrable: no crypto call sites or libraries found in source' : ''}; ${NOT_EXAMINED_SHORT}`;
     const unknownLibs = libraries.filter((l) => l.pqc_path === 'unknown');
     const pointers = [
       ...coreCalls.slice(0, 4).map((f) => filePointer(f.file, 'direct crypto primitive call (core)')),

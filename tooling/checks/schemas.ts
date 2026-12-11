@@ -4,6 +4,7 @@
 // fact schema.
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { validateCycloneDx } from '../lib/cyclonedx';
 
 const ROOT = join(import.meta.dirname ?? '.', '../..');
 const RUBRIC = join(ROOT, 'docs/rubric');
@@ -92,8 +93,17 @@ for (const id of canonical.keys()) {
   if (!seen.has(id)) violations.push(`${id}: canonical indicator has no packages/detectors/${id.toLowerCase()} entry`);
 }
 
+// CycloneDX CBOM (cbom-export): the committed fixture must validate against the vendored 1.6 schema, offline, and the
+// deliberately invalid one must fail — proof the validator is not a no-op.
+const FIXTURES = join(ROOT, 'apps/scanner/src/scan/__tests__/fixtures');
+const validCbom = validateCycloneDx(JSON.parse(readFileSync(join(FIXTURES, 'cbom.valid.cdx.json'), 'utf-8')));
+if (validCbom.length) violations.push(`cbom.valid.cdx.json does not validate against the vendored CycloneDX 1.6 schema: ${validCbom.slice(0, 3).join('; ')}`);
+if (validateCycloneDx(JSON.parse(readFileSync(join(FIXTURES, 'cbom.invalid.cdx.json'), 'utf-8'))).length === 0) {
+  violations.push('cbom.invalid.cdx.json validated, but it is invalid on purpose — the CycloneDX validator is not checking');
+}
+
 if (violations.length) {
   console.error('schemas violations:\n' + violations.map((violation) => `  - ${violation}`).join('\n'));
   process.exit(1);
 }
-console.log(`schemas: ok (${seen.size} detector schemas matched to ${canonical.size} canonical fact schemas)`);
+console.log(`schemas: ok (${seen.size} detector schemas matched to ${canonical.size} canonical fact schemas; CycloneDX CBOM fixtures validated offline)`);

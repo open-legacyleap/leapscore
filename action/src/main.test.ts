@@ -263,6 +263,22 @@ describe('handleExitCode matrix', () => {
       assert.equal(written.outputs['pqc-badge-path'], svg);
     } finally { rmSync(dir, { recursive: true, force: true }); }
   });
+  it('cbom: forwards --cbom only when set; the output is set when the file exists, including on a gate trip (3)', () => {
+    const on = buildScanArgs({ path: '.', strict: false, outDir: 'out', cbom: 'out/cbom.cdx.json' }, 'scan.ts');
+    assert.equal(on.args[on.args.indexOf('--cbom') + 1], 'out/cbom.cdx.json');
+    assert.ok(!buildScanArgs({ path: '.', strict: false, outDir: 'out', cbom: '' }, 'scan.ts').args.includes('--cbom'));
+    const dir = tmpOut();
+    try {
+      const file = join(dir, 'cbom.cdx.json');
+      writeFileSync(file, '{}');
+      const h = harness(dir, 40, 'High');
+      handleExitCode(3, { path: '.', strict: false, outDir: dir, failUnder: '53', cbom: file }, h.deps);
+      assert.equal(h.outputs['cbom-path'], file);
+      const none = harness(dir, 40, 'High');
+      handleExitCode(0, { path: '.', strict: false, outDir: dir, cbom: join(dir, 'missing.json') }, none.deps);
+      assert.equal(none.outputs['cbom-path'], undefined);
+    } finally { rmSync(dir, { recursive: true, force: true }); }
+  });
   it('threshold trip (3): setFailed names score vs threshold', () => {
     const dir = tmpOut();
     try {

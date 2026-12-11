@@ -12,6 +12,8 @@ import { resolveScanLimits, type ScanLimits } from '../src/scan/limits';
 import { sealScan, CONTRACT_VERSION, localSlugFromPath, formatStdout } from '../src/scan/scoring/seal';
 import { isPqcProfile, evaluatePqcGate, pqcSummaryLine } from '../src/scan/scoring/pqc';
 import { renderHtml, renderMarkdown } from '../src/scan/render';
+import { renderCbom, cbomInputFrom } from '../src/scan/cbom';
+import type { CryptoScan } from '../src/scan/crypto';
 import { renderBadgeSvg, renderPqcBadgeSvg, renderBadgeSnippet } from '../src/scan/badge';
 import { computeDelta, formatDeltaLine, ratchetOutcome, type RatchetOutcome } from '../src/scan/diff';
 import {
@@ -36,7 +38,7 @@ import {
   type ReportIdentity,
 } from '@leapscore/contracts';
 
-export const USAGE = `leapscore-scan [scan] [<path> | --repo <owner/repo>] --out <dir> [--strict] [--fail-under <0-100> | --fail-under-band <critical|high|moderate|low>] [--baseline <report.json> [--ratchet[=<tolerance-pp>]]] [--badge <path>] [--pqc-badge <path>] [--sha <sha>] [--engine-ref <sha>] [--score-policy frozen|legacy] [--pqc-profile nist|cnsa2] [--pqc-min-verdict <verdict> [--pqc-strict]] [--limits relaxed|bounded] [--limit <name>=<value>]...
+export const USAGE = `leapscore-scan [scan] [<path> | --repo <owner/repo>] --out <dir> [--strict] [--fail-under <0-100> | --fail-under-band <critical|high|moderate|low>] [--baseline <report.json> [--ratchet[=<tolerance-pp>]]] [--badge <path>] [--pqc-badge <path>] [--cbom <path>] [--sha <sha>] [--engine-ref <sha>] [--score-policy frozen|legacy] [--pqc-profile nist|cnsa2] [--pqc-min-verdict <verdict> [--pqc-strict]] [--limits relaxed|bounded] [--limit <name>=<value>]...
 
   scan <path>             Local directory scan (default entry): no clone, no GH-API, 28 local detectors
   --repo <owner/repo>     Remote scan subject as owner/repo (no https:// prefix, no .git suffix)
@@ -60,6 +62,9 @@ export const USAGE = `leapscore-scan [scan] [<path> | --repo <owner/repo>] --out
   --pqc-badge <path>      Write a self-contained PQC readiness badge SVG at <path> plus its embed snippet
                           (<name>.snippet.md). Derived from report.pqc only. A refusal (no PQC block, sample) is
                           reported on stderr and does not change the exit code.
+  --cbom <path>           Write a CycloneDX 1.6 cryptographic bill of materials (JSON) at <path>: every algorithm, key
+                          material, protocol and crypto library the crypto walk saw, with file and line. Derived from
+                          the scan only: no change to the report or score fingerprint. Written even when a gate trips.
   --engine-ref <sha>      Pinned engine ref for meta.engineSha7 identity (else LEAPSCORE_SHA/git/unknown)
   --score-policy <p>      Headline policy: frozen (default; unknowns disclosed as unscored) or legacy (renormalized reference as headline, one-release escape hatch)
   --pqc-profile <p>       PQC readiness standard: nist (default; NIST IR 8547) or cnsa2 (CNSA 2.0). Changes only the PQC
@@ -109,6 +114,8 @@ export type ParsedArgs = {
   badge?: string;
   /** Output path for the PQC readiness badge SVG; unset = none written. */
   pqcBadge?: string;
+  /** Output path for the CycloneDX CBOM; unset = none written. */
+  cbom?: string;
   scorePolicy?: string;
   /** `--pqc-profile`, `--pqc-min-verdict`, `--pqc-strict` (pqc-readiness). */
   pqcProfile?: string;
@@ -153,6 +160,7 @@ export function parseArgs(argv: string[]): ParsedArgs {
     } else if (a.startsWith('--ratchet=')) out.ratchet = a.slice('--ratchet='.length);
     else if (a === '--badge') out.badge = argv[++i] ?? '';
     else if (a === '--pqc-badge') out.pqcBadge = argv[++i] ?? '';
+    else if (a === '--cbom') out.cbom = argv[++i] ?? '';
     else if (a === '--score-policy') out.scorePolicy = argv[++i];
     else if (a === '--pqc-profile') out.pqcProfile = argv[++i] ?? '';
     else if (a === '--pqc-min-verdict') out.pqcMinVerdict = argv[++i] ?? '';
@@ -173,6 +181,7 @@ export function parseArgs(argv: string[]): ParsedArgs {
     else if (a.startsWith('--baseline=')) out.baseline = a.slice('--baseline='.length);
     else if (a.startsWith('--badge=')) out.badge = a.slice('--badge='.length);
     else if (a.startsWith('--pqc-badge=')) out.pqcBadge = a.slice('--pqc-badge='.length);
+    else if (a.startsWith('--cbom=')) out.cbom = a.slice('--cbom='.length);
     else if (a.startsWith('--score-policy=')) out.scorePolicy = a.slice('--score-policy='.length);
     else if (a.startsWith('--pqc-profile=')) out.pqcProfile = a.slice('--pqc-profile='.length);
     else if (a.startsWith('--pqc-min-verdict=')) out.pqcMinVerdict = a.slice('--pqc-min-verdict='.length);
@@ -513,12 +522,17 @@ export async function main(argv: string[], opts: MainOpts = {}): Promise<number>
   }
   let badgePath: string | undefined;
   let pqcBadgePath: string | undefined;
+  let cbomPath: string | undefined;
   try {
     badgePath = parseBadgePath(args.badge);
     if (args.pqcBadge != null && args.pqcBadge.trim() === '') {
       throw new Error(`missing value for --pqc-badge <path>: expected an output path for the PQC badge SVG\n${USAGE}`);
     }
     pqcBadgePath = args.pqcBadge;
+    if (args.cbom != null && args.cbom.trim() === '') {
+      throw new Error(`missing value for --cbom <path>: expected an output path for the CycloneDX CBOM\n${USAGE}`);
+    }
+    cbomPath = args.cbom;
   } catch (e) {
     stderr(e instanceof Error ? e.message : String(e));
     return EXIT_USAGE;
@@ -563,11 +577,11 @@ export async function main(argv: string[], opts: MainOpts = {}): Promise<number>
   const trace: Array<{ ts: number; elapsedMs: number; label: string; type?: string }> = [];
 
   if (useLocal) {
-    return await runLocalMain(args.path!, { env, stdout, stderr, outDir, startMs, trace, failUnder, failUnderBand, scorePolicy, pqcProfile, pqcMinVerdict, pqcStrict: !!args.pqcStrict, limits, strict: !!args.strict, engineRef: args.engineRef, baseline, ratchet, badge: badgePath, pqcBadge: pqcBadgePath });
+    return await runLocalMain(args.path!, { env, stdout, stderr, outDir, startMs, trace, failUnder, failUnderBand, scorePolicy, pqcProfile, pqcMinVerdict, pqcStrict: !!args.pqcStrict, limits, strict: !!args.strict, engineRef: args.engineRef, baseline, ratchet, badge: badgePath, pqcBadge: pqcBadgePath, cbom: cbomPath });
   }
   const repo = validateRepoSafe(args.repo, stderr);
   if (!repo) return EXIT_USAGE;
-  return await runRemoteMain(repo, { env, stdout, stderr, outDir, startMs, trace, failUnder, failUnderBand, scorePolicy, pqcProfile, pqcMinVerdict, pqcStrict: !!args.pqcStrict, limits, engineRef: args.engineRef, baseline, ratchet, badge: badgePath, pqcBadge: pqcBadgePath });
+  return await runRemoteMain(repo, { env, stdout, stderr, outDir, startMs, trace, failUnder, failUnderBand, scorePolicy, pqcProfile, pqcMinVerdict, pqcStrict: !!args.pqcStrict, limits, engineRef: args.engineRef, baseline, ratchet, badge: badgePath, pqcBadge: pqcBadgePath, cbom: cbomPath });
 }
 
 function validateRepoSafe(raw: string | undefined, stderr: (s: string) => void): string | null {
@@ -606,6 +620,11 @@ type RunOpts = {
   badge?: string;
   /** Output path for the PQC badge SVG; unset = none written. */
   pqcBadge?: string;
+  /** Output path for the CycloneDX CBOM; unset = none written. */
+  cbom?: string;
+  /** The shared crypto walk's result and the sealed facts, for the CBOM (set by the run, not the caller). */
+  cryptoScan?: CryptoScan | null;
+  facts?: unknown[];
 };
 
 async function runLocalMain(
@@ -630,6 +649,7 @@ async function runLocalMain(
   let snapshot: Record<string, unknown> | null = null;
   let identity: RenderInput['identity'] | undefined;
   let scanId: string | undefined;
+  let cryptoScan: CryptoScan | null | undefined;
   try {
     // LEAPSCORE_KILLER_MS is folded into the resolved limits' killer.
     const gen = runLocalScan(absPath, { strict: o.strict, limits: o.limits });
@@ -664,6 +684,7 @@ async function runLocalMain(
         snapshot = evt.snapshot as Record<string, unknown>;
         identity = (evt as { identity?: RenderInput['identity'] }).identity;
         scanId = evt.id as string | undefined;
+        cryptoScan = (evt as { cryptoScan?: CryptoScan | null }).cryptoScan;
         break;
       }
     }
@@ -701,6 +722,8 @@ async function runLocalMain(
     limits: o.limits,
   });
 
+  o.cryptoScan = cryptoScan;
+  o.facts = sorted;
   return await writeReportsAndExit(sealed, o);
 }
 
@@ -714,6 +737,7 @@ async function runRemoteMain(repo: string, o: RunOpts): Promise<number> {
   let snapshot: unknown = null;
   let identity: RenderInput['identity'] | undefined;
   let scanId: string | undefined;
+  let cryptoScan: CryptoScan | null | undefined;
   try {
     // LEAPSCORE_KILLER_MS is folded into the resolved limits' killer.
     const gen = runUnifiedScan(repoUrl, { ...(token ? { token } : {}), limits: o.limits });
@@ -748,6 +772,7 @@ async function runRemoteMain(repo: string, o: RunOpts): Promise<number> {
         snapshot = evt.snapshot ?? null;
         identity = (evt as { identity?: RenderInput['identity'] }).identity;
         scanId = evt.id as string | undefined;
+        cryptoScan = (evt as { cryptoScan?: CryptoScan | null }).cryptoScan;
         break;
       }
     }
@@ -782,6 +807,8 @@ async function runRemoteMain(repo: string, o: RunOpts): Promise<number> {
     limits: o.limits,
   });
 
+  o.cryptoScan = cryptoScan;
+  o.facts = sorted;
   return await writeReportsAndExit(sealed, o);
 }
 
@@ -863,6 +890,17 @@ export async function writeReportsAndExit(
   if (o.pqcBadge) {
     const pqcBadge = await writePqcBadgeArtifacts(envelope as ReportEnvelope, o.pqcBadge);
     if (!pqcBadge.ok) o.stderr(`refused (pqc badge): ${pqcBadge.detail}`);
+  }
+
+  // CBOM (cbom-export): a derived artifact from the shared crypto walk. Written before the gates are evaluated, so
+  // a tripped gate still leaves it; a refusal is reported and never changes the exit code.
+  if (o.cbom) {
+    if (!o.cryptoScan) {
+      o.stderr('refused (cbom): no crypto scan ran for this run (SEC-11, SEC-12 and SEC-13 were not part of it), so there is no inventory to write');
+    } else {
+      await mkdir(dirname(resolve(o.cbom)), { recursive: true });
+      await writeFile(o.cbom, renderCbom(cbomInputFrom(o.cryptoScan, o.facts ?? [], envelope as never)), 'utf8');
+    }
   }
 
   const threshold = o.failUnder;

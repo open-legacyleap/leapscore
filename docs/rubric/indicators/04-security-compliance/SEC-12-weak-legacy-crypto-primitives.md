@@ -72,13 +72,16 @@ The verify-effort tag is defined once in §1 and applies to this remediation pat
   "red_counted": 2,
   "yellow_counted": 3,
   "cnsa_strength": {"AES-128": {"core": 1, "non_core": 1, "discounted": 0}},
+  "inventory": {"AES-256": {"core": 2, "non_core": 0, "discounted": 1}},
   "discounted": 4,
   "suppressed": 6,
   "ecosystems_detected": ["py"],
   "ecosystems_uncovered": [],
-  "rule_pack_version": "1.2",
+  "rule_pack_version": "1.3",
   "files_scanned": 212}}
 ```
+
+**Rule pack 1.3 field (facts only; no grade reads it).** `inventory` is an uncapped tally, by algorithm and path class, of the inventory-only rules: AES-192/256, ChaCha20-Poly1305, SHA-384/512, SHA-3, HMAC, HKDF, PBKDF2, Argon2, scrypt, bcrypt. A match is an `info` finding that enters no count, grade, status, suppression or evidence ordering; it exists so the opt-in CBOM is an inventory and not only a list of problems.
 
 ## 8. Status and score mapping
 

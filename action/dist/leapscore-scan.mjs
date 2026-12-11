@@ -3623,6 +3623,1049 @@ async function cachedStackCensus(ctx, signal, opts = {}) {
 }
 __name(cachedStackCensus, "cachedStackCensus");
 
+// ../../src/scan/crypto/index.ts
+import { stat as stat3 } from "node:fs/promises";
+import { join as join5 } from "node:path";
+
+// ../../src/scan/crypto/pathclass.ts
+var DISCOUNTED = /* @__PURE__ */ new Set(["test", "fixture", "vendored", "example"]);
+var VENDORED = /(^|\/)(vendor|vendored|third[_-]?party|thirdparty|node_modules|bower_components|external|externals|deps|Pods|packages\/[^/]+\/vendor)(\/|$)/i;
+var FIXTURE = /(^|\/)(fixtures?|testdata|test[_-]?data|__fixtures__|mocks?|__mocks__|stubs?|snapshots?|__snapshots__|testresources|test-resources)(\/|$)/i;
+var TEST_DIR = /(^|\/)(tests?|spec|specs|__tests__|e2e|integration[_-]?tests?|unit[_-]?tests?|src\/test|testing)(\/|$)/i;
+var TEST_FILE = /(^|\/)(test_[^/]+\.py|[^/]+_test\.(py|go|rb|exs?)|[^/]+\.(test|spec)\.[cm]?[jt]sx?|[^/]+_spec\.rb|[^/]+Tests?\.(java|kt|cs|vb|scala|php|swift)|[^/]+IT\.java|conftest\.py)$/;
+var DOTNET_TEST_PROJECT = /(^|\/)[^/]+\.(Tests?|UnitTests|IntegrationTests|Specs)(\/|$)/;
+var EXAMPLE = /(^|\/)(examples?|samples?|demos?|docs?|documentation|tutorials?|playground|sandbox|benchmarks?)(\/|$)/i;
+var CORE = /(^|[\/_.-])(auth|authn|authz|authentication|authorization|login|logout|signin|signup|session|sessions|token|tokens|jwt|jws|jwe|oauth2?|oidc|sso|saml|password|passwd|credential|credentials|crypto|cryptography|security|secure|cipher|encryption|encrypt|keys?|keystore|kms|tls|ssl|certs?|certificates?|payment|payments|billing|checkout|invoice|wallet|pii|user|users|account|accounts|identity|iam|customer|customers|patient|ssn)([\/_.-]|s?$)/i;
+var COMPOUND_CORE = /(?:security|auth|crypto|password)$/;
+function classifyPath(path) {
+  const p = path.replace(/\\/g, "/").replace(/^\.\//, "");
+  if (VENDORED.test(p)) return "vendored";
+  if (FIXTURE.test(p)) return "fixture";
+  if (TEST_DIR.test(p) || TEST_FILE.test(p) || DOTNET_TEST_PROJECT.test(p)) return "test";
+  if (EXAMPLE.test(p)) return "example";
+  const stem = p.replace(/\.[A-Za-z0-9]+$/, "");
+  const words = stem.replace(/([a-z0-9])([A-Z])/g, "$1_$2");
+  if (CORE.test(words)) return "core";
+  if (words.split("/").some((seg) => COMPOUND_CORE.test(seg))) return "core";
+  return "non-core";
+}
+__name(classifyPath, "classifyPath");
+function readPriority(cls) {
+  if (cls === "core") return 0;
+  if (cls === "non-core") return 1;
+  return 2;
+}
+__name(readPriority, "readPriority");
+
+// ../../src/scan/crypto/der.ts
+function readTlv(buf, off) {
+  if (off + 2 > buf.length) return null;
+  const tag = buf[off];
+  let len = buf[off + 1];
+  let hdr = 2;
+  if (len & 128) {
+    const n = len & 127;
+    if (n === 0 || n > 4 || off + 2 + n > buf.length) return null;
+    len = 0;
+    for (let i = 0; i < n; i++) len = len * 256 + buf[off + 2 + i];
+    hdr += n;
+  }
+  const start = off + hdr;
+  const end = start + len;
+  if (end > buf.length) return null;
+  return { tag, start, end, next: end };
+}
+__name(readTlv, "readTlv");
+function children(buf, t) {
+  const out = [];
+  let off = t.start;
+  while (off < t.end && out.length < 64) {
+    const c = readTlv(buf, off);
+    if (!c) break;
+    out.push(c);
+    off = c.next;
+  }
+  return out;
+}
+__name(children, "children");
+function decodeOid(buf, t) {
+  const bytes = buf.subarray(t.start, t.end);
+  if (!bytes.length) return "";
+  const parts = [Math.floor(bytes[0] / 40), bytes[0] % 40];
+  let v = 0;
+  for (let i = 1; i < bytes.length; i++) {
+    v = v * 128 + (bytes[i] & 127);
+    if (!(bytes[i] & 128)) {
+      parts.push(v);
+      v = 0;
+    }
+  }
+  return parts.join(".");
+}
+__name(decodeOid, "decodeOid");
+function integerBits(buf, t) {
+  let i = t.start;
+  while (i < t.end && buf[i] === 0) i++;
+  if (i >= t.end) return 0;
+  let bits = (t.end - i - 1) * 8;
+  let top = buf[i];
+  while (top) {
+    bits++;
+    top >>= 1;
+  }
+  return bits;
+}
+__name(integerBits, "integerBits");
+var OID_ALG = {
+  "1.2.840.113549.1.1.1": "RSA",
+  "1.2.840.113549.1.1.10": "RSA",
+  "1.2.840.10040.4.1": "DSA",
+  "1.2.840.113549.1.3.1": "DH",
+  "1.2.840.10046.2.1": "DH",
+  "1.3.101.110": "X25519",
+  "1.3.101.111": "X448",
+  "1.3.101.112": "Ed25519",
+  "1.3.101.113": "Ed448",
+  "2.16.840.1.101.3.4.3.17": "ML-DSA-44",
+  "2.16.840.1.101.3.4.3.18": "ML-DSA-65",
+  "2.16.840.1.101.3.4.3.19": "ML-DSA-87",
+  "2.16.840.1.101.3.4.4.1": "ML-KEM-512",
+  "2.16.840.1.101.3.4.4.2": "ML-KEM-768",
+  "2.16.840.1.101.3.4.4.3": "ML-KEM-1024"
+};
+var EC_PUBLIC_KEY = "1.2.840.10045.2.1";
+var CURVES = {
+  "1.2.840.10045.3.1.7": "P256",
+  "1.3.132.0.34": "P384",
+  "1.3.132.0.35": "P521",
+  "1.3.132.0.10": "secp256k1",
+  "1.2.840.10045.3.1.1": "P192",
+  "1.3.132.0.33": "P224"
+};
+function algFromOid(oid, curveOid) {
+  if (oid === EC_PUBLIC_KEY) return `ECDSA-${curveOid && CURVES[curveOid] || "EC"}`;
+  if (OID_ALG[oid]) return OID_ALG[oid];
+  if (/^2\.16\.840\.1\.101\.3\.4\.3\.(2\d|3[01])$/.test(oid)) return "SLH-DSA";
+  return "opaque";
+}
+__name(algFromOid, "algFromOid");
+function isPqcAlgorithm(alg) {
+  return /^(ML-KEM|ML-DSA|SLH-DSA)/.test(alg);
+}
+__name(isPqcAlgorithm, "isPqcAlgorithm");
+function readAlgId(buf, seq) {
+  if (seq.tag !== 48) return null;
+  const kids = children(buf, seq);
+  if (!kids.length || kids[0].tag !== 6) return null;
+  const oid = decodeOid(buf, kids[0]);
+  const curve = kids[1]?.tag === 6 ? decodeOid(buf, kids[1]) : void 0;
+  return { oid, curve };
+}
+__name(readAlgId, "readAlgId");
+function readSpki(buf, spki) {
+  if (spki.tag !== 48) return null;
+  const kids = children(buf, spki);
+  if (kids.length < 2) return null;
+  const id = readAlgId(buf, kids[0]);
+  if (!id) return null;
+  const algorithm = algFromOid(id.oid, id.curve);
+  if (algorithm === "RSA" && kids[1].tag === 3) {
+    const inner2 = readTlv(buf, kids[1].start + 1);
+    if (inner2 && inner2.tag === 48) {
+      const mod = children(buf, inner2)[0];
+      if (mod?.tag === 2) return { algorithm, key_bits: integerBits(buf, mod) };
+    }
+  }
+  return { algorithm };
+}
+__name(readSpki, "readSpki");
+function readCertificate(buf) {
+  const cert = readTlv(buf, 0);
+  if (!cert || cert.tag !== 48) return null;
+  const tbs = children(buf, cert)[0];
+  if (!tbs || tbs.tag !== 48) return null;
+  const f = children(buf, tbs);
+  const base = f[0]?.tag === 160 ? 1 : 0;
+  const spki = f[base + 5];
+  return spki ? readSpki(buf, spki) : null;
+}
+__name(readCertificate, "readCertificate");
+function readPkcs8(buf) {
+  const top = readTlv(buf, 0);
+  if (!top || top.tag !== 48) return null;
+  const kids = children(buf, top);
+  if (kids.length < 3 || kids[0].tag !== 2) return null;
+  const id = readAlgId(buf, kids[1]);
+  if (!id) return null;
+  const algorithm = algFromOid(id.oid, id.curve);
+  if (algorithm === "RSA" && kids[2].tag === 4) {
+    const inner2 = readTlv(buf, kids[2].start);
+    const bits = inner2 ? readPkcs1Bits(buf, inner2) : null;
+    return bits ? { algorithm, key_bits: bits } : { algorithm };
+  }
+  return { algorithm };
+}
+__name(readPkcs8, "readPkcs8");
+function readPkcs1Bits(buf, seq) {
+  if (seq.tag !== 48) return null;
+  const kids = children(buf, seq);
+  const mod = kids.length > 2 && kids[0].tag === 2 && kids[0].end - kids[0].start === 1 ? kids[1] : kids[0];
+  return mod?.tag === 2 ? integerBits(buf, mod) : null;
+}
+__name(readPkcs1Bits, "readPkcs1Bits");
+function readEcPrivate(buf) {
+  const top = readTlv(buf, 0);
+  if (!top || top.tag !== 48) return "ECDSA-EC";
+  const params = children(buf, top).find((k) => k.tag === 160);
+  const oidTlv = params ? readTlv(buf, params.start) : null;
+  const curve = oidTlv?.tag === 6 ? decodeOid(buf, oidTlv) : void 0;
+  return `ECDSA-${curve && CURVES[curve] || "EC"}`;
+}
+__name(readEcPrivate, "readEcPrivate");
+var SSH_TYPES = [
+  [/ssh-ed25519/, "Ed25519"],
+  [/ecdsa-sha2-nistp256/, "ECDSA-P256"],
+  [/ecdsa-sha2-nistp384/, "ECDSA-P384"],
+  [/ecdsa-sha2-nistp521/, "ECDSA-P521"],
+  [/ssh-dss/, "DSA"],
+  [/ssh-rsa|rsa-sha2-(256|512)/, "RSA"]
+];
+function sshType(text) {
+  for (const [re, alg] of SSH_TYPES) if (re.test(text)) return alg;
+  return "opaque";
+}
+__name(sshType, "sshType");
+function b64(s) {
+  try {
+    const clean = s.replace(/[^A-Za-z0-9+/=]/g, "");
+    if (!clean) return null;
+    return new Uint8Array(Buffer.from(clean, "base64"));
+  } catch {
+    return null;
+  }
+}
+__name(b64, "b64");
+function result(algorithm, block, line, key_bits) {
+  return { algorithm, block, line, pqc: isPqcAlgorithm(algorithm), ...key_bits ? { key_bits } : {} };
+}
+__name(result, "result");
+var KEYSTORE_EXT = /\.(jks|jceks|keystore|p12|pfx|bks)$/i;
+var KEY_MATERIAL_EXT = /\.(pem|crt|cer|der|key|pub|csr)$/i;
+function readKeyMaterial(path, buf) {
+  try {
+    if (KEYSTORE_EXT.test(path)) return [result("opaque", "keystore", 1)];
+    const text = Buffer.from(buf.subarray(0, 256 * 1024)).toString("latin1");
+    const out = [];
+    const pemRe = /-----BEGIN ([A-Z0-9 ]+)-----([\s\S]*?)-----END \1-----/g;
+    let m;
+    while ((m = pemRe.exec(text)) && out.length < 32) {
+      const label = m[1];
+      const line = text.slice(0, m.index).split("\n").length;
+      if (/ENCRYPTED/.test(label) || /Proc-Type:\s*4,ENCRYPTED/.test(m[2])) {
+        out.push(result("opaque", "private-key", line));
+        continue;
+      }
+      const body = m[2].replace(/^[A-Za-z-]+:.*$/gm, "");
+      const der = b64(body);
+      if (!der) continue;
+      if (label === "CERTIFICATE" || label === "TRUSTED CERTIFICATE" || label === "X509 CERTIFICATE") {
+        const r = readCertificate(der);
+        out.push(result(r?.algorithm ?? "opaque", "certificate", line, r?.key_bits));
+      } else if (label === "PUBLIC KEY") {
+        const t = readTlv(der, 0);
+        const r = t ? readSpki(der, t) : null;
+        out.push(result(r?.algorithm ?? "opaque", "public-key", line, r?.key_bits));
+      } else if (label === "RSA PUBLIC KEY") {
+        const t = readTlv(der, 0);
+        out.push(result("RSA", "public-key", line, t && readPkcs1Bits(der, t) || void 0));
+      } else if (label === "PRIVATE KEY") {
+        const r = readPkcs8(der);
+        out.push(result(r?.algorithm ?? "opaque", "private-key", line, r?.key_bits));
+      } else if (label === "RSA PRIVATE KEY") {
+        const t = readTlv(der, 0);
+        out.push(result("RSA", "private-key", line, t && readPkcs1Bits(der, t) || void 0));
+      } else if (label === "EC PRIVATE KEY") {
+        out.push(result(readEcPrivate(der), "private-key", line));
+      } else if (label === "DSA PRIVATE KEY") {
+        out.push(result("DSA", "private-key", line));
+      } else if (label === "OPENSSH PRIVATE KEY") {
+        out.push(result(sshType(Buffer.from(der.subarray(0, 512)).toString("latin1")), "private-key", line));
+      } else if (label === "CERTIFICATE REQUEST" || label === "NEW CERTIFICATE REQUEST") {
+        const t = readTlv(der, 0);
+        const info = t ? children(der, t)[0] : void 0;
+        const spki = info ? children(der, info)[2] : void 0;
+        const r = spki ? readSpki(der, spki) : null;
+        out.push(result(r?.algorithm ?? "opaque", "public-key", line, r?.key_bits));
+      }
+    }
+    if (out.length) return out;
+    const sshLines = text.split("\n");
+    for (let i = 0; i < sshLines.length && out.length < 32; i++) {
+      if (/^(ssh-(rsa|dss|ed25519)|ecdsa-sha2-nistp\d+|rsa-sha2-\d+)\s+AAAA/.test(sshLines[i].trim())) {
+        out.push(result(sshType(sshLines[i]), "ssh-public-key", i + 1));
+      }
+    }
+    if (out.length) return out;
+    if (buf.length > 2 && buf[0] === 48) {
+      const cert = readCertificate(buf);
+      if (cert && cert.algorithm !== "opaque") return [result(cert.algorithm, "certificate", 1, cert.key_bits)];
+      const t = readTlv(buf, 0);
+      const spki = t ? readSpki(buf, t) : null;
+      if (spki) return [result(spki.algorithm, "public-key", 1, spki.key_bits)];
+    }
+    return [];
+  } catch {
+    return [];
+  }
+}
+__name(readKeyMaterial, "readKeyMaterial");
+
+// ../../src/scan/crypto/rules.ts
+var RULE_PACK_VERSION = "1.3";
+function asymAlg(token) {
+  const t = token.toLowerCase().replace(/[^a-z0-9]/g, "");
+  if (t === "rs" || t === "ps") return "RSA";
+  if (t === "es") return "ECDSA";
+  if (t.startsWith("rsa") || t.endsWith("withrsa") || t.includes("rsaoaep") || t.includes("rsassa") || t.includes("rsapss")) return "RSA";
+  if (t.includes("ecdsa")) return "ECDSA";
+  if (t.includes("ecdh") || t === "ecdhe") return "ECDH";
+  if (t === "ed25519" || t === "eddsa") return "Ed25519";
+  if (t === "ed448") return "Ed448";
+  if (t === "x25519" || t === "xdh") return "X25519";
+  if (t === "x448") return "X448";
+  if (t === "dsa" || t.endsWith("withdsa")) return "DSA";
+  if (t === "dh" || t === "diffiehellman" || t.startsWith("ffdhe") || t === "dhe") return "DH";
+  if (t === "ec" || t === "ecc") return "EC";
+  return token.toUpperCase();
+}
+__name(asymAlg, "asymAlg");
+function pqcAlg(token) {
+  const t = token.toLowerCase();
+  if (/x25519mlkem768|x25519_?kyber768|mlkem768x25519/.test(t)) return "X25519MLKEM768";
+  if (/secp256r1mlkem768/.test(t)) return "SecP256r1MLKEM768";
+  if (/secp384r1mlkem1024/.test(t)) return "SecP384r1MLKEM1024";
+  if (/kyber\d+x25519/.test(t)) return "X25519MLKEM768";
+  if (/x-?wing/.test(t)) return "X-Wing";
+  if (/sntrup761/.test(t)) return "sntrup761x25519";
+  if (/ml[-_]?kem|mlkem|kyber/.test(t)) return "ML-KEM";
+  if (/slh[-_]?dsa|slhdsa|sphincs/.test(t)) return "SLH-DSA";
+  if (/ml[-_]?dsa|mldsa|dilithium/.test(t)) return "ML-DSA";
+  if (/xmss|lms|hss/.test(t)) return "LMS/XMSS";
+  if (/^encapsulate$/.test(t)) return "ML-KEM";
+  if (/oqs|noble\/post-quantum|pqcrypto/.test(t)) return "PQC-library";
+  return token;
+}
+__name(pqcAlg, "pqcAlg");
+var FIPS_FAMILY = /ml[-_]?kem|mlkem|ml[-_]?dsa|mldsa|slh[-_]?dsa|slhdsa|(?<![a-z])(?:lms|hss|xmss(?:mt)?)(?![a-z])/i;
+var NON_FIPS_MARK = /kyber|dilithium|sphincs|draft|x-?wing|sntrup|falcon|fn-?dsa|hqc/i;
+function classifyPqc(token) {
+  if (/^encapsulate\W*$/i.test(token.trim().replace(/^(?:crypto\.)/i, ""))) return "fips";
+  if (/(?:^|\W)(?:crypto\.)?encapsulate\(/i.test(token) && !NON_FIPS_MARK.test(token)) return "fips";
+  return FIPS_FAMILY.test(token) && !NON_FIPS_MARK.test(token) ? "fips" : "non-standard";
+}
+__name(classifyPqc, "classifyPqc");
+function pqcParamSet(token) {
+  const kem = /(?:ml[-_]?kem|mlkem)[^\d\n]{0,32}?(512|768|1024)(?!\d)/i.exec(token);
+  if (kem && !/kyber/i.test(token)) return `ML-KEM-${kem[1]}`;
+  const dsa = /(?:ml[-_]?dsa|mldsa)[-_]?(44|65|87)(?!\d)/i.exec(token);
+  if (dsa) return `ML-DSA-${dsa[1]}`;
+  const slh = /slh[-_]?dsa[-_]?(sha2|shake)[-_](\d+)([sf])/i.exec(token);
+  if (slh) return `SLH-DSA-${slh[1].toUpperCase()}-${slh[2]}${slh[3].toLowerCase()}`;
+  return null;
+}
+__name(pqcParamSet, "pqcParamSet");
+function isCategory5(paramSet, token = "") {
+  if (paramSet === "ML-KEM-1024" || paramSet === "ML-DSA-87") return true;
+  return /(?:lms|hss|xmss)\w*[-_]?(?:sha256_256|shake256_256|n32|256)/i.test(token);
+}
+__name(isCategory5, "isCategory5");
+var SIG = /* @__PURE__ */ __name(() => "sig", "SIG");
+var KEX = /* @__PURE__ */ __name(() => "kex", "KEX");
+var RULE_USE = {
+  "java-signature": SIG,
+  "java-keyagreement": KEX,
+  "java-jwt-lib": SIG,
+  "js-ecdh": KEX,
+  "js-webcrypto": /* @__PURE__ */ __name((m) => /ECDH|X25519/.test(m[0]) ? "kex" : /RSA-OAEP/.test(m[0]) ? "unclassified" : "sig", "js-webcrypto"),
+  "py-ecdh": KEX,
+  "go-classical": /* @__PURE__ */ __name((m) => /\.(?:Sign|Verify)\w*\(/.test(m[0]) ? "sig" : "unclassified", "go-classical"),
+  "go-ecdh": KEX,
+  "cs-classical": /* @__PURE__ */ __name((m) => /ECDiffieHellman/.test(m[0]) ? "kex" : /ECDsa|DSA/.test(m[0]) && !/^RSA/.test(m[0]) ? "sig" : "unclassified", "cs-classical"),
+  "cs-jwt": SIG,
+  "rs-classical": /* @__PURE__ */ __name((m) => /signature::/.test(m[0]) ? "sig" : /agreement::/.test(m[0]) ? "kex" : "unclassified", "rs-classical"),
+  "jwt-asym-alg": SIG,
+  "tls-groups": KEX,
+  "tls-ciphers-kex": KEX
+};
+function sshUse(directive) {
+  return /^kexalgorithms$/i.test(directive) ? "kex" : "sig";
+}
+__name(sshUse, "sshUse");
+function ruleUse(ruleId, m) {
+  return RULE_USE[ruleId]?.(m) ?? "unclassified";
+}
+__name(ruleUse, "ruleUse");
+var HYBRID_CODE_SOURCE = String.raw`X25519MLKEM768|SecP256r1MLKEM768|SecP384r1MLKEM1024|X25519Kyber768Draft00|x25519_kyber768|mlkem\d+x25519|x25519mlkem\d+|x-?wing|kyber\d+x25519|sntrup761x25519`;
+var HYBRID_CODE = new RegExp(String.raw`(?<![A-Za-z0-9])(?:${HYBRID_CODE_SOURCE})`, "i");
+var HYBRID_GROUP = new RegExp(String.raw`\b(?:X25519MLKEM768|SecP256r1MLKEM768|SecP384r1MLKEM1024|X25519Kyber768Draft00|x25519_kyber768|mlkem768x25519-sha256|sntrup761x25519-sha512(?:@openssh\.com)?|MLKEM(?:512|768|1024)|ML-KEM-(?:512|768|1024))\b|(?<![A-Za-z0-9])(?:mlkem\d+x25519|x25519mlkem\d+|x-?wing|kyber\d+x25519|sntrup761x25519)`, "i");
+var HYBRID_KEX_COMPONENTS = /* @__PURE__ */ new Set(["X25519", "X448", "ECDH"]);
+var HYBRID_LINE_EXEMPT = /* @__PURE__ */ new Set(["tls-groups", "tls-ciphers-kex", "p256", "iac-p256"]);
+var SHORT_RSA_BITS = "(?:384|512|768|1024|1536)";
+var g = /* @__PURE__ */ __name((m, i = 1) => m[i] ?? "", "g");
+var first = /* @__PURE__ */ __name((m) => m.slice(1).find((x) => x != null && x !== "") ?? m[0], "first");
+var CRYPTO_RULES = [
+  // ---------------------------------------------------------------- Java / Kotlin
+  { id: "java-keypair", kind: "call-site", ecosystem: "java", severity: "quantum", algorithm: /* @__PURE__ */ __name((m) => asymAlg(first(m)), "algorithm"), re: /\b(?:KeyPairGenerator|KeyFactory)\.getInstance\(\s*"(RSA|RSASSA-PSS|EC|DSA|DH|DiffieHellman|Ed25519|Ed448|EdDSA|X25519|X448|XDH)"/, description: "JCA KeyPairGenerator/KeyFactory with a classical algorithm" },
+  { id: "java-signature", kind: "call-site", ecosystem: "java", severity: "quantum", algorithm: /* @__PURE__ */ __name((m) => asymAlg(first(m)), "algorithm"), re: /\bSignature\.getInstance\(\s*"(?:[A-Za-z0-9]+with)?(RSA|ECDSA|DSA|Ed25519|Ed448|EdDSA|RSASSA-PSS)(?:andMGF1)?"/, description: "JCA Signature with a classical algorithm" },
+  { id: "java-keyagreement", kind: "call-site", ecosystem: "java", severity: "quantum", algorithm: /* @__PURE__ */ __name((m) => asymAlg(first(m)), "algorithm"), re: /\bKeyAgreement\.getInstance\(\s*"(ECDH|DH|DiffieHellman|X25519|X448|XDH)"/, description: "JCA KeyAgreement with a classical algorithm" },
+  { id: "java-rsa-cipher", kind: "call-site", ecosystem: "java", severity: "quantum", algorithm: "RSA", re: /\bCipher\.getInstance\(\s*"RSA(?:\/|")/, description: "JCA RSA encryption" },
+  { id: "java-bc-classical", kind: "call-site", ecosystem: "java", severity: "quantum", algorithm: /* @__PURE__ */ __name((m) => asymAlg(first(m)), "algorithm"), re: /\bnew\s+(RSA|EC|DSA|DH|Ed25519|X25519)(?:KeyPairGenerator|Engine|Signer|BasicAgreement|Agreement)\b/, description: "BouncyCastle lightweight classical primitive" },
+  { id: "java-jwt-lib", kind: "jwt-alg", ecosystem: "java", severity: "quantum", algorithm: /* @__PURE__ */ __name((m) => asymAlg(first(m)), "algorithm"), re: /\b(?:SignatureAlgorithm\.|Algorithm\.|JWSAlgorithm\.)(RS|ES|PS)\d{3}\b|\bAlgorithm\.(RSA|ECDSA)\d{3}\(/, description: "jjwt / java-jwt / nimbus JWT algorithm constant" },
+  { id: "java-pqc", kind: "pqc-use", ecosystem: "java", severity: "pqc", algorithm: /* @__PURE__ */ __name((m) => pqcAlg(first(m)), "algorithm"), re: /\b(?:KeyPairGenerator|KeyFactory|Signature|KEM|KeyGenerator)\.getInstance\(\s*"(ML-KEM(?:-\d+)?|ML-DSA(?:-\d+)?|SLH-DSA[\w-]*|Kyber\d*|Dilithium\d*|SPHINCS[\w+-]*|LMS|HSS|XMSS(?:MT)?)"|\b(MLKEM|MLDSA|SLHDSA|Kyber|Dilithium|LMS|HSS|XMSS)(?:KeyPairGenerator|Signer|Generator|Extractor|Parameters)\b|\borg\.bouncycastle\.pqc\.\w+\.(mlkem|mldsa|slhdsa|lms|xmss)\b/i, description: "JCA/BouncyCastle post-quantum primitive" },
+  { id: "java-short-rsa", kind: "call-site", ecosystem: "java", severity: "red", weak: "short-rsa", algorithm: /* @__PURE__ */ __name((m) => `RSA-${g(m)}`, "algorithm"), re: new RegExp(`\\.initialize\\(\\s*(${SHORT_RSA_BITS})\\b`), description: "RSA key generator initialised below 2048 bits (RSA within the window)" },
+  { id: "java-md5", kind: "call-site", ecosystem: "java", severity: "red", weak: "broken-hash", context: "security", algorithm: "MD5", re: /\bMessageDigest\.getInstance\(\s*"MD5"|\bDigestUtils\.md5(?:Hex)?\(|\bHashing\.md5\(/, description: "MD5 digest" },
+  { id: "java-sha1", kind: "call-site", ecosystem: "java", severity: "red", weak: "broken-hash", context: "security", algorithm: "SHA-1", re: /\bMessageDigest\.getInstance\(\s*"SHA-?1"|\bDigestUtils\.sha1?(?:Hex)?\(|\bHashing\.sha1\(/, description: "SHA-1 digest" },
+  { id: "java-weak-sig", kind: "call-site", ecosystem: "java", severity: "red", weak: "broken-hash", algorithm: /* @__PURE__ */ __name((m) => /md5/i.test(g(m)) ? "MD5" : "SHA-1", "algorithm"), re: /"(MD5|SHA1)with(?:RSA|ECDSA|DSA)"|"Hmac(MD5|SHA1)"/, description: "MD5/SHA-1 signature or HMAC algorithm" },
+  { id: "java-des", kind: "call-site", ecosystem: "java", severity: "red", weak: "broken-cipher", algorithm: /* @__PURE__ */ __name((m) => /ede|triple/i.test(g(m)) ? "3DES" : /rc4|arcfour/i.test(g(m)) ? "RC4" : "DES", "algorithm"), re: /\b(?:Cipher|KeyGenerator|SecretKeyFactory)\.getInstance\(\s*"(DES|DESede|TripleDES|RC4|ARCFOUR)(?:\/|")/, description: "DES / 3DES / RC4 cipher" },
+  { id: "java-ecb", kind: "call-site", ecosystem: "java", severity: "red", weak: "ecb-mode", algorithm: "AES-ECB", re: /\bCipher\.getInstance\(\s*"(?:AES|[A-Za-z0-9]+)\/ECB\/|\bCipher\.getInstance\(\s*"AES"\s*\)/, description: 'ECB mode (incl. the JCA "AES" default)' },
+  { id: "java-static-iv", kind: "call-site", ecosystem: "java", severity: "red", weak: "static-iv", algorithm: "IV", re: /\bnew\s+(?:IvParameterSpec\(|GCMParameterSpec\(\s*[\w.]+\s*,)\s*(?:new\s+byte\s*\[\s*\]\s*\{|"[^"]*"\.getBytes|[A-Z][A-Z0-9_]*(?:\.getBytes\(\))?\s*[,)])/, description: "IV/nonce from a literal or constant" },
+  { id: "java-aes128", kind: "call-site", ecosystem: "java", severity: "yellow", weak: "cnsa-strength", algorithm: "AES-128", re: /\b(?:keyGen|kg|generator|keyGenerator)\w*\.init\(\s*128\s*[,)]|new\s+SecretKeySpec\([^;]{0,60}\b(?:AES_?128)\b/i, description: "AES-128 key generation" },
+  { id: "java-sha256-sig", kind: "call-site", ecosystem: "java", severity: "yellow", weak: "cnsa-strength", algorithm: "SHA-256", re: /"SHA256with(?:RSA|ECDSA|DSA)(?:andMGF1)?"|"PBKDF2WithHmacSHA256"/, description: "SHA-256 in a signature or KDF" },
+  { id: "java-primitive", kind: "call-site", ecosystem: "java", severity: "info", algorithm: "primitive", re: /\b(?:Cipher|Mac|MessageDigest|Signature|KeyGenerator|KeyPairGenerator|KeyAgreement|SecretKeyFactory|KeyFactory|KEM)\.getInstance\(/, description: "direct JCA primitive call" },
+  // ---------------------------------------------------------------- JS / TS
+  { id: "js-keypair", kind: "call-site", ecosystem: "js", severity: "quantum", algorithm: /* @__PURE__ */ __name((m) => asymAlg(first(m)), "algorithm"), re: /\bgenerateKeyPair(?:Sync)?\(\s*['"`](rsa|rsa-pss|ec|dsa|dh|ed25519|ed448|x25519|x448)['"`]/, description: "node:crypto generateKeyPair with a classical type" },
+  { id: "js-ecdh", kind: "call-site", ecosystem: "js", severity: "quantum", algorithm: /* @__PURE__ */ __name((m) => /ecdh/i.test(g(m)) ? "ECDH" : "DH", "algorithm"), re: /\b(createECDH|createDiffieHellman(?:Group)?|getDiffieHellman)\(/, description: "node:crypto ECDH / DH" },
+  { id: "js-rsa-encrypt", kind: "call-site", ecosystem: "js", severity: "quantum", algorithm: "RSA", re: /\b(?:publicEncrypt|privateDecrypt|privateEncrypt|publicDecrypt)\(|\bnew\s+NodeRSA\(/, description: "RSA encryption (node:crypto / node-rsa)" },
+  { id: "js-webcrypto", kind: "call-site", ecosystem: "js", severity: "quantum", algorithm: /* @__PURE__ */ __name((m) => asymAlg(first(m)), "algorithm"), re: /\bname\s*:\s*['"`](RSA-OAEP|RSASSA-PKCS1-v1_5|RSA-PSS|ECDSA|ECDH|Ed25519|X25519)['"`]/, description: "WebCrypto classical algorithm" },
+  { id: "js-elliptic", kind: "call-site", ecosystem: "js", severity: "quantum", algorithm: "EC", re: /\bnew\s+(?:EC|elliptic\.ec)\(\s*['"](?:p256|p384|p521|secp256k1|curve25519|ed25519)['"]/, description: "elliptic EC context" },
+  { id: "js-import-classical", kind: "import", ecosystem: "js", severity: "quantum", algorithm: /* @__PURE__ */ __name((m) => /rsa/.test(g(m)) ? "RSA" : /tweetnacl/.test(g(m)) ? "X25519" : "EC", "algorithm"), re: /(?:from\s+|require\(\s*)['"](node-rsa|elliptic|tweetnacl)['"]/, description: "single-algorithm classical library import" },
+  { id: "js-pqc", kind: "pqc-use", ecosystem: "js", severity: "pqc", algorithm: /* @__PURE__ */ __name((m) => pqcAlg(first(m)), "algorithm"), re: /\bgenerateKeyPair(?:Sync)?\(\s*['"`](ml-kem-\d+|ml-dsa-\d+|slh-dsa[\w-]*)['"`]|\b(?:crypto\.)?(encapsulate)\(|['"](@noble\/post-quantum)[\w/.-]*['"]|\b(ml_kem\d+|ml_dsa\d+|slh_dsa\w*)\b|\bname\s*:\s*['"`](ML-KEM-\d+|ML-DSA-\d+)['"`]/, description: "post-quantum primitive (node:crypto, WebCrypto, noble)" },
+  { id: "js-md5", kind: "call-site", ecosystem: "js", severity: "red", weak: "broken-hash", context: "security", algorithm: "MD5", re: /\bcreateHash\(\s*['"`]md5['"`]|\bCryptoJS\.MD5\(|\bmd5\(/, description: "MD5 digest" },
+  { id: "js-sha1", kind: "call-site", ecosystem: "js", severity: "red", weak: "broken-hash", context: "security", algorithm: "SHA-1", re: /\bcreate(?:Hash|Hmac)\(\s*['"`]sha1['"`]|\bCryptoJS\.SHA1\(|\bsha1\(/, description: "SHA-1 digest" },
+  { id: "js-weak-cipher", kind: "call-site", ecosystem: "js", severity: "red", weak: "broken-cipher", algorithm: /* @__PURE__ */ __name((m) => /rc4/i.test(g(m)) ? "RC4" : /ede|3des/i.test(g(m)) ? "3DES" : "DES", "algorithm"), re: /\bcreate(?:Cipher|Decipher)(?:iv)?\(\s*['"`](des[\w-]*|des-ede3[\w-]*|rc4[\w-]*)['"`]|\bCryptoJS\.(DES|TripleDES|RC4)\./, description: "DES / 3DES / RC4 cipher" },
+  { id: "js-ecb", kind: "call-site", ecosystem: "js", severity: "red", weak: "ecb-mode", algorithm: "AES-ECB", re: /['"`]aes-\d{3}-ecb['"`]|\bmode\s*:\s*CryptoJS\.mode\.ECB\b/i, description: "ECB mode" },
+  { id: "js-static-iv", kind: "call-site", ecosystem: "js", severity: "red", weak: "static-iv", algorithm: "IV", re: /\bcreate(?:Cipher|Decipher)iv\(\s*[^,]+,\s*[^,]+,\s*(?:Buffer\.(?:from\(\s*['"`[]|alloc\(\s*\d)|['"`])|\b(?:iv|IV|nonce)\s*(?::\s*[\w<>[\]]+\s*)?=\s*(?:Buffer\.(?:from\(\s*['"`[]|alloc\(\s*\d)|new\s+Uint8Array\(\s*\[|['"`][0-9a-fA-F]{8,}['"`])/, description: "IV/nonce from a literal or zero buffer" },
+  { id: "js-aes128", kind: "call-site", ecosystem: "js", severity: "yellow", weak: "cnsa-strength", algorithm: "AES-128", re: /['"`]aes-?128(?:-[a-z]+)?['"`]|\blength\s*:\s*128\b[^\n]{0,40}AES|AES[^\n]{0,40}\blength\s*:\s*128\b/i, description: "AES-128" },
+  { id: "js-primitive", kind: "call-site", ecosystem: "js", severity: "info", algorithm: "primitive", re: /\b(?:createCipheriv|createDecipheriv|createHash|createHmac|createSign|createVerify|generateKeyPair(?:Sync)?|publicEncrypt|privateDecrypt|createECDH|pbkdf2(?:Sync)?|scrypt(?:Sync)?|hkdf(?:Sync)?)\(|\bsubtle\.(?:encrypt|decrypt|sign|verify|generateKey|deriveKey|deriveBits|importKey|digest)\(|\bCryptoJS\.\w+/, description: "direct crypto primitive call" },
+  // ---------------------------------------------------------------- Python
+  { id: "py-keypair", kind: "call-site", ecosystem: "py", severity: "quantum", algorithm: /* @__PURE__ */ __name((m) => asymAlg(first(m)), "algorithm"), re: /\b(rsa|ec|dsa|dh)\.generate_(?:private_key|parameters)\(|\b(Ed25519|Ed448|X25519|X448)PrivateKey\.generate\(|\b(RSA|ECC|DSA)\.generate\(/, description: "cryptography / pycryptodome classical key generation" },
+  { id: "py-ecdh", kind: "call-site", ecosystem: "py", severity: "quantum", algorithm: "ECDH", re: /\bec\.ECDH\(\)/, description: "cryptography ECDH exchange" },
+  { id: "py-rsa-ops", kind: "call-site", ecosystem: "py", severity: "quantum", algorithm: "RSA", re: /\bPKCS1_(?:OAEP|v1_5)\.new\(|\bpkcs1_15\.new\(|\bpss\.new\(|\brsa\.newkeys\(|\bpadding\.(?:OAEP|PSS|PKCS1v15)\(/, description: "RSA encryption / signature" },
+  { id: "py-import-classical", kind: "import", ecosystem: "py", severity: "quantum", algorithm: /* @__PURE__ */ __name((m) => /ecdsa/.test(g(m)) ? "ECDSA" : "RSA", "algorithm"), re: /^\s*(?:import|from)\s+(rsa|ecdsa)\b/, description: "single-algorithm classical library import" },
+  { id: "py-pqc", kind: "pqc-use", ecosystem: "py", severity: "pqc", algorithm: /* @__PURE__ */ __name((m) => pqcAlg(first(m)), "algorithm"), re: /\b(MLKEM\d+|MLDSA\d+|SLHDSA\w*)|\bfrom\s+cryptography\.hazmat\.primitives\.asymmetric\s+import\s+(?:[\w\s,(]*\b)?(mlkem|mldsa)\b|\boqs\.(KeyEncapsulation|Signature)\(\s*['"]([\w-]+)['"]|^\s*import\s+(oqs)\b/, description: "post-quantum primitive (pyca, liboqs-python)" },
+  { id: "py-short-rsa", kind: "call-site", ecosystem: "py", severity: "red", weak: "short-rsa", algorithm: /* @__PURE__ */ __name((m) => `RSA-${g(m) || g(m, 2) || g(m, 3)}`, "algorithm"), re: new RegExp(`\\bkey_size\\s*=\\s*(${SHORT_RSA_BITS})\\b|\\bRSA\\.generate\\(\\s*(${SHORT_RSA_BITS})\\b|\\brsa\\.newkeys\\(\\s*(${SHORT_RSA_BITS})\\b`), description: "RSA key below 2048 bits" },
+  { id: "py-md5", kind: "call-site", ecosystem: "py", severity: "red", weak: "broken-hash", context: "security", algorithm: "MD5", re: /\bhashlib\.md5\(|\bhashlib\.new\(\s*['"]md5['"]|\bMD5\.new\(|\bhashes\.MD5\(\)/, description: "MD5 digest" },
+  { id: "py-sha1", kind: "call-site", ecosystem: "py", severity: "red", weak: "broken-hash", context: "security", algorithm: "SHA-1", re: /\bhashlib\.sha1\(|\bhashlib\.new\(\s*['"]sha1['"]|\bSHA1?\.new\(|\bhashes\.SHA1\(\)|\bhmac\.new\([^)]*\b(?:hashlib\.)?sha1\b/, description: "SHA-1 digest" },
+  { id: "py-weak-cipher", kind: "call-site", ecosystem: "py", severity: "red", weak: "broken-cipher", algorithm: /* @__PURE__ */ __name((m) => /3|triple/i.test(g(m)) ? "3DES" : /arc4|rc4/i.test(g(m)) ? "RC4" : "DES", "algorithm"), re: /\b(DES3|DES|ARC4)\.new\(|\balgorithms\.(TripleDES|ARC4)\(/, description: "DES / 3DES / RC4 cipher" },
+  { id: "py-ecb", kind: "call-site", ecosystem: "py", severity: "red", weak: "ecb-mode", algorithm: "AES-ECB", re: /\bMODE_ECB\b|\bmodes\.ECB\(/, description: "ECB mode" },
+  { id: "py-static-iv", kind: "call-site", ecosystem: "py", severity: "red", weak: "static-iv", algorithm: "IV", re: /\b(?:iv|IV|nonce)\s*=\s*(?:b['"]|bytes\(\s*(?:\[|\d)|bytearray\(\s*(?:\[|\d)|['"][0-9a-fA-F]{8,}['"])|\bmodes\.(?:CBC|GCM|CTR|CFB|OFB)\(\s*b['"]/, description: "IV/nonce from a literal" },
+  { id: "py-aes128", kind: "call-site", ecosystem: "py", severity: "yellow", weak: "cnsa-strength", algorithm: "AES-128", re: /\bAES(?:GCM|CCM|SIV)?\.generate_key\(\s*(?:bit_length\s*=\s*)?128\b|\balgorithms\.AES128\(/, description: "AES-128" },
+  { id: "py-sha256-kdf", kind: "call-site", ecosystem: "py", severity: "yellow", weak: "cnsa-strength", algorithm: "SHA-256", re: /\b(?:PBKDF2HMAC|HKDF|ConcatKDFHash|X963KDF)\(\s*algorithm\s*=\s*hashes\.SHA256\(\)|\bpbkdf2_hmac\(\s*['"]sha256['"]/, description: "SHA-256 in a KDF" },
+  { id: "py-primitive", kind: "call-site", ecosystem: "py", severity: "info", algorithm: "primitive", re: /\bhashlib\.\w+\(|\bhmac\.new\(|\b(?:Cipher|AESGCM|ChaCha20Poly1305|Fernet|PBKDF2HMAC|HKDF)\(|\b(?:AES|DES3?|ChaCha20|PKCS1_OAEP)\.new\(|\b\w+\.generate_private_key\(|\.sign\(\s*[\w.]+,\s*(?:padding|ec)\./, description: "direct crypto primitive call" },
+  // ---------------------------------------------------------------- Go
+  { id: "go-classical", kind: "call-site", ecosystem: "go", severity: "quantum", algorithm: /* @__PURE__ */ __name((m) => asymAlg(first(m)), "algorithm"), re: /\b(rsa|ecdsa|ed25519|dsa)\.(?:GenerateKey|Sign\w*|Encrypt\w*|Decrypt\w*|GenerateParameters)\(/, description: "Go classical asymmetric primitive" },
+  { id: "go-ecdh", kind: "call-site", ecosystem: "go", severity: "quantum", algorithm: /* @__PURE__ */ __name((m) => g(m) === "P256" || g(m) === "P384" || g(m) === "P521" ? "ECDH" : "X25519", "algorithm"), re: /\becdh\.(P256|P384|P521|X25519)\(\)|\bcurve25519\.(?:X25519|ScalarMult)\(/, description: "Go ECDH / X25519" },
+  { id: "go-import-classical", kind: "import", ecosystem: "go", severity: "quantum", algorithm: /* @__PURE__ */ __name((m) => asymAlg(first(m)), "algorithm"), re: /^\s*(?:import\s+)?(?:\w+\s+)?"crypto\/(rsa|ecdsa|ecdh|ed25519|dsa)"/, description: "Go classical crypto package import" },
+  { id: "go-pqc", kind: "pqc-use", ecosystem: "go", severity: "pqc", algorithm: /* @__PURE__ */ __name((m) => pqcAlg(first(m)), "algorithm"), re: /\b(mlkem)\.(?:GenerateKey\d+|NewEncapsulationKey\d+|NewDecapsulationKey\d+)\(|"crypto\/(mlkem)"|\btls\.(X25519MLKEM768|SecP256r1MLKEM768|SecP384r1MLKEM1024)\b|"github\.com\/cloudflare\/circl\/(?:kem|sign)\/(mlkem|mldsa|kyber|dilithium)/, description: "Go post-quantum primitive / hybrid TLS group" },
+  { id: "go-short-rsa", kind: "call-site", ecosystem: "go", severity: "red", weak: "short-rsa", algorithm: /* @__PURE__ */ __name((m) => `RSA-${g(m)}`, "algorithm"), re: new RegExp(`\\brsa\\.GenerateKey\\([^,]+,\\s*(${SHORT_RSA_BITS})\\s*\\)`), description: "RSA key below 2048 bits" },
+  { id: "go-md5", kind: "call-site", ecosystem: "go", severity: "red", weak: "broken-hash", context: "security", algorithm: "MD5", re: /\bmd5\.(?:New|Sum)\(/, description: "MD5 digest" },
+  { id: "go-sha1", kind: "call-site", ecosystem: "go", severity: "red", weak: "broken-hash", context: "security", algorithm: "SHA-1", re: /\bsha1\.(?:New|Sum)\(/, description: "SHA-1 digest" },
+  { id: "go-weak-cipher", kind: "call-site", ecosystem: "go", severity: "red", weak: "broken-cipher", algorithm: /* @__PURE__ */ __name((m) => g(m) === "NewTripleDESCipher" ? "3DES" : g(m) === "rc4" ? "RC4" : "DES", "algorithm"), re: /\bdes\.(NewCipher|NewTripleDESCipher)\(|\b(rc4)\.NewCipher\(/, description: "DES / 3DES / RC4 cipher" },
+  { id: "go-static-iv", kind: "call-site", ecosystem: "go", severity: "red", weak: "static-iv", algorithm: "IV", re: /\b(?:iv|IV|nonce)\s*:?=\s*\[\]byte(?:\{|\(\s*")/, description: "IV/nonce from a literal" },
+  { id: "go-primitive", kind: "call-site", ecosystem: "go", severity: "info", algorithm: "primitive", re: /\b(?:aes\.NewCipher|cipher\.New(?:GCM|CBCEncrypter|CBCDecrypter|CTR)|hmac\.New|sha256\.(?:New|Sum256)|sha512\.(?:New|Sum512)|rsa\.\w+|ecdsa\.\w+|ed25519\.\w+|ecdh\.\w+|mlkem\.\w+|pbkdf2\.Key|hkdf\.New)\(/, description: "direct crypto primitive call" },
+  // ---------------------------------------------------------------- C# / .NET
+  { id: "cs-classical", kind: "call-site", ecosystem: "csharp", severity: "quantum", algorithm: /* @__PURE__ */ __name((m) => asymAlg(first(m)), "algorithm"), re: /\b(RSA|ECDsa|ECDiffieHellman|DSA)\.Create\(|\bnew\s+(RSA|DSA|ECDsa|ECDiffieHellman)(?:CryptoServiceProvider|Cng|OpenSsl)\(/, description: ".NET classical asymmetric primitive" },
+  { id: "cs-jwt", kind: "jwt-alg", ecosystem: "csharp", severity: "quantum", algorithm: /* @__PURE__ */ __name((m) => /ecdsa/i.test(g(m)) ? "ECDSA" : "RSA", "algorithm"), re: /\bSecurityAlgorithms\.(RsaSha\d+|RsaSsaPssSha\d+|EcdsaSha\d+)\b/, description: "Microsoft.IdentityModel signing algorithm" },
+  { id: "cs-pqc", kind: "pqc-use", ecosystem: "csharp", severity: "pqc", algorithm: /* @__PURE__ */ __name((m) => pqcAlg(first(m)), "algorithm"), re: /\b(MLKem|MLDsa|SlhDsa|CompositeMLDsa)\.\w+\(|\b(MLKem|MLDsa|SlhDsa)Algorithm\.\w+/, description: ".NET 10 post-quantum primitive" },
+  { id: "cs-short-rsa", kind: "call-site", ecosystem: "csharp", severity: "red", weak: "short-rsa", algorithm: /* @__PURE__ */ __name((m) => `RSA-${g(m) || g(m, 2)}`, "algorithm"), re: new RegExp(`\\b(?:RSA\\.Create|new\\s+RSACryptoServiceProvider)\\(\\s*(${SHORT_RSA_BITS})\\s*\\)|\\bKeySize\\s*=\\s*(${SHORT_RSA_BITS})\\b`), description: "RSA key below 2048 bits" },
+  { id: "cs-md5", kind: "call-site", ecosystem: "csharp", severity: "red", weak: "broken-hash", context: "security", algorithm: "MD5", re: /\bMD5\.(?:Create|HashData)\(|\bnew\s+MD5CryptoServiceProvider\(|\bHashAlgorithmName\.MD5\b/, description: "MD5 digest" },
+  { id: "cs-sha1", kind: "call-site", ecosystem: "csharp", severity: "red", weak: "broken-hash", context: "security", algorithm: "SHA-1", re: /\bSHA1\.(?:Create|HashData)\(|\bnew\s+SHA1(?:Managed|CryptoServiceProvider)\(|\bHashAlgorithmName\.SHA1\b|\bnew\s+HMACSHA1\(/, description: "SHA-1 digest" },
+  { id: "cs-weak-cipher", kind: "call-site", ecosystem: "csharp", severity: "red", weak: "broken-cipher", algorithm: /* @__PURE__ */ __name((m) => /triple/i.test(g(m)) ? "3DES" : /rc2/i.test(g(m)) ? "RC2" : "DES", "algorithm"), re: /\b(TripleDES|DES|RC2)\.Create\(|\bnew\s+(TripleDES|DES|RC2)CryptoServiceProvider\(/, description: "DES / 3DES / RC2 cipher" },
+  { id: "cs-ecb", kind: "call-site", ecosystem: "csharp", severity: "red", weak: "ecb-mode", algorithm: "AES-ECB", re: /\bCipherMode\.ECB\b|\.EncryptEcb\(|\.DecryptEcb\(/, description: "ECB mode" },
+  { id: "cs-static-iv", kind: "call-site", ecosystem: "csharp", severity: "red", weak: "static-iv", algorithm: "IV", re: /\.IV\s*=\s*(?:new\s+byte\s*\[\s*\d*\s*\]\s*\{|Encoding\.\w+\.GetBytes\(\s*")|\b(?:iv|IV|nonce)\s*=\s*(?:new\s+byte\s*\[\s*\]\s*\{|Encoding\.\w+\.GetBytes\(\s*")/, description: "IV/nonce from a literal" },
+  { id: "cs-aes128", kind: "call-site", ecosystem: "csharp", severity: "yellow", weak: "cnsa-strength", algorithm: "AES-128", re: /\b(?:aes|Aes|rijndael|Rijndael)\w*\.KeySize\s*=\s*128\b/, description: "AES-128" },
+  { id: "cs-primitive", kind: "call-site", ecosystem: "csharp", severity: "info", algorithm: "primitive", re: /\b(?:Aes|AesGcm|RSA|ECDsa|ECDiffieHellman|SHA256|SHA384|SHA512|HMACSHA256|Rijndael|TripleDES|MD5|SHA1|MLKem|MLDsa)\.Create\(|\bnew\s+(?:AesManaged|AesGcm|RijndaelManaged|HMACSHA\d+|SHA\d+Managed|Rfc2898DeriveBytes|RSACryptoServiceProvider)\(/, description: "direct crypto primitive call" },
+  // ---------------------------------------------------------------- Ruby
+  { id: "rb-classical", kind: "call-site", ecosystem: "ruby", severity: "quantum", algorithm: /* @__PURE__ */ __name((m) => asymAlg(first(m)), "algorithm"), re: /\bOpenSSL::PKey::(RSA|EC|DSA|DH)\.(?:new|generate)\b|\b(Ed25519)::SigningKey\.(?:new|generate)\b|\bRbNaCl::(?:PrivateKey|Signatures::Ed25519)/, description: "Ruby OpenSSL classical key" },
+  { id: "rb-short-rsa", kind: "call-site", ecosystem: "ruby", severity: "red", weak: "short-rsa", algorithm: /* @__PURE__ */ __name((m) => `RSA-${g(m)}`, "algorithm"), re: new RegExp(`\\bOpenSSL::PKey::RSA\\.(?:new|generate)\\(\\s*(${SHORT_RSA_BITS})\\b`), description: "RSA key below 2048 bits" },
+  { id: "rb-md5", kind: "call-site", ecosystem: "ruby", severity: "red", weak: "broken-hash", context: "security", algorithm: "MD5", re: /\bDigest::MD5\b|\bOpenSSL::Digest::MD5\b|\bOpenSSL::Digest\.new\(\s*['"]MD5['"]/i, description: "MD5 digest" },
+  { id: "rb-sha1", kind: "call-site", ecosystem: "ruby", severity: "red", weak: "broken-hash", context: "security", algorithm: "SHA-1", re: /\bDigest::SHA1\b|\bOpenSSL::Digest::SHA1\b|\bOpenSSL::Digest\.new\(\s*['"]SHA1['"]/i, description: "SHA-1 digest" },
+  { id: "rb-weak-cipher", kind: "call-site", ecosystem: "ruby", severity: "red", weak: "broken-cipher", algorithm: /* @__PURE__ */ __name((m) => /ede3|des3/i.test(g(m)) ? "3DES" : /rc4/i.test(g(m)) ? "RC4" : "DES", "algorithm"), re: /\bOpenSSL::Cipher(?:::Cipher)?\.new\(\s*['"](des[\w-]*|rc4[\w-]*)['"]/i, description: "DES / 3DES / RC4 cipher" },
+  { id: "rb-ecb", kind: "call-site", ecosystem: "ruby", severity: "red", weak: "ecb-mode", algorithm: "AES-ECB", re: /\bOpenSSL::Cipher\.new\(\s*['"]aes-\d{3}-ecb['"]/i, description: "ECB mode" },
+  { id: "rb-static-iv", kind: "call-site", ecosystem: "ruby", severity: "red", weak: "static-iv", algorithm: "IV", re: /\.iv\s*=\s*['"]/, description: "IV from a literal" },
+  { id: "rb-primitive", kind: "call-site", ecosystem: "ruby", severity: "info", algorithm: "primitive", re: /\bOpenSSL::(?:Cipher|Digest|HMAC|PKey|KDF)\b|\bDigest::(?:SHA\d+|MD5)\b|\bRbNaCl::/, description: "direct crypto primitive call" },
+  // ---------------------------------------------------------------- PHP
+  { id: "php-classical", kind: "call-site", ecosystem: "php", severity: "quantum", algorithm: /* @__PURE__ */ __name((m) => m[1] ? asymAlg(m[1]) : m[2] ? "X25519" : m[3] ? "Ed25519" : "RSA", "algorithm"), re: /\bOPENSSL_KEYTYPE_(RSA|EC|DSA|DH)\b|\bsodium_crypto_(box_keypair|kx_keypair|scalarmult)\(|\bsodium_crypto_(sign_keypair|sign_detached)\(|\bopenssl_(?:public_encrypt|private_decrypt|private_encrypt|public_decrypt)\(|\bRSA::(?:createKey|load|loadPrivateKey)\(/, description: "PHP classical asymmetric primitive" },
+  { id: "php-short-rsa", kind: "call-site", ecosystem: "php", severity: "red", weak: "short-rsa", algorithm: /* @__PURE__ */ __name((m) => `RSA-${g(m)}`, "algorithm"), re: new RegExp(`['"]private_key_bits['"]\\s*=>\\s*(${SHORT_RSA_BITS})\\b`), description: "RSA key below 2048 bits" },
+  { id: "php-md5", kind: "call-site", ecosystem: "php", severity: "red", weak: "broken-hash", context: "security", algorithm: "MD5", re: /\bmd5\(|\bhash(?:_hmac)?\(\s*['"]md5['"]/, description: "MD5 digest" },
+  { id: "php-sha1", kind: "call-site", ecosystem: "php", severity: "red", weak: "broken-hash", context: "security", algorithm: "SHA-1", re: /\bsha1\(|\bhash(?:_hmac)?\(\s*['"]sha1['"]/, description: "SHA-1 digest" },
+  { id: "php-weak-cipher", kind: "call-site", ecosystem: "php", severity: "red", weak: "broken-cipher", algorithm: /* @__PURE__ */ __name((m) => /ede3|des3/i.test(g(m)) ? "3DES" : /rc4/i.test(g(m)) ? "RC4" : "DES", "algorithm"), re: /\bopenssl_(?:encrypt|decrypt)\([^,]+,\s*['"](des[\w-]*|rc4[\w-]*)['"]|\bMCRYPT_(DES|3DES|TRIPLEDES|ARCFOUR)\b/i, description: "DES / 3DES / RC4 cipher" },
+  { id: "php-ecb", kind: "call-site", ecosystem: "php", severity: "red", weak: "ecb-mode", algorithm: "AES-ECB", re: /['"]aes-\d{3}-ecb['"]|\bMCRYPT_MODE_ECB\b/i, description: "ECB mode" },
+  { id: "php-static-iv", kind: "call-site", ecosystem: "php", severity: "red", weak: "static-iv", algorithm: "IV", re: /\bopenssl_(?:encrypt|decrypt)\([^;]*,\s*['"][^'"]{8,}['"]\s*\)|\$iv\s*=\s*['"]/, description: "IV from a literal" },
+  { id: "php-aes128", kind: "call-site", ecosystem: "php", severity: "yellow", weak: "cnsa-strength", algorithm: "AES-128", re: /['"]aes-128-(?:gcm|cbc|ctr|cfb|ofb)['"]/i, description: "AES-128" },
+  { id: "php-primitive", kind: "call-site", ecosystem: "php", severity: "info", algorithm: "primitive", re: /\bopenssl_(?:encrypt|decrypt|sign|verify|pkey_new|seal|open|public_encrypt|private_decrypt)\(|\bhash_hmac\(|\bhash_pbkdf2\(|\bsodium_crypto_\w+\(/, description: "direct crypto primitive call" },
+  // ---------------------------------------------------------------- Rust
+  { id: "rs-classical", kind: "call-site", ecosystem: "rust", severity: "quantum", algorithm: /* @__PURE__ */ __name((m) => asymAlg(first(m)), "algorithm"), re: /\b(Rsa)(?:PrivateKey|PublicKey)::(?:new|from_pkcs\d_\w+)\(|\bsignature::(RSA|ECDSA|ED25519)_\w+|\bagreement::(X25519|ECDH_P256|ECDH_P384)\b|\b(Rsa|Ecdsa|Ed25519)KeyPair::/, description: "Rust classical asymmetric primitive (rsa / ring)" },
+  { id: "rs-import-classical", kind: "import", ecosystem: "rust", severity: "quantum", algorithm: /* @__PURE__ */ __name((m) => ({ rsa: "RSA", p256: "ECDSA", p384: "ECDSA", ed25519_dalek: "Ed25519", x25519_dalek: "X25519" })[g(m)] ?? "EC", "algorithm"), re: /^\s*use\s+(rsa|p256|p384|ed25519_dalek|x25519_dalek)::/, description: "single-algorithm classical crate import" },
+  { id: "rs-pqc", kind: "pqc-use", ecosystem: "rust", severity: "pqc", algorithm: /* @__PURE__ */ __name((m) => pqcAlg(first(m)), "algorithm"), re: /^\s*use\s+(ml_kem|ml_dsa|slh_dsa|pqcrypto_\w+)::|\b(MlKem\d+|MlDsa\d+)\b|\boqs::(?:kem|sig)::Algorithm::(\w+)/, description: "Rust post-quantum crate" },
+  { id: "rs-short-rsa", kind: "call-site", ecosystem: "rust", severity: "red", weak: "short-rsa", algorithm: /* @__PURE__ */ __name((m) => `RSA-${g(m)}`, "algorithm"), re: new RegExp(`\\bRsaPrivateKey::new\\([^,]+,\\s*(${SHORT_RSA_BITS})\\s*\\)`), description: "RSA key below 2048 bits" },
+  { id: "rs-md5", kind: "call-site", ecosystem: "rust", severity: "red", weak: "broken-hash", context: "security", algorithm: "MD5", re: /\bmd5::compute\(|\bMd5::(?:new|digest)\(/, description: "MD5 digest" },
+  { id: "rs-sha1", kind: "call-site", ecosystem: "rust", severity: "red", weak: "broken-hash", context: "security", algorithm: "SHA-1", re: /\bSha1::(?:new|digest)\(|\bdigest::SHA1_FOR_LEGACY_USE_ONLY\b/, description: "SHA-1 digest" },
+  { id: "rs-weak-cipher", kind: "call-site", ecosystem: "rust", severity: "red", weak: "broken-cipher", algorithm: /* @__PURE__ */ __name((m) => /Tdes/.test(g(m)) ? "3DES" : /Rc4/.test(g(m)) ? "RC4" : "DES", "algorithm"), re: /\b(Des|TdesEde3|Rc4)::new/, description: "DES / 3DES / RC4 cipher" },
+  { id: "rs-ecb", kind: "call-site", ecosystem: "rust", severity: "red", weak: "ecb-mode", algorithm: "AES-ECB", re: /\becb::(?:Encryptor|Decryptor)\b/, description: "ECB mode" },
+  { id: "rs-aes128", kind: "call-site", ecosystem: "rust", severity: "yellow", weak: "cnsa-strength", algorithm: "AES-128", re: /\bAes128(?:Gcm)?::new|\baead::AES_128_GCM\b/, description: "AES-128" },
+  { id: "rs-primitive", kind: "call-site", ecosystem: "rust", severity: "info", algorithm: "primitive", re: /\b(?:Aes\d+Gcm|ChaCha20Poly1305|Sha\d+|Hmac::<\w+>|RsaPrivateKey|SigningKey|EncodingKey)::\w+|\bring::(?:aead|digest|hmac|signature|agreement|pbkdf2)::/, description: "direct crypto primitive call" },
+  // ---------------------------------------------------------------- JWT algorithm (any text file)
+  { id: "jwt-asym-alg", kind: "jwt-alg", ecosystem: "any", severity: "quantum", algorithm: /* @__PURE__ */ __name((m) => first(m) === "ES" ? "ECDSA" : /^eddsa$/i.test(first(m)) ? "Ed25519" : "RSA", "algorithm"), re: /\b(?:alg|algs|algorithm|algorithms|jwt[_-]?alg\w*|signing[_-]?alg\w*|JWT_ALGORITHM|JWT_ALG)\b['"]?\s*[:=]+\s*\[?\s*['"]?(?:(RS|PS|ES)(?:256|384|512)|(EdDSA))\b/i, description: "JWT asymmetric algorithm (RS*/PS*/ES*/EdDSA)" },
+  { id: "jwt-sha256", kind: "jwt-alg", ecosystem: "any", severity: "yellow", weak: "cnsa-strength", algorithm: "SHA-256", re: /\b(?:alg|algs|algorithm|algorithms|jwt[_-]?alg\w*|signing[_-]?alg\w*|JWT_ALGORITHM|JWT_ALG)\b['"]?\s*[:=]+\s*\[?\s*['"]?(?:RS|PS|ES)256\b/i, description: "JWT signature with SHA-256 (CNSA 2.0 non-compliant; HS256 is a MAC and out of scope)" },
+  // ---------------------------------------------------------------- TLS configuration
+  { id: "tls-groups", kind: "tls-config", ecosystem: "tls-config", severity: "quantum", algorithm: "groups", re: /^\s*(?:ssl_ecdh_curve|ssl_conf_command\s+(?:Groups|Curves)|SSLOpenSSLConfCmd\s+(?:Groups|Curves)|Groups|Curves|ecdh[_-]curves?|curves|groups|ecdh_curve|ssl-default-bind-curves|ssl-default-server-curves)\b\s*[:=]?\s*(.+)$/i, description: "TLS key-exchange group list" },
+  { id: "tls-ciphers-kex", kind: "tls-config", ecosystem: "tls-config", severity: "quantum", algorithm: "ciphers", re: /^\s*(?:ssl_ciphers|SSLCipherSuite|CipherString|ciphers|ssl-default-bind-ciphers|ssl-default-server-ciphers|cipher_suites)\b\s*[:=]?\s*(.+)$/i, description: "TLS cipher list (classical key exchange)" },
+  { id: "tls-weak-cipher", kind: "tls-config", ecosystem: "tls-config", severity: "red", weak: "broken-cipher", algorithm: /* @__PURE__ */ __name((m) => /rc4/i.test(g(m)) ? "RC4" : /3des|des-cbc3/i.test(g(m)) ? "3DES" : /md5/i.test(g(m)) ? "MD5" : "DES", "algorithm"), re: /^\s*(?:ssl_ciphers|SSLCipherSuite|CipherString|ciphers|ssl-default-bind-ciphers|ssl-default-server-ciphers|cipher_suites)\b[^#\n]*?(?<![!-])\b((?:[\w-]*-)?(?:RC4|3DES|DES-CBC3|DES-CBC|EXP|MD5)(?:-[\w-]*)?)\b/i, description: "TLS cipher list enabling RC4 / 3DES / DES / MD5" },
+  { id: "tls-pqc", kind: "pqc-use", ecosystem: "tls-config", severity: "pqc", algorithm: /* @__PURE__ */ __name((m) => pqcAlg(first(m)), "algorithm"), re: new RegExp(HYBRID_GROUP.source, "i"), description: "hybrid / PQC TLS group" },
+  // ---------------------------------------------------------------- SSH configuration
+  { id: "ssh-algorithms", kind: "ssh-config", ecosystem: "ssh-config", severity: "quantum", algorithm: "ssh", re: /^\s*(KexAlgorithms|HostKeyAlgorithms|PubkeyAcceptedAlgorithms|PubkeyAcceptedKeyTypes|CASignatureAlgorithms|HostKey)\b\s*=?\s*(.+)$/i, description: "SSH key-exchange / host-key algorithm list" },
+  { id: "ssh-weak", kind: "ssh-config", ecosystem: "ssh-config", severity: "red", weak: "broken-cipher", algorithm: /* @__PURE__ */ __name((m) => /hmac-md5/i.test(g(m)) ? "MD5" : /arcfour/i.test(g(m)) ? "RC4" : /3des/i.test(g(m)) ? "3DES" : /dss/i.test(g(m)) ? "DSA" : "SHA-1", "algorithm"), re: /^\s*(?:Ciphers|MACs|KexAlgorithms|HostKeyAlgorithms)\b[^#\n]*?\b(3des-cbc|arcfour\w*|hmac-md5[\w@.-]*|diffie-hellman-group1-sha1|diffie-hellman-group-exchange-sha1|ssh-dss)\b/i, description: "SSH config enabling 3DES / RC4 / MD5 / SHA-1 KEX / DSA" },
+  { id: "ssh-pqc", kind: "pqc-use", ecosystem: "ssh-config", severity: "pqc", algorithm: /* @__PURE__ */ __name((m) => pqcAlg(first(m)), "algorithm"), re: /\b(mlkem768x25519-sha256|sntrup761x25519-sha512(?:@openssh\.com)?)\b/i, description: "hybrid PQC SSH key exchange" },
+  // ---------------------------------------------------------------- IaC key specs
+  { id: "iac-key-spec", kind: "iac-key-spec", ecosystem: "iac", severity: "quantum", algorithm: /* @__PURE__ */ __name((m) => /^(EC|ECC|ECDSA)/i.test(g(m)) ? "ECDSA" : /^ED25519/i.test(g(m)) ? "Ed25519" : "RSA", "algorithm"), re: /\b(?:customer_master_key_spec|key_spec|KeySpec|CustomerMasterKeySpec|key_algorithm|key_type|kty|algorithm|Algorithm)\b['"]?\s*[:=]\s*['"]?((?:RSA|EC|ECC|ECDSA|ED25519)(?:[_-][A-Z0-9_-]+)?)\b/i, description: "KMS / Key Vault / tls_private_key classical key spec" },
+  { id: "iac-pqc", kind: "pqc-use", ecosystem: "iac", severity: "pqc", algorithm: /* @__PURE__ */ __name((m) => pqcAlg(first(m)), "algorithm"), re: /\b(?:customer_master_key_spec|key_spec|KeySpec|algorithm)\b['"]?\s*[:=]\s*['"]?(ML_DSA_\d+|ML-DSA-\d+|PQ_SIGN_\w+)\b/i, description: "post-quantum KMS key spec" },
+  { id: "iac-short-rsa", kind: "iac-key-spec", ecosystem: "iac", severity: "red", weak: "short-rsa", algorithm: /* @__PURE__ */ __name((m) => `RSA-${g(m) || g(m, 2)}`, "algorithm"), re: new RegExp(`\\bRSA_(${SHORT_RSA_BITS})\\b|\\b(?:rsa_bits|key_size|KeySize)\\b\\s*[:=]\\s*['"]?(${SHORT_RSA_BITS})\\b`, "i"), description: "IaC RSA key below 2048 bits" },
+  { id: "iac-aes128", kind: "iac-key-spec", ecosystem: "iac", severity: "yellow", weak: "cnsa-strength", algorithm: "AES-128", re: /\b(?:key_spec|KeySpec|data_key_spec)\b['"]?\s*[:=]\s*['"]?AES_128\b/i, description: "KMS AES-128 data key spec" },
+  { id: "iac-p256", kind: "iac-key-spec", ecosystem: "iac", severity: "yellow", weak: "cnsa-strength", algorithm: "P-256", re: /\b(?:ECC_NIST_P256|EC_SIGN_P256_SHA256|P-256|ecdsa_curve\s*=\s*"P256")\b/, description: "P-256 key spec" },
+  // ---------------------------------------------------------------- P-256 (Yellow) across source
+  { id: "p256", kind: "call-site", ecosystem: "any", severity: "yellow", weak: "cnsa-strength", algorithm: "P-256", re: /\b(?:secp256r1|prime256v1|SECP256R1|elliptic\.P256\(\)|ecdh\.P256\(\)|ECCurve\.NamedCurves\.nistP256|ec\.SECP256R1\(\)|ECC_NIST_P256|['"]P-256['"]|['"]p256['"])/, description: "NIST P-256 curve (CNSA 2.0 requires P-384+ / ML-KEM)" }
+];
+var SECURITY_CONTEXT = /pass(?:word|wd)?|\bpwd\b|secret|signature|\bsign(?:ed|er|ing)?\b|hmac|token|auth|credential|\bkdf\b|pbkdf|derive|\bsalt\b|login|nonce|session|api[_-]?key|private/i;
+var NON_SECURITY_CONTEXT = /usedforsecurity\s*=\s*False|etag|e_tag|cache[_-]?key|cachekey|checksum|check_sum|fingerprint|content[_-]?hash|content[_-]?md5|integrity|dedup|hash-object|\bblob\s+\$?\{?\w*\}?\\0|git\s+object|file[_-]?hash|md5sum|sha1sum|etag/i;
+var RSA_NEAR = /\bRSA\b/;
+var SEC12_COVERED = /* @__PURE__ */ new Set(["java", "js", "py", "go", "csharp", "ruby", "php", "rust"]);
+function familyOf(path) {
+  const p = path.toLowerCase();
+  const base = p.split("/").pop() ?? p;
+  if (/(^|[._-])sshd?_config(\.d)?$|^sshd?_config|\/ssh\/[^/]*config/.test(base) || /(^|\/)(sshd_config|ssh_config)(\.d\/[^/]+)?$/.test(p)) return { family: "ssh-config", language: null };
+  if (/\.(conf|cnf|cfg)$/.test(base) || /^(nginx|httpd|apache2?|haproxy|openssl|stunnel|envoy|caddy)[^/]*$/.test(base) || base === ".htaccess" || /(^|\/)(nginx|apache2?|httpd|haproxy|sites-(?:available|enabled)|conf\.d)\//.test(p)) return { family: "tls-config", language: null };
+  if (/\.(tf|tfvars|hcl|bicep)$/.test(base) || /(cloudformation|template)\.(ya?ml|json)$/.test(base) || /(^|\/)(terraform|cloudformation|cdk|pulumi|infra|iac|k8s|kubernetes|helm|charts)\//.test(p) && /\.(ya?ml|json)$/.test(base)) return { family: "iac", language: null };
+  const ext = base.includes(".") ? base.slice(base.lastIndexOf(".") + 1) : "";
+  const map = {
+    java: "java",
+    kt: "java",
+    kts: "java",
+    scala: "java",
+    groovy: "java",
+    js: "js",
+    mjs: "js",
+    cjs: "js",
+    jsx: "js",
+    ts: "js",
+    tsx: "js",
+    mts: "js",
+    cts: "js",
+    py: "py",
+    pyw: "py",
+    go: "go",
+    cs: "csharp",
+    vb: "csharp",
+    fs: "csharp",
+    rb: "ruby",
+    rake: "ruby",
+    php: "php",
+    phtml: "php",
+    rs: "rust"
+  };
+  if (map[ext]) {
+    if (/\.min\.js$|\.d\.ts$/.test(base)) return { family: null, language: null };
+    return { family: map[ext], language: map[ext] };
+  }
+  const uncovered = {
+    c: "c",
+    h: "c",
+    cc: "cpp",
+    cpp: "cpp",
+    cxx: "cpp",
+    hpp: "cpp",
+    hh: "cpp",
+    swift: "swift",
+    m: "objc",
+    mm: "objc",
+    pl: "perl",
+    pm: "perl",
+    dart: "dart",
+    ex: "elixir",
+    exs: "elixir",
+    erl: "erlang",
+    lua: "lua",
+    cbl: "cobol",
+    cob: "cobol",
+    bas: "vb6",
+    cls: "vb6",
+    frm: "vb6",
+    pas: "delphi",
+    dpr: "delphi",
+    hs: "haskell",
+    clj: "clojure",
+    r: "r",
+    jl: "julia"
+  };
+  if (uncovered[ext]) return { family: null, language: uncovered[ext] };
+  if (/\.(ya?ml|json|toml|ini|properties|env|xml|config)$/.test(base) || base === ".env") return { family: "config", language: null };
+  return { family: null, language: null };
+}
+__name(familyOf, "familyOf");
+function isCommentLine(line, family) {
+  const t = line.trimStart();
+  if (!t) return true;
+  if (family === "py" || family === "ruby" || family === "tls-config" || family === "ssh-config" || family === "config") return t.startsWith("#") || t.startsWith(";");
+  if (family === "iac") return t.startsWith("#") || t.startsWith("//") || t.startsWith("/*") || t.startsWith("*");
+  if (family === "php") return t.startsWith("//") || t.startsWith("#") || t.startsWith("/*") || t.startsWith("*");
+  if (family === "csharp") return t.startsWith("//") || t.startsWith("/*") || t.startsWith("*") || t.startsWith("'");
+  return t.startsWith("//") || t.startsWith("/*") || t.startsWith("*");
+}
+__name(isCommentLine, "isCommentLine");
+function rulesFor(family) {
+  return CRYPTO_RULES.filter((r) => {
+    if (r.ecosystem === family) return true;
+    if (r.ecosystem !== "any") return false;
+    return family !== "tls-config" && family !== "ssh-config";
+  });
+}
+__name(rulesFor, "rulesFor");
+function tlsGroupAlgorithms(list) {
+  const out = /* @__PURE__ */ new Set();
+  for (const tok of list.split(/[\s:,;'"]+/).filter(Boolean)) {
+    const t = tok.toLowerCase();
+    if (HYBRID_GROUP.test(tok)) continue;
+    if (/^(x25519|x448)$/.test(t)) out.add(t === "x25519" ? "X25519" : "X448");
+    else if (/^(prime256v1|secp256r1|p-?256|secp384r1|p-?384|secp521r1|p-?521|auto)$/.test(t)) out.add("ECDH");
+    else if (/^ffdhe\d+$/.test(t)) out.add("DH");
+  }
+  return [...out].sort();
+}
+__name(tlsGroupAlgorithms, "tlsGroupAlgorithms");
+function tlsCipherKex(list) {
+  const out = /* @__PURE__ */ new Set();
+  for (const tok of list.split(/[\s:,;'"]+/).filter(Boolean)) {
+    if (/^[!-]/.test(tok)) continue;
+    if (/ECDHE|EECDH|kECDHE/i.test(tok)) out.add("ECDH");
+    else if (/\bDHE|EDH|kDHE/i.test(tok)) out.add("DH");
+    else if (/^(?:AES\d*-|DES-CBC3-|RC4-)|kRSA|^RSA$|TLS_RSA_/i.test(tok)) out.add("RSA");
+  }
+  return [...out].sort();
+}
+__name(tlsCipherKex, "tlsCipherKex");
+function sshAlgorithms(list) {
+  const out = /* @__PURE__ */ new Set();
+  for (const tok of list.split(/[\s,]+/).filter(Boolean)) {
+    const t = tok.toLowerCase();
+    if (/mlkem|sntrup/.test(t)) continue;
+    if (/^curve25519-sha256/.test(t)) out.add("X25519");
+    else if (/^ecdh-sha2-/.test(t)) out.add("ECDH");
+    else if (/^diffie-hellman-/.test(t)) out.add("DH");
+    else if (/^ecdsa-sha2-|sk-ecdsa/.test(t)) out.add("ECDSA");
+    else if (/ssh-ed25519|sk-ssh-ed25519/.test(t)) out.add("Ed25519");
+    else if (/ssh-rsa|rsa-sha2-|_rsa_key$/.test(t)) out.add("RSA");
+    else if (/ssh-dss|_dsa_key$/.test(t)) out.add("DSA");
+    else if (/_ecdsa_key$/.test(t)) out.add("ECDSA");
+    else if (/_ed25519_key$/.test(t)) out.add("Ed25519");
+  }
+  return [...out].sort();
+}
+__name(sshAlgorithms, "sshAlgorithms");
+var ALG_TOKEN = String.raw`(?:(?<![A-Za-z])(?:ALG(?:ORITHMS?)?|ALGO|CIPHERS?|KEM|alg(?:orithms?)?|algo|ciphers?|kem)(?![A-Za-z])|(?<=[a-z0-9])(?:Alg(?:orithms?)?|Algo|Ciphers?|Kem)(?![a-z]))`;
+var CONFIG_ROOT = String.raw`(?:(?:current_app|app|this)\.config|config(?:uration)?|Configuration(?:Manager)?|[Ss]ettings|cfg|conf|Config|env|ENV|os\.environ|os|process\.env|System|Environment|viper|props|properties|options|opts|Rails\.application\.config)`;
+var CONFIG_READER = String.raw`(?:get\w*|getenv|fetch|require|Get\w*)`;
+var KEY_STRING = String.raw`['"][^'"\n]*?${ALG_TOKEN}[^'"\n]*['"]`;
+var CONFIG_SELECTED = new RegExp([
+  // (a) reader call with an algorithm-naming key string
+  String.raw`\b${CONFIG_ROOT}(?:\.\w+)*\.${CONFIG_READER}\s*\(\s*${KEY_STRING}`,
+  String.raw`\b(?:getenv|env)\s*\(\s*${KEY_STRING}`,
+  // (a) subscript access
+  String.raw`\b${CONFIG_ROOT}(?:\.\w+)*\[\s*${KEY_STRING}\s*\]`,
+  // (a) attribute access
+  String.raw`(?<![\w.])(?:(?:current_app|app|this)\.config|[Ss]ettings|config|Config|cfg|conf|process\.env|env|ENV|props|options|opts)\.(?:\w+\.)*\w*?${ALG_TOKEN}\w*`,
+  // (a) Spring placeholder
+  String.raw`@Value\(\s*["']\$\{[^}"']*?${ALG_TOKEN}[^}"']*\}`,
+  // (b) algorithm-named target assigned from a config/env access
+  String.raw`(?<![\w.])\w*?${ALG_TOKEN}\w*\s*(?<![=!<>])[:=](?!=)\s*(?:await\s+)?${CONFIG_ROOT}(?:\.\w+|\[|\()`
+].join("|"));
+var CBOM_FILE = /(^|\/)(cbom|bom|[^/]+\.cdx|[^/]+\.cbom|cyclonedx[^/]*)\.json$/i;
+var CBOM_CONTENT = /"bomFormat"\s*:\s*"CycloneDX"[\s\S]{0,200000}"cryptographic-asset"|"cryptographic-asset"[\s\S]{0,200000}"bomFormat"\s*:\s*"CycloneDX"/;
+var INVENTORY_RULES = [
+  { id: "inv-aes-256", algorithm: "AES-256", primitive: "block-cipher", key_bits: 256, re: /\bAES[-_ ]?256\b|\baes-?256-(?:gcm|cbc|ctr|ccm)\b|\bAes256\w*/i },
+  { id: "inv-aes-192", algorithm: "AES-192", primitive: "block-cipher", key_bits: 192, re: /\bAES[-_ ]?192\b|\baes-?192-(?:gcm|cbc|ctr|ccm)\b|\bAes192\w*/i },
+  { id: "inv-chacha20-poly1305", algorithm: "ChaCha20-Poly1305", primitive: "ae", re: /chacha20[-_]?poly1305/i },
+  { id: "inv-sha-384", algorithm: "SHA-384", primitive: "hash", re: /\bSHA[-_]?384\b/i },
+  { id: "inv-sha-512", algorithm: "SHA-512", primitive: "hash", re: /\bSHA[-_]?512\b/i },
+  { id: "inv-sha3", algorithm: "SHA-3", primitive: "hash", re: /\bSHA[-_]?3(?:[-_]?(?:224|256|384|512))?\b/i },
+  { id: "inv-hmac", algorithm: "HMAC", primitive: "mac", re: /\b(?:createHmac|hash_hmac)\b|\bhmac\.(?:new|New)\(|\bHmac[A-Z]\w*|\bHMAC(?:SHA\d+)?\b/ },
+  { id: "inv-hkdf", algorithm: "HKDF", primitive: "kdf", re: /\bhkdf\w*/i },
+  { id: "inv-pbkdf2", algorithm: "PBKDF2", primitive: "kdf", re: /\bpbkdf2\w*/i },
+  { id: "inv-argon2", algorithm: "Argon2", primitive: "kdf", re: /(?<![A-Za-z0-9])argon2(?:id|i|d)?(?![A-Za-z0-9])/i },
+  { id: "inv-scrypt", algorithm: "scrypt", primitive: "kdf", re: /(?<![A-Za-z0-9])scrypt(?:Sync)?(?![A-Za-z0-9])/i },
+  { id: "inv-bcrypt", algorithm: "bcrypt", primitive: "kdf", re: /(?<![A-Za-z0-9])bcrypt(?![A-Za-z0-9])/i }
+];
+var INVENTORY_PRIMITIVE = Object.fromEntries(INVENTORY_RULES.map((r) => [r.algorithm, r.primitive]));
+function isLeapscoreCbom(text) {
+  try {
+    const tools = JSON.parse(text).metadata?.tools;
+    const list = Array.isArray(tools) ? tools : [...tools?.components ?? [], ...tools?.services ?? []];
+    return list.some((t) => t?.name === "leapscore-scan");
+  } catch {
+    return /"name"\s*:\s*"leapscore-scan"/.test(text.slice(0, 16384));
+  }
+}
+__name(isLeapscoreCbom, "isLeapscoreCbom");
+
+// ../../src/scan/crypto/index.ts
+var CACHE_KEY = "crypto-scan:v1";
+var MAX_FILE_BYTES = 1024 * 1024;
+var MAX_TEXT_BYTES = 512 * 1024;
+var BINARY_EXT = /\.(png|jpe?g|gif|webp|svg|ico|pdf|zip|gz|tgz|bz2|xz|7z|jar|war|ear|woff2?|ttf|eot|mp[34]|mov|avi|so|dylib|dll|exe|bin|class|o|a|lib|pyc|wasm|map|lock)$/i;
+var LOCKFILE = /(^|\/)(package-lock\.json|yarn\.lock|pnpm-lock\.yaml|Cargo\.lock|Gemfile\.lock|poetry\.lock|composer\.lock|go\.sum|packages\.lock\.json|npm-shrinkwrap\.json)$/;
+function scanCrypto(ctx, signal, opts = {}) {
+  let entry = ctx.cache.get(CACHE_KEY);
+  if (!entry) {
+    entry = { readers: [], fallback: [], promise: null };
+    ctx.cache.set(CACHE_KEY, entry);
+  }
+  const e = entry;
+  const list = opts.fallbackOnly ? e.fallback : e.readers;
+  if (!list.includes(ctx.readFile)) list.push(ctx.readFile);
+  if (!e.promise) {
+    e.promise = (async () => {
+      await null;
+      return runWalk(ctx, e.readers.length ? e.readers : e.fallback, signal);
+    })();
+  }
+  return e.promise;
+}
+__name(scanCrypto, "scanCrypto");
+function isCandidate(path) {
+  if (BINARY_EXT.test(path) && !KEYSTORE_EXT.test(path)) return false;
+  if (LOCKFILE.test(path)) return false;
+  if (/\.(md|markdown|rst|txt|adoc|html?|csv|log)$/i.test(path)) return false;
+  if (KEY_MATERIAL_EXT.test(path) || KEYSTORE_EXT.test(path)) return true;
+  if (CBOM_FILE.test(path)) return true;
+  return familyOf(path).family != null;
+}
+__name(isCandidate, "isCandidate");
+async function runWalk(ctx, readers, signal) {
+  const root = ctx.clonePath;
+  let paths = [];
+  try {
+    paths = (await walkContextTree(ctx)).paths.filter((p) => !p.endsWith("/"));
+  } catch {
+    paths = [];
+  }
+  const languages = /* @__PURE__ */ new Set();
+  for (const p of paths) {
+    const lang = familyOf(p).language;
+    if (lang && classifyPath(p) !== "vendored") languages.add(lang);
+  }
+  const candidates = paths.filter(isCandidate).map((p) => ({ path: p, cls: classifyPath(p) })).sort((a, b) => readPriority(a.cls) - readPriority(b.cls) || (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
+  const findings = [];
+  const seen = /* @__PURE__ */ new Set();
+  const callFiles = /* @__PURE__ */ new Map();
+  const configSelected = /* @__PURE__ */ new Map();
+  let suppressed = 0;
+  let cbomPath = null;
+  const cbomExcluded = [];
+  let filesScanned = 0;
+  let skippedLarge = 0;
+  let truncated = false;
+  let truncatedCounted = false;
+  let readerIdx = 0;
+  const readersUsed = /* @__PURE__ */ new Set();
+  const push = /* @__PURE__ */ __name((f) => {
+    const key = `${f.file}\0${f.line}\0${f.severity}\0${f.weak ?? ""}\0${f.algorithm}\0${f.kind}`;
+    if (seen.has(key)) return;
+    seen.add(key);
+    findings.push(f);
+  }, "push");
+  const read = /* @__PURE__ */ __name(async (path) => {
+    while (readerIdx < readers.length) {
+      try {
+        readersUsed.add(readerIdx);
+        return await readers[readerIdx](path);
+      } catch (err) {
+        if (isReadBudgetError(err)) {
+          readerIdx++;
+          continue;
+        }
+        return "error";
+      }
+    }
+    return "budget";
+  }, "read");
+  for (let ci = 0; ci < candidates.length; ci++) {
+    const { path, cls } = candidates[ci];
+    if (signal?.aborted || readerIdx >= readers.length) {
+      truncated = true;
+      if (candidates.slice(ci).some((c) => !DISCOUNTED.has(c.cls))) truncatedCounted = true;
+      break;
+    }
+    if (root) {
+      try {
+        const st = await stat3(join5(root, path));
+        if (st.size > MAX_FILE_BYTES) {
+          skippedLarge++;
+          continue;
+        }
+      } catch {
+      }
+    }
+    const buf = await read(path);
+    if (buf === "budget") {
+      truncated = true;
+      if (candidates.slice(ci).some((c) => !DISCOUNTED.has(c.cls))) truncatedCounted = true;
+      break;
+    }
+    if (buf === "error") {
+      truncated = true;
+      if (!DISCOUNTED.has(cls)) truncatedCounted = true;
+      continue;
+    }
+    if (!buf) continue;
+    filesScanned++;
+    if (KEY_MATERIAL_EXT.test(path) || KEYSTORE_EXT.test(path)) {
+      for (const k of readKeyMaterial(path, buf)) {
+        const base = { kind: "key-material", file: path, line: k.line, path_class: cls, ecosystem: "key-material", ...k.key_bits ? { key_bits: k.key_bits } : {} };
+        if (k.algorithm === "opaque") {
+          push({ ...base, rule: `key-material-${k.block}`, severity: "info", algorithm: "opaque" });
+          continue;
+        }
+        push({
+          ...base,
+          rule: `key-material-${k.block}`,
+          severity: k.pqc ? "pqc" : "quantum",
+          algorithm: k.algorithm,
+          ...k.pqc ? { token: k.algorithm, std_class: classifyPqc(k.algorithm), param_set: pqcParamSet(k.algorithm) } : { use: "unclassified" }
+        });
+        if (k.algorithm === "RSA" && k.key_bits && k.key_bits < 2048) push({ ...base, rule: "key-material-short-rsa", severity: "red", weak: "short-rsa", algorithm: `RSA-${k.key_bits}` });
+        if (/P256$/.test(k.algorithm)) push({ ...base, rule: "key-material-p256", severity: "yellow", weak: "cnsa-strength", algorithm: "P-256" });
+        if (k.algorithm === "DSA") push({ ...base, rule: "key-material-dsa", severity: "red", weak: "broken-cipher", algorithm: "DSA" });
+      }
+      continue;
+    }
+    if (buf.subarray(0, 8192).includes(0)) continue;
+    const text = buf.subarray(0, MAX_TEXT_BYTES).toString("utf8");
+    if (CBOM_FILE.test(path) && CBOM_CONTENT.test(text)) {
+      if (isLeapscoreCbom(text)) cbomExcluded.push(path);
+      else if (!cbomPath) cbomPath = path;
+      continue;
+    }
+    const family = familyOf(path).family;
+    if (!family) continue;
+    scanText(path, cls, family, text, push, (n) => {
+      suppressed += n;
+    }, callFiles, configSelected);
+  }
+  const hybridTlsFiles = new Set(findings.filter((f) => f.kind === "pqc-use" && f.ecosystem === "tls-config").map((f) => f.file));
+  const kept = findings.filter((f) => !(f.kind === "tls-config" && f.severity === "quantum" && hybridTlsFiles.has(f.file)));
+  kept.sort((a, b) => (a.file < b.file ? -1 : a.file > b.file ? 1 : 0) || a.line - b.line || a.rule.localeCompare(b.rule) || a.algorithm.localeCompare(b.algorithm));
+  const ecosystemsWithCalls = /* @__PURE__ */ new Set();
+  for (const c of callFiles.values()) ecosystemsWithCalls.add(c.ecosystem);
+  return {
+    rule_pack_version: RULE_PACK_VERSION,
+    findings: kept,
+    suppressed,
+    call_site_files: [...callFiles.values()].sort((a, b) => a.file.localeCompare(b.file)),
+    config_selected_files: [...configSelected.values()].sort((a, b) => a.file.localeCompare(b.file)),
+    cbom_path: cbomPath,
+    cbom_excluded: cbomExcluded.sort(),
+    languages_detected: [...languages].sort(),
+    ecosystems_with_calls: [...ecosystemsWithCalls].sort(),
+    files_scanned: filesScanned,
+    files_total: candidates.length,
+    files_skipped_large: skippedLarge,
+    truncated,
+    truncated_counted: truncatedCounted,
+    readers_pooled: readersUsed.size
+  };
+}
+__name(runWalk, "runWalk");
+function scanText(path, cls, family, text, push, addSuppressed, callFiles, configSelected) {
+  const rules = [...rulesFor(family), ...importBoundRules(family, text)];
+  const lines = text.split("\n");
+  const isSource = family !== "tls-config" && family !== "ssh-config" && family !== "iac" && family !== "config";
+  const hybridFile = isSource && lines.some((l) => l.length <= 2e3 && !isCommentLine(l, family) && HYBRID_CODE.test(l));
+  const emitFinding = push;
+  push = /* @__PURE__ */ __name((f) => {
+    if (hybridFile && f.severity === "quantum" && HYBRID_KEX_COMPONENTS.has(f.algorithm) && (f.kind === "call-site" || f.kind === "import")) {
+      const { use: _use, ...rest } = f;
+      emitFinding({ ...rest, severity: "pqc", kind: "hybrid-component" });
+      return;
+    }
+    emitFinding(f);
+  }, "push");
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    if (line.length > 2e3 || isCommentLine(line, family)) continue;
+    const base = { file: path, line: i + 1, path_class: cls, ecosystem: family };
+    if (isSource && configSelected && !configSelected.has(path) && CONFIG_SELECTED.test(line)) configSelected.set(path, { file: path, path_class: cls });
+    const hybridLine = HYBRID_GROUP.exec(line);
+    if (hybridLine && family !== "tls-config" && family !== "ssh-config") {
+      const re = isSource ? HYBRID_CODE : HYBRID_GROUP;
+      const tokens = /* @__PURE__ */ new Map();
+      for (const m of line.matchAll(new RegExp(re.source, "gi"))) {
+        const a = pqcAlg(m[0]);
+        if (!tokens.has(a)) tokens.set(a, m[0]);
+      }
+      for (const [algorithm, token] of tokens) push({ ...base, rule: "hybrid-group-line", kind: "pqc-use", severity: "pqc", algorithm, token, std_class: classifyPqc(token), param_set: pqcParamSet(token) });
+    }
+    if (isSource) {
+      for (const inv of INVENTORY_RULES) {
+        if (inv.re.test(line)) push({ ...base, rule: inv.id, kind: "inventory", severity: "info", algorithm: inv.algorithm, ...inv.key_bits ? { key_bits: inv.key_bits } : {} });
+      }
+    }
+    for (const rule of rules) {
+      if (hybridLine && HYBRID_LINE_EXEMPT.has(rule.id)) continue;
+      const m = rule.re.exec(line);
+      if (!m) continue;
+      if (rule.kind === "call-site" && callFiles && !callFiles.has(path) && isSource) callFiles.set(path, { file: path, path_class: cls, ecosystem: family });
+      if (rule.severity === "info") continue;
+      const window = windowAround(lines, i);
+      if (rule.context === "security") {
+        const enclosing = enclosingDecl(lines, i, family);
+        if (NON_SECURITY_CONTEXT.test(withoutName(window, enclosing?.name))) {
+          addSuppressed(1);
+          continue;
+        }
+        if (rule.weak === "broken-hash" && /SHA-?1/i.test(String(rule.algorithm)) && /OAEP/i.test(line)) {
+          addSuppressed(1);
+          continue;
+        }
+        if (!SECURITY_CONTEXT.test(window)) {
+          if (!enclosing) continue;
+          const verdict = wrapperContext(lines, family, enclosing, i);
+          if (verdict === "suppressed") addSuppressed(1);
+          if (verdict !== "security") continue;
+        }
+      }
+      if (rule.id === "java-short-rsa" && !RSA_NEAR.test(window)) continue;
+      const emit = /* @__PURE__ */ __name((algorithm, use) => push({
+        ...base,
+        rule: rule.id,
+        kind: rule.kind,
+        severity: rule.severity,
+        ...rule.weak ? { weak: rule.weak } : {},
+        algorithm,
+        ...rule.severity === "quantum" ? { use: use ?? ruleUse(rule.id, m) } : {},
+        ...rule.severity === "pqc" ? { token: m[0].trim(), std_class: classifyPqc(m[0]), param_set: pqcParamSet(m[0]) } : {}
+      }), "emit");
+      if (rule.id === "tls-groups") {
+        if (HYBRID_GROUP.test(m[1])) continue;
+        for (const a of tlsGroupAlgorithms(m[1])) emit(a);
+        continue;
+      }
+      if (rule.id === "tls-ciphers-kex") {
+        for (const a of tlsCipherKex(m[1])) emit(a);
+        continue;
+      }
+      if (rule.id === "ssh-algorithms") {
+        const key = m[1].toLowerCase();
+        const hybrid = /mlkem|sntrup/i.test(m[2]);
+        for (const a of sshAlgorithms(m[2])) {
+          if (key === "kexalgorithms" && hybrid) continue;
+          emit(a, sshUse(key));
+        }
+        continue;
+      }
+      const alg = typeof rule.algorithm === "string" ? rule.algorithm : rule.algorithm(m);
+      if (!alg) continue;
+      emit(alg);
+    }
+  }
+}
+__name(scanText, "scanText");
+function windowAround(lines, i) {
+  return lines.slice(Math.max(0, i - 2), i + 3).join("\n");
+}
+__name(windowAround, "windowAround");
+function withoutName(text, name) {
+  return name ? text.replace(new RegExp(`(?<![\\w$])${name.replace(/[$]/g, "\\$")}(?![\\w$])`, "g"), " ") : text;
+}
+__name(withoutName, "withoutName");
+var MODIFIERS = "(?:public|private|protected|internal|static|final|async|override|virtual|abstract|synchronized|suspend|open)";
+var DECLARATION = {
+  go: [/^\s*func\s+(?:\([^)]*\)\s*)?(\w+)\s*[(\[]/],
+  py: [/^\s*(?:async\s+)?def\s+(\w+)\s*\(/],
+  ruby: [/^\s*def\s+(?:self\.)?(\w+[?!]?)/],
+  js: [/^\s*(?:export\s+)?(?:default\s+)?(?:async\s+)?function\s*\*?\s*(\w+)\s*\(/, /^\s*(?:export\s+)?(?:const|let|var)\s+(\w+)\s*=\s*(?:async\s*)?(?:\([^)]*\)|\w+)\s*=>/, /^\s*(?:(?:public|private|protected|static|async)\s+)*(\w+)\s*\([^)]*\)\s*\{\s*$/],
+  php: [/^\s*(?:(?:public|private|protected|static|final|abstract)\s+)*function\s+&?(\w+)\s*\(/],
+  rust: [/^\s*(?:pub(?:\([^)]*\))?\s+)?(?:async\s+)?(?:unsafe\s+)?fn\s+(\w+)/],
+  java: [new RegExp(`^\\s*(?:${MODIFIERS}\\s+)+(?:[\\w<>\\[\\],.?]+\\s+)+(\\w+)\\s*\\(`), /^\s*fun\s+(?:<[^>]*>\s*)?(?:[\w.]+\.)?(\w+)\s*\(/],
+  csharp: [new RegExp(`^\\s*(?:${MODIFIERS}\\s+)+(?:[\\w<>\\[\\],.?]+\\s+)+(\\w+)\\s*\\(`)]
+};
+var NOT_A_NAME = /* @__PURE__ */ new Set(["if", "for", "while", "switch", "catch", "return", "new", "function", "using", "lock", "foreach"]);
+function enclosingDecl(lines, i, family) {
+  const res = DECLARATION[family];
+  if (!res) return null;
+  for (let k = i; k >= Math.max(0, i - 20); k--) {
+    const l = lines[k];
+    if (l.length > 2e3 || isCommentLine(l, family)) continue;
+    for (const re of res) {
+      const m = re.exec(l);
+      if (m && !NOT_A_NAME.has(m[1])) return { name: m[1], line: k };
+    }
+  }
+  return null;
+}
+__name(enclosingDecl, "enclosingDecl");
+function wrapperContext(lines, family, wrapper, digestLine) {
+  const call = new RegExp(`(?<![\\w$])${wrapper.name.replace(/[$]/g, "\\$")}\\s*\\(`);
+  let suppressed = false;
+  for (let j = 0; j < lines.length; j++) {
+    if (j === wrapper.line || lines[j].length > 2e3 || isCommentLine(lines[j], family) || !call.test(lines[j])) continue;
+    if (j === digestLine) continue;
+    const w = windowAround(lines, j);
+    if (SECURITY_CONTEXT.test(w)) return "security";
+    if (NON_SECURITY_CONTEXT.test(withoutName(w, wrapper.name))) suppressed = true;
+  }
+  return suppressed ? "suppressed" : "none";
+}
+__name(wrapperContext, "wrapperContext");
+function importBoundRules(family, text) {
+  if (family !== "py") return [];
+  const out = [];
+  const add2 = /* @__PURE__ */ __name((id, algorithm, name, bare) => {
+    const n = name.replace(/[^\w]/g, "");
+    if (!n) return;
+    out.push({
+      id,
+      kind: "call-site",
+      ecosystem: "py",
+      severity: "red",
+      weak: "broken-hash",
+      context: "security",
+      algorithm,
+      re: new RegExp(bare ? `(?<![\\w.])${n}\\(` : `(?<![\\w.])${n}\\.new\\(`),
+      description: `${algorithm} digest imported by name`
+    });
+  }, "add");
+  const fromHashlib = /^[ \t]*from\s+hashlib\s+import\s+([^\n#]+)/gm;
+  for (let m = fromHashlib.exec(text); m; m = fromHashlib.exec(text)) {
+    for (const part of m[1].replace(/[()]/g, "").split(",")) {
+      const mm = /^\s*(md5|sha1)(?:\s+as\s+(\w+))?\s*$/.exec(part);
+      if (mm) add2(`py-import-${mm[1]}`, mm[1] === "md5" ? "MD5" : "SHA-1", mm[2] ?? mm[1], true);
+    }
+  }
+  const fromCrypto = /^[ \t]*from\s+Crypto\.Hash\s+import\s+([^\n#]+)/gm;
+  for (let m = fromCrypto.exec(text); m; m = fromCrypto.exec(text)) {
+    for (const part of m[1].replace(/[()]/g, "").split(",")) {
+      const mm = /^\s*(MD5|SHA1?)\s+as\s+(\w+)\s*$/.exec(part);
+      if (mm) add2(`py-import-${mm[1].toLowerCase()}`, mm[1] === "MD5" ? "MD5" : "SHA-1", mm[2], false);
+    }
+  }
+  return out;
+}
+__name(importBoundRules, "importBoundRules");
+function peekCryptoScan(ctx) {
+  const entry = ctx.cache.get(CACHE_KEY);
+  return entry?.promise ?? null;
+}
+__name(peekCryptoScan, "peekCryptoScan");
+
 // ../../../../packages/contracts/src/index.ts
 var CONTRACT_VERSION = 1;
 function twoSignificantFigures(value) {
@@ -3843,8 +4886,8 @@ function bandColorFor(tier) {
 __name(bandColorFor, "bandColorFor");
 function localSlugFromPath(raw) {
   const base = raw.replace(/[/\\]+$/, "").split(/[/\\]/).filter(Boolean).pop() ?? "scan";
-  const slug = base.toLowerCase().replace(/[^a-z0-9.\-]+/g, "-").replace(/^-+|-+$/g, "");
-  return slug || "scan";
+  const slug2 = base.toLowerCase().replace(/[^a-z0-9.\-]+/g, "-").replace(/^-+|-+$/g, "");
+  return slug2 || "scan";
 }
 __name(localSlugFromPath, "localSlugFromPath");
 var COVERAGE_FLOOR = 0.5;
@@ -8885,11 +9928,11 @@ __name(detectTest05, "detectTest05");
 
 // ../../src/scan/detectors/docs01.ts
 import { readdir as readdir3 } from "node:fs/promises";
-import { join as join6 } from "node:path";
+import { join as join7 } from "node:path";
 
 // ../../src/scan/docsage.ts
-import { stat as stat3 } from "node:fs/promises";
-import { join as join5 } from "node:path";
+import { stat as stat4 } from "node:fs/promises";
+import { join as join6 } from "node:path";
 var DAY_MS2 = 864e5;
 async function newestFileAgeDays(ctx, files, nowMs, signal) {
   if (files.length === 0) return null;
@@ -8900,7 +9943,7 @@ async function newestFileAgeDays(ctx, files, nowMs, signal) {
     if (git) ms = await gitFileLastCommitMs(ctx.clonePath, f, { signal });
     if (ms == null) {
       try {
-        ms = (await stat3(join5(ctx.clonePath, f))).mtimeMs;
+        ms = (await stat4(join6(ctx.clonePath, f))).mtimeMs;
       } catch {
         ms = null;
       }
@@ -8924,7 +9967,7 @@ async function detectDocs01(ctx, signal) {
     let adrFiles = [];
     for (const dir of CANDIDATE_DIRS) {
       try {
-        const entries = (await readdir3(join6(ctx.clonePath, dir))).sort();
+        const entries = (await readdir3(join7(ctx.clonePath, dir))).sort();
         const mdFiles = entries.filter((f) => f.endsWith(".md"));
         if (mdFiles.length > 0) {
           adrDir = dir;
@@ -8965,7 +10008,7 @@ __name(detectDocs01, "detectDocs01");
 
 // ../../src/scan/detectors/docs03.ts
 import { readdir as readdir4 } from "node:fs/promises";
-import { join as join7 } from "node:path";
+import { join as join8 } from "node:path";
 var CANDIDATE_DIRS2 = ["docs/runbooks", "docs/runbook", "runbooks", "docs/operations", "docs/ops", ".github/runbooks"];
 async function detectDocs03(ctx, signal) {
   const start = Date.now();
@@ -8978,7 +10021,7 @@ async function detectDocs03(ctx, signal) {
     let files = [];
     for (const dir of CANDIDATE_DIRS2) {
       try {
-        const entries = (await readdir4(join7(ctx.clonePath, dir))).sort();
+        const entries = (await readdir4(join8(ctx.clonePath, dir))).sort();
         const mdFiles = entries.filter((f) => f.endsWith(".md"));
         if (mdFiles.length > 0) {
           runbookDir = dir;
@@ -9064,7 +10107,7 @@ __name(detectDocs08, "detectDocs08");
 
 // ../../src/scan/detectors/docs09.ts
 import { readdir as readdir5 } from "node:fs/promises";
-import { join as join8 } from "node:path";
+import { join as join9 } from "node:path";
 async function detectDocs09(ctx, signal) {
   const start = Date.now();
   if (signal.aborted) return { detectorId: "DOCS-09", schemaVersion: "1.0.0", facts: {}, evidencePointers: [], provenance: makeProvenance("docs-ci-inventory", start), truncated: true, error: { kind: "cap", detail: "aborted" } };
@@ -9073,7 +10116,7 @@ async function detectDocs09(ctx, signal) {
     let workflowContents = ctx.cache.get(cacheKey) ?? [];
     if (workflowContents.length === 0) {
       try {
-        const wfDir = join8(ctx.clonePath, ".github/workflows");
+        const wfDir = join9(ctx.clonePath, ".github/workflows");
         const files = (await readdir5(wfDir)).sort();
         for (const f of files.filter((x) => x.endsWith(".yml") || x.endsWith(".yaml"))) {
           const buf = await ctx.readFile(`.github/workflows/${f}`);
@@ -9101,7 +10144,7 @@ __name(detectDocs09, "detectDocs09");
 
 // ../../src/scan/detectors/perf02.ts
 import { readdir as readdir6 } from "node:fs/promises";
-import { join as join9 } from "node:path";
+import { join as join10 } from "node:path";
 async function detectPerf02(ctx, signal) {
   const start = Date.now();
   if (signal.aborted) return { detectorId: "PERF-02", schemaVersion: "1.0.0", facts: {}, evidencePointers: [], provenance: makeProvenance("deploy-inventory", start), truncated: true, error: { kind: "cap", detail: "aborted" } };
@@ -9113,7 +10156,7 @@ async function detectPerf02(ctx, signal) {
       if (buf) artifacts.push({ kind, path: p });
     }
     try {
-      const k8sFiles = (await readdir6(join9(ctx.clonePath, "k8s"))).sort();
+      const k8sFiles = (await readdir6(join10(ctx.clonePath, "k8s"))).sort();
       if (k8sFiles.length) artifacts.push({ kind: "k8s", path: "k8s/" });
     } catch {
     }
@@ -9143,7 +10186,7 @@ __name(detectPerf02, "detectPerf02");
 
 // ../../src/scan/detectors/perf06.ts
 import { readdir as readdir7 } from "node:fs/promises";
-import { join as join10 } from "node:path";
+import { join as join11 } from "node:path";
 async function detectPerf06(ctx, signal) {
   const start = Date.now();
   if (signal.aborted) return { detectorId: "PERF-06", schemaVersion: "1.0.0", facts: {}, evidencePointers: [], provenance: makeProvenance("iac-inventory", start), truncated: true, error: { kind: "cap", detail: "aborted" } };
@@ -9152,7 +10195,7 @@ async function detectPerf06(ctx, signal) {
     const iacFiles = [];
     const tfCheck = /* @__PURE__ */ __name(async (dir, name) => {
       try {
-        const e = (await readdir7(join10(ctx.clonePath, dir))).sort();
+        const e = (await readdir7(join11(ctx.clonePath, dir))).sort();
         if (e.some((f) => f.endsWith(".tf"))) {
           iacFrameworks.push(name);
           iacFiles.push(dir);
@@ -9163,7 +10206,7 @@ async function detectPerf06(ctx, signal) {
     await tfCheck("terraform", "terraform");
     await tfCheck("infra", "terraform");
     try {
-      const e = (await readdir7(join10(ctx.clonePath, ".pulumi"))).sort();
+      const e = (await readdir7(join11(ctx.clonePath, ".pulumi"))).sort();
       if (e.length) {
         iacFrameworks.push("pulumi");
         iacFiles.push(".pulumi");
@@ -9183,7 +10226,7 @@ __name(detectPerf06, "detectPerf06");
 
 // ../../src/scan/detectors/data01.ts
 import { readdir as readdir8 } from "node:fs/promises";
-import { join as join11 } from "node:path";
+import { join as join12 } from "node:path";
 var MIGRATION_DIRS = ["migrations", "alembic/versions", "db/migrate", "src/migrations", "prisma/migrations", "drizzle"];
 async function detectData01(ctx, signal) {
   const start = Date.now();
@@ -9194,7 +10237,7 @@ async function detectData01(ctx, signal) {
     const destructiveOps = [];
     for (const dir of MIGRATION_DIRS) {
       try {
-        const entries = (await readdir8(join11(ctx.clonePath, dir))).sort();
+        const entries = (await readdir8(join12(ctx.clonePath, dir))).sort();
         const files = entries.filter((f) => f.endsWith(".py") || f.endsWith(".sql") || f.endsWith(".js") || f.endsWith(".ts"));
         if (files.length > 0) {
           framework = dir.includes("alembic") ? "alembic" : dir.includes("prisma") ? "prisma" : dir.includes("drizzle") ? "drizzle" : "migrate";
@@ -9379,7 +10422,7 @@ __name(detectEcos08, "detectEcos08");
 
 // ../../src/scan/detectors/sec09.ts
 import { readdir as readdir9 } from "node:fs/promises";
-import { join as join12 } from "node:path";
+import { join as join13 } from "node:path";
 async function detectSec09(ctx, signal) {
   const start = Date.now();
   if (signal.aborted) return { detectorId: "SEC-09", schemaVersion: "1.0.0", facts: {}, evidencePointers: [], provenance: makeProvenance("fuzz-inventory", start), truncated: true, error: { kind: "cap", detail: "aborted" } };
@@ -9388,7 +10431,7 @@ async function detectSec09(ctx, signal) {
     const candidates = ["fuzz", "fuzzing", "tests/fuzz", "src/fuzz"];
     for (const dir of candidates) {
       try {
-        const entries = (await readdir9(join12(ctx.clonePath, dir))).sort();
+        const entries = (await readdir9(join13(ctx.clonePath, dir))).sort();
         for (const f of entries) if (f.includes("fuzz") || f.endsWith(".c") || f.endsWith(".cc")) harnesses.push({ path: `${dir}/${f}`, engine: f.includes("libFuzzer") ? "libFuzzer" : "unknown" });
       } catch {
       }
@@ -9413,7 +10456,7 @@ __name(detectSec09, "detectSec09");
 
 // ../../src/scan/detectors/sec10.ts
 import { readdir as readdir10 } from "node:fs/promises";
-import { join as join13 } from "node:path";
+import { join as join14 } from "node:path";
 async function detectSec10(ctx, signal) {
   const start = Date.now();
   if (signal.aborted) return { detectorId: "SEC-10", schemaVersion: "1.0.0", facts: {}, evidencePointers: [], provenance: makeProvenance("sec-ci-inventory", start), truncated: true, error: { kind: "cap", detail: "aborted" } };
@@ -9422,7 +10465,7 @@ async function detectSec10(ctx, signal) {
     let contents = ctx.cache.get(cacheKey) ?? [];
     if (contents.length === 0) {
       try {
-        const files = (await readdir10(join13(ctx.clonePath, ".github/workflows"))).sort();
+        const files = (await readdir10(join14(ctx.clonePath, ".github/workflows"))).sort();
         for (const f of files.filter((x) => x.endsWith(".yml") || x.endsWith(".yaml"))) {
           const buf = await ctx.readFile(`.github/workflows/${f}`);
           if (buf) contents.push(buf.toString());
@@ -9444,1011 +10487,6 @@ async function detectSec10(ctx, signal) {
   }
 }
 __name(detectSec10, "detectSec10");
-
-// ../../src/scan/crypto/index.ts
-import { stat as stat4 } from "node:fs/promises";
-import { join as join14 } from "node:path";
-
-// ../../src/scan/crypto/pathclass.ts
-var DISCOUNTED = /* @__PURE__ */ new Set(["test", "fixture", "vendored", "example"]);
-var VENDORED = /(^|\/)(vendor|vendored|third[_-]?party|thirdparty|node_modules|bower_components|external|externals|deps|Pods|packages\/[^/]+\/vendor)(\/|$)/i;
-var FIXTURE = /(^|\/)(fixtures?|testdata|test[_-]?data|__fixtures__|mocks?|__mocks__|stubs?|snapshots?|__snapshots__|testresources|test-resources)(\/|$)/i;
-var TEST_DIR = /(^|\/)(tests?|spec|specs|__tests__|e2e|integration[_-]?tests?|unit[_-]?tests?|src\/test|testing)(\/|$)/i;
-var TEST_FILE = /(^|\/)(test_[^/]+\.py|[^/]+_test\.(py|go|rb|exs?)|[^/]+\.(test|spec)\.[cm]?[jt]sx?|[^/]+_spec\.rb|[^/]+Tests?\.(java|kt|cs|vb|scala|php|swift)|[^/]+IT\.java|conftest\.py)$/;
-var DOTNET_TEST_PROJECT = /(^|\/)[^/]+\.(Tests?|UnitTests|IntegrationTests|Specs)(\/|$)/;
-var EXAMPLE = /(^|\/)(examples?|samples?|demos?|docs?|documentation|tutorials?|playground|sandbox|benchmarks?)(\/|$)/i;
-var CORE = /(^|[\/_.-])(auth|authn|authz|authentication|authorization|login|logout|signin|signup|session|sessions|token|tokens|jwt|jws|jwe|oauth2?|oidc|sso|saml|password|passwd|credential|credentials|crypto|cryptography|security|secure|cipher|encryption|encrypt|keys?|keystore|kms|tls|ssl|certs?|certificates?|payment|payments|billing|checkout|invoice|wallet|pii|user|users|account|accounts|identity|iam|customer|customers|patient|ssn)([\/_.-]|s?$)/i;
-var COMPOUND_CORE = /(?:security|auth|crypto|password)$/;
-function classifyPath(path) {
-  const p = path.replace(/\\/g, "/").replace(/^\.\//, "");
-  if (VENDORED.test(p)) return "vendored";
-  if (FIXTURE.test(p)) return "fixture";
-  if (TEST_DIR.test(p) || TEST_FILE.test(p) || DOTNET_TEST_PROJECT.test(p)) return "test";
-  if (EXAMPLE.test(p)) return "example";
-  const stem = p.replace(/\.[A-Za-z0-9]+$/, "");
-  const words = stem.replace(/([a-z0-9])([A-Z])/g, "$1_$2");
-  if (CORE.test(words)) return "core";
-  if (words.split("/").some((seg) => COMPOUND_CORE.test(seg))) return "core";
-  return "non-core";
-}
-__name(classifyPath, "classifyPath");
-function readPriority(cls) {
-  if (cls === "core") return 0;
-  if (cls === "non-core") return 1;
-  return 2;
-}
-__name(readPriority, "readPriority");
-
-// ../../src/scan/crypto/der.ts
-function readTlv(buf, off) {
-  if (off + 2 > buf.length) return null;
-  const tag = buf[off];
-  let len = buf[off + 1];
-  let hdr = 2;
-  if (len & 128) {
-    const n = len & 127;
-    if (n === 0 || n > 4 || off + 2 + n > buf.length) return null;
-    len = 0;
-    for (let i = 0; i < n; i++) len = len * 256 + buf[off + 2 + i];
-    hdr += n;
-  }
-  const start = off + hdr;
-  const end = start + len;
-  if (end > buf.length) return null;
-  return { tag, start, end, next: end };
-}
-__name(readTlv, "readTlv");
-function children(buf, t) {
-  const out = [];
-  let off = t.start;
-  while (off < t.end && out.length < 64) {
-    const c = readTlv(buf, off);
-    if (!c) break;
-    out.push(c);
-    off = c.next;
-  }
-  return out;
-}
-__name(children, "children");
-function decodeOid(buf, t) {
-  const bytes = buf.subarray(t.start, t.end);
-  if (!bytes.length) return "";
-  const parts = [Math.floor(bytes[0] / 40), bytes[0] % 40];
-  let v = 0;
-  for (let i = 1; i < bytes.length; i++) {
-    v = v * 128 + (bytes[i] & 127);
-    if (!(bytes[i] & 128)) {
-      parts.push(v);
-      v = 0;
-    }
-  }
-  return parts.join(".");
-}
-__name(decodeOid, "decodeOid");
-function integerBits(buf, t) {
-  let i = t.start;
-  while (i < t.end && buf[i] === 0) i++;
-  if (i >= t.end) return 0;
-  let bits = (t.end - i - 1) * 8;
-  let top = buf[i];
-  while (top) {
-    bits++;
-    top >>= 1;
-  }
-  return bits;
-}
-__name(integerBits, "integerBits");
-var OID_ALG = {
-  "1.2.840.113549.1.1.1": "RSA",
-  "1.2.840.113549.1.1.10": "RSA",
-  "1.2.840.10040.4.1": "DSA",
-  "1.2.840.113549.1.3.1": "DH",
-  "1.2.840.10046.2.1": "DH",
-  "1.3.101.110": "X25519",
-  "1.3.101.111": "X448",
-  "1.3.101.112": "Ed25519",
-  "1.3.101.113": "Ed448",
-  "2.16.840.1.101.3.4.3.17": "ML-DSA-44",
-  "2.16.840.1.101.3.4.3.18": "ML-DSA-65",
-  "2.16.840.1.101.3.4.3.19": "ML-DSA-87",
-  "2.16.840.1.101.3.4.4.1": "ML-KEM-512",
-  "2.16.840.1.101.3.4.4.2": "ML-KEM-768",
-  "2.16.840.1.101.3.4.4.3": "ML-KEM-1024"
-};
-var EC_PUBLIC_KEY = "1.2.840.10045.2.1";
-var CURVES = {
-  "1.2.840.10045.3.1.7": "P256",
-  "1.3.132.0.34": "P384",
-  "1.3.132.0.35": "P521",
-  "1.3.132.0.10": "secp256k1",
-  "1.2.840.10045.3.1.1": "P192",
-  "1.3.132.0.33": "P224"
-};
-function algFromOid(oid, curveOid) {
-  if (oid === EC_PUBLIC_KEY) return `ECDSA-${curveOid && CURVES[curveOid] || "EC"}`;
-  if (OID_ALG[oid]) return OID_ALG[oid];
-  if (/^2\.16\.840\.1\.101\.3\.4\.3\.(2\d|3[01])$/.test(oid)) return "SLH-DSA";
-  return "opaque";
-}
-__name(algFromOid, "algFromOid");
-function isPqcAlgorithm(alg) {
-  return /^(ML-KEM|ML-DSA|SLH-DSA)/.test(alg);
-}
-__name(isPqcAlgorithm, "isPqcAlgorithm");
-function readAlgId(buf, seq) {
-  if (seq.tag !== 48) return null;
-  const kids = children(buf, seq);
-  if (!kids.length || kids[0].tag !== 6) return null;
-  const oid = decodeOid(buf, kids[0]);
-  const curve = kids[1]?.tag === 6 ? decodeOid(buf, kids[1]) : void 0;
-  return { oid, curve };
-}
-__name(readAlgId, "readAlgId");
-function readSpki(buf, spki) {
-  if (spki.tag !== 48) return null;
-  const kids = children(buf, spki);
-  if (kids.length < 2) return null;
-  const id = readAlgId(buf, kids[0]);
-  if (!id) return null;
-  const algorithm = algFromOid(id.oid, id.curve);
-  if (algorithm === "RSA" && kids[1].tag === 3) {
-    const inner2 = readTlv(buf, kids[1].start + 1);
-    if (inner2 && inner2.tag === 48) {
-      const mod = children(buf, inner2)[0];
-      if (mod?.tag === 2) return { algorithm, key_bits: integerBits(buf, mod) };
-    }
-  }
-  return { algorithm };
-}
-__name(readSpki, "readSpki");
-function readCertificate(buf) {
-  const cert = readTlv(buf, 0);
-  if (!cert || cert.tag !== 48) return null;
-  const tbs = children(buf, cert)[0];
-  if (!tbs || tbs.tag !== 48) return null;
-  const f = children(buf, tbs);
-  const base = f[0]?.tag === 160 ? 1 : 0;
-  const spki = f[base + 5];
-  return spki ? readSpki(buf, spki) : null;
-}
-__name(readCertificate, "readCertificate");
-function readPkcs8(buf) {
-  const top = readTlv(buf, 0);
-  if (!top || top.tag !== 48) return null;
-  const kids = children(buf, top);
-  if (kids.length < 3 || kids[0].tag !== 2) return null;
-  const id = readAlgId(buf, kids[1]);
-  if (!id) return null;
-  const algorithm = algFromOid(id.oid, id.curve);
-  if (algorithm === "RSA" && kids[2].tag === 4) {
-    const inner2 = readTlv(buf, kids[2].start);
-    const bits = inner2 ? readPkcs1Bits(buf, inner2) : null;
-    return bits ? { algorithm, key_bits: bits } : { algorithm };
-  }
-  return { algorithm };
-}
-__name(readPkcs8, "readPkcs8");
-function readPkcs1Bits(buf, seq) {
-  if (seq.tag !== 48) return null;
-  const kids = children(buf, seq);
-  const mod = kids.length > 2 && kids[0].tag === 2 && kids[0].end - kids[0].start === 1 ? kids[1] : kids[0];
-  return mod?.tag === 2 ? integerBits(buf, mod) : null;
-}
-__name(readPkcs1Bits, "readPkcs1Bits");
-function readEcPrivate(buf) {
-  const top = readTlv(buf, 0);
-  if (!top || top.tag !== 48) return "ECDSA-EC";
-  const params = children(buf, top).find((k) => k.tag === 160);
-  const oidTlv = params ? readTlv(buf, params.start) : null;
-  const curve = oidTlv?.tag === 6 ? decodeOid(buf, oidTlv) : void 0;
-  return `ECDSA-${curve && CURVES[curve] || "EC"}`;
-}
-__name(readEcPrivate, "readEcPrivate");
-var SSH_TYPES = [
-  [/ssh-ed25519/, "Ed25519"],
-  [/ecdsa-sha2-nistp256/, "ECDSA-P256"],
-  [/ecdsa-sha2-nistp384/, "ECDSA-P384"],
-  [/ecdsa-sha2-nistp521/, "ECDSA-P521"],
-  [/ssh-dss/, "DSA"],
-  [/ssh-rsa|rsa-sha2-(256|512)/, "RSA"]
-];
-function sshType(text) {
-  for (const [re, alg] of SSH_TYPES) if (re.test(text)) return alg;
-  return "opaque";
-}
-__name(sshType, "sshType");
-function b64(s) {
-  try {
-    const clean = s.replace(/[^A-Za-z0-9+/=]/g, "");
-    if (!clean) return null;
-    return new Uint8Array(Buffer.from(clean, "base64"));
-  } catch {
-    return null;
-  }
-}
-__name(b64, "b64");
-function result(algorithm, block, line, key_bits) {
-  return { algorithm, block, line, pqc: isPqcAlgorithm(algorithm), ...key_bits ? { key_bits } : {} };
-}
-__name(result, "result");
-var KEYSTORE_EXT = /\.(jks|jceks|keystore|p12|pfx|bks)$/i;
-var KEY_MATERIAL_EXT = /\.(pem|crt|cer|der|key|pub|csr)$/i;
-function readKeyMaterial(path, buf) {
-  try {
-    if (KEYSTORE_EXT.test(path)) return [result("opaque", "keystore", 1)];
-    const text = Buffer.from(buf.subarray(0, 256 * 1024)).toString("latin1");
-    const out = [];
-    const pemRe = /-----BEGIN ([A-Z0-9 ]+)-----([\s\S]*?)-----END \1-----/g;
-    let m;
-    while ((m = pemRe.exec(text)) && out.length < 32) {
-      const label = m[1];
-      const line = text.slice(0, m.index).split("\n").length;
-      if (/ENCRYPTED/.test(label) || /Proc-Type:\s*4,ENCRYPTED/.test(m[2])) {
-        out.push(result("opaque", "private-key", line));
-        continue;
-      }
-      const body = m[2].replace(/^[A-Za-z-]+:.*$/gm, "");
-      const der = b64(body);
-      if (!der) continue;
-      if (label === "CERTIFICATE" || label === "TRUSTED CERTIFICATE" || label === "X509 CERTIFICATE") {
-        const r = readCertificate(der);
-        out.push(result(r?.algorithm ?? "opaque", "certificate", line, r?.key_bits));
-      } else if (label === "PUBLIC KEY") {
-        const t = readTlv(der, 0);
-        const r = t ? readSpki(der, t) : null;
-        out.push(result(r?.algorithm ?? "opaque", "public-key", line, r?.key_bits));
-      } else if (label === "RSA PUBLIC KEY") {
-        const t = readTlv(der, 0);
-        out.push(result("RSA", "public-key", line, t && readPkcs1Bits(der, t) || void 0));
-      } else if (label === "PRIVATE KEY") {
-        const r = readPkcs8(der);
-        out.push(result(r?.algorithm ?? "opaque", "private-key", line, r?.key_bits));
-      } else if (label === "RSA PRIVATE KEY") {
-        const t = readTlv(der, 0);
-        out.push(result("RSA", "private-key", line, t && readPkcs1Bits(der, t) || void 0));
-      } else if (label === "EC PRIVATE KEY") {
-        out.push(result(readEcPrivate(der), "private-key", line));
-      } else if (label === "DSA PRIVATE KEY") {
-        out.push(result("DSA", "private-key", line));
-      } else if (label === "OPENSSH PRIVATE KEY") {
-        out.push(result(sshType(Buffer.from(der.subarray(0, 512)).toString("latin1")), "private-key", line));
-      } else if (label === "CERTIFICATE REQUEST" || label === "NEW CERTIFICATE REQUEST") {
-        const t = readTlv(der, 0);
-        const info = t ? children(der, t)[0] : void 0;
-        const spki = info ? children(der, info)[2] : void 0;
-        const r = spki ? readSpki(der, spki) : null;
-        out.push(result(r?.algorithm ?? "opaque", "public-key", line, r?.key_bits));
-      }
-    }
-    if (out.length) return out;
-    const sshLines = text.split("\n");
-    for (let i = 0; i < sshLines.length && out.length < 32; i++) {
-      if (/^(ssh-(rsa|dss|ed25519)|ecdsa-sha2-nistp\d+|rsa-sha2-\d+)\s+AAAA/.test(sshLines[i].trim())) {
-        out.push(result(sshType(sshLines[i]), "ssh-public-key", i + 1));
-      }
-    }
-    if (out.length) return out;
-    if (buf.length > 2 && buf[0] === 48) {
-      const cert = readCertificate(buf);
-      if (cert && cert.algorithm !== "opaque") return [result(cert.algorithm, "certificate", 1, cert.key_bits)];
-      const t = readTlv(buf, 0);
-      const spki = t ? readSpki(buf, t) : null;
-      if (spki) return [result(spki.algorithm, "public-key", 1, spki.key_bits)];
-    }
-    return [];
-  } catch {
-    return [];
-  }
-}
-__name(readKeyMaterial, "readKeyMaterial");
-
-// ../../src/scan/crypto/rules.ts
-var RULE_PACK_VERSION = "1.2";
-function asymAlg(token) {
-  const t = token.toLowerCase().replace(/[^a-z0-9]/g, "");
-  if (t === "rs" || t === "ps") return "RSA";
-  if (t === "es") return "ECDSA";
-  if (t.startsWith("rsa") || t.endsWith("withrsa") || t.includes("rsaoaep") || t.includes("rsassa") || t.includes("rsapss")) return "RSA";
-  if (t.includes("ecdsa")) return "ECDSA";
-  if (t.includes("ecdh") || t === "ecdhe") return "ECDH";
-  if (t === "ed25519" || t === "eddsa") return "Ed25519";
-  if (t === "ed448") return "Ed448";
-  if (t === "x25519" || t === "xdh") return "X25519";
-  if (t === "x448") return "X448";
-  if (t === "dsa" || t.endsWith("withdsa")) return "DSA";
-  if (t === "dh" || t === "diffiehellman" || t.startsWith("ffdhe") || t === "dhe") return "DH";
-  if (t === "ec" || t === "ecc") return "EC";
-  return token.toUpperCase();
-}
-__name(asymAlg, "asymAlg");
-function pqcAlg(token) {
-  const t = token.toLowerCase();
-  if (/x25519mlkem768|x25519_?kyber768|mlkem768x25519/.test(t)) return "X25519MLKEM768";
-  if (/secp256r1mlkem768/.test(t)) return "SecP256r1MLKEM768";
-  if (/secp384r1mlkem1024/.test(t)) return "SecP384r1MLKEM1024";
-  if (/kyber\d+x25519/.test(t)) return "X25519MLKEM768";
-  if (/x-?wing/.test(t)) return "X-Wing";
-  if (/sntrup761/.test(t)) return "sntrup761x25519";
-  if (/ml[-_]?kem|mlkem|kyber/.test(t)) return "ML-KEM";
-  if (/slh[-_]?dsa|slhdsa|sphincs/.test(t)) return "SLH-DSA";
-  if (/ml[-_]?dsa|mldsa|dilithium/.test(t)) return "ML-DSA";
-  if (/xmss|lms|hss/.test(t)) return "LMS/XMSS";
-  if (/^encapsulate$/.test(t)) return "ML-KEM";
-  if (/oqs|noble\/post-quantum|pqcrypto/.test(t)) return "PQC-library";
-  return token;
-}
-__name(pqcAlg, "pqcAlg");
-var FIPS_FAMILY = /ml[-_]?kem|mlkem|ml[-_]?dsa|mldsa|slh[-_]?dsa|slhdsa|(?<![a-z])(?:lms|hss|xmss(?:mt)?)(?![a-z])/i;
-var NON_FIPS_MARK = /kyber|dilithium|sphincs|draft|x-?wing|sntrup|falcon|fn-?dsa|hqc/i;
-function classifyPqc(token) {
-  if (/^encapsulate\W*$/i.test(token.trim().replace(/^(?:crypto\.)/i, ""))) return "fips";
-  if (/(?:^|\W)(?:crypto\.)?encapsulate\(/i.test(token) && !NON_FIPS_MARK.test(token)) return "fips";
-  return FIPS_FAMILY.test(token) && !NON_FIPS_MARK.test(token) ? "fips" : "non-standard";
-}
-__name(classifyPqc, "classifyPqc");
-function pqcParamSet(token) {
-  const kem = /(?:ml[-_]?kem|mlkem)[^\d\n]{0,32}?(512|768|1024)(?!\d)/i.exec(token);
-  if (kem && !/kyber/i.test(token)) return `ML-KEM-${kem[1]}`;
-  const dsa = /(?:ml[-_]?dsa|mldsa)[-_]?(44|65|87)(?!\d)/i.exec(token);
-  if (dsa) return `ML-DSA-${dsa[1]}`;
-  const slh = /slh[-_]?dsa[-_]?(sha2|shake)[-_](\d+)([sf])/i.exec(token);
-  if (slh) return `SLH-DSA-${slh[1].toUpperCase()}-${slh[2]}${slh[3].toLowerCase()}`;
-  return null;
-}
-__name(pqcParamSet, "pqcParamSet");
-function isCategory5(paramSet, token = "") {
-  if (paramSet === "ML-KEM-1024" || paramSet === "ML-DSA-87") return true;
-  return /(?:lms|hss|xmss)\w*[-_]?(?:sha256_256|shake256_256|n32|256)/i.test(token);
-}
-__name(isCategory5, "isCategory5");
-var SIG = /* @__PURE__ */ __name(() => "sig", "SIG");
-var KEX = /* @__PURE__ */ __name(() => "kex", "KEX");
-var RULE_USE = {
-  "java-signature": SIG,
-  "java-keyagreement": KEX,
-  "java-jwt-lib": SIG,
-  "js-ecdh": KEX,
-  "js-webcrypto": /* @__PURE__ */ __name((m) => /ECDH|X25519/.test(m[0]) ? "kex" : /RSA-OAEP/.test(m[0]) ? "unclassified" : "sig", "js-webcrypto"),
-  "py-ecdh": KEX,
-  "go-classical": /* @__PURE__ */ __name((m) => /\.(?:Sign|Verify)\w*\(/.test(m[0]) ? "sig" : "unclassified", "go-classical"),
-  "go-ecdh": KEX,
-  "cs-classical": /* @__PURE__ */ __name((m) => /ECDiffieHellman/.test(m[0]) ? "kex" : /ECDsa|DSA/.test(m[0]) && !/^RSA/.test(m[0]) ? "sig" : "unclassified", "cs-classical"),
-  "cs-jwt": SIG,
-  "rs-classical": /* @__PURE__ */ __name((m) => /signature::/.test(m[0]) ? "sig" : /agreement::/.test(m[0]) ? "kex" : "unclassified", "rs-classical"),
-  "jwt-asym-alg": SIG,
-  "tls-groups": KEX,
-  "tls-ciphers-kex": KEX
-};
-function sshUse(directive) {
-  return /^kexalgorithms$/i.test(directive) ? "kex" : "sig";
-}
-__name(sshUse, "sshUse");
-function ruleUse(ruleId, m) {
-  return RULE_USE[ruleId]?.(m) ?? "unclassified";
-}
-__name(ruleUse, "ruleUse");
-var HYBRID_CODE_SOURCE = String.raw`X25519MLKEM768|SecP256r1MLKEM768|SecP384r1MLKEM1024|X25519Kyber768Draft00|x25519_kyber768|mlkem\d+x25519|x25519mlkem\d+|x-?wing|kyber\d+x25519|sntrup761x25519`;
-var HYBRID_CODE = new RegExp(String.raw`(?<![A-Za-z0-9])(?:${HYBRID_CODE_SOURCE})`, "i");
-var HYBRID_GROUP = new RegExp(String.raw`\b(?:X25519MLKEM768|SecP256r1MLKEM768|SecP384r1MLKEM1024|X25519Kyber768Draft00|x25519_kyber768|mlkem768x25519-sha256|sntrup761x25519-sha512(?:@openssh\.com)?|MLKEM(?:512|768|1024)|ML-KEM-(?:512|768|1024))\b|(?<![A-Za-z0-9])(?:mlkem\d+x25519|x25519mlkem\d+|x-?wing|kyber\d+x25519|sntrup761x25519)`, "i");
-var HYBRID_KEX_COMPONENTS = /* @__PURE__ */ new Set(["X25519", "X448", "ECDH"]);
-var HYBRID_LINE_EXEMPT = /* @__PURE__ */ new Set(["tls-groups", "tls-ciphers-kex", "p256", "iac-p256"]);
-var SHORT_RSA_BITS = "(?:384|512|768|1024|1536)";
-var g = /* @__PURE__ */ __name((m, i = 1) => m[i] ?? "", "g");
-var first = /* @__PURE__ */ __name((m) => m.slice(1).find((x) => x != null && x !== "") ?? m[0], "first");
-var CRYPTO_RULES = [
-  // ---------------------------------------------------------------- Java / Kotlin
-  { id: "java-keypair", kind: "call-site", ecosystem: "java", severity: "quantum", algorithm: /* @__PURE__ */ __name((m) => asymAlg(first(m)), "algorithm"), re: /\b(?:KeyPairGenerator|KeyFactory)\.getInstance\(\s*"(RSA|RSASSA-PSS|EC|DSA|DH|DiffieHellman|Ed25519|Ed448|EdDSA|X25519|X448|XDH)"/, description: "JCA KeyPairGenerator/KeyFactory with a classical algorithm" },
-  { id: "java-signature", kind: "call-site", ecosystem: "java", severity: "quantum", algorithm: /* @__PURE__ */ __name((m) => asymAlg(first(m)), "algorithm"), re: /\bSignature\.getInstance\(\s*"(?:[A-Za-z0-9]+with)?(RSA|ECDSA|DSA|Ed25519|Ed448|EdDSA|RSASSA-PSS)(?:andMGF1)?"/, description: "JCA Signature with a classical algorithm" },
-  { id: "java-keyagreement", kind: "call-site", ecosystem: "java", severity: "quantum", algorithm: /* @__PURE__ */ __name((m) => asymAlg(first(m)), "algorithm"), re: /\bKeyAgreement\.getInstance\(\s*"(ECDH|DH|DiffieHellman|X25519|X448|XDH)"/, description: "JCA KeyAgreement with a classical algorithm" },
-  { id: "java-rsa-cipher", kind: "call-site", ecosystem: "java", severity: "quantum", algorithm: "RSA", re: /\bCipher\.getInstance\(\s*"RSA(?:\/|")/, description: "JCA RSA encryption" },
-  { id: "java-bc-classical", kind: "call-site", ecosystem: "java", severity: "quantum", algorithm: /* @__PURE__ */ __name((m) => asymAlg(first(m)), "algorithm"), re: /\bnew\s+(RSA|EC|DSA|DH|Ed25519|X25519)(?:KeyPairGenerator|Engine|Signer|BasicAgreement|Agreement)\b/, description: "BouncyCastle lightweight classical primitive" },
-  { id: "java-jwt-lib", kind: "jwt-alg", ecosystem: "java", severity: "quantum", algorithm: /* @__PURE__ */ __name((m) => asymAlg(first(m)), "algorithm"), re: /\b(?:SignatureAlgorithm\.|Algorithm\.|JWSAlgorithm\.)(RS|ES|PS)\d{3}\b|\bAlgorithm\.(RSA|ECDSA)\d{3}\(/, description: "jjwt / java-jwt / nimbus JWT algorithm constant" },
-  { id: "java-pqc", kind: "pqc-use", ecosystem: "java", severity: "pqc", algorithm: /* @__PURE__ */ __name((m) => pqcAlg(first(m)), "algorithm"), re: /\b(?:KeyPairGenerator|KeyFactory|Signature|KEM|KeyGenerator)\.getInstance\(\s*"(ML-KEM(?:-\d+)?|ML-DSA(?:-\d+)?|SLH-DSA[\w-]*|Kyber\d*|Dilithium\d*|SPHINCS[\w+-]*|LMS|HSS|XMSS(?:MT)?)"|\b(MLKEM|MLDSA|SLHDSA|Kyber|Dilithium|LMS|HSS|XMSS)(?:KeyPairGenerator|Signer|Generator|Extractor|Parameters)\b|\borg\.bouncycastle\.pqc\.\w+\.(mlkem|mldsa|slhdsa|lms|xmss)\b/i, description: "JCA/BouncyCastle post-quantum primitive" },
-  { id: "java-short-rsa", kind: "call-site", ecosystem: "java", severity: "red", weak: "short-rsa", algorithm: /* @__PURE__ */ __name((m) => `RSA-${g(m)}`, "algorithm"), re: new RegExp(`\\.initialize\\(\\s*(${SHORT_RSA_BITS})\\b`), description: "RSA key generator initialised below 2048 bits (RSA within the window)" },
-  { id: "java-md5", kind: "call-site", ecosystem: "java", severity: "red", weak: "broken-hash", context: "security", algorithm: "MD5", re: /\bMessageDigest\.getInstance\(\s*"MD5"|\bDigestUtils\.md5(?:Hex)?\(|\bHashing\.md5\(/, description: "MD5 digest" },
-  { id: "java-sha1", kind: "call-site", ecosystem: "java", severity: "red", weak: "broken-hash", context: "security", algorithm: "SHA-1", re: /\bMessageDigest\.getInstance\(\s*"SHA-?1"|\bDigestUtils\.sha1?(?:Hex)?\(|\bHashing\.sha1\(/, description: "SHA-1 digest" },
-  { id: "java-weak-sig", kind: "call-site", ecosystem: "java", severity: "red", weak: "broken-hash", algorithm: /* @__PURE__ */ __name((m) => /md5/i.test(g(m)) ? "MD5" : "SHA-1", "algorithm"), re: /"(MD5|SHA1)with(?:RSA|ECDSA|DSA)"|"Hmac(MD5|SHA1)"/, description: "MD5/SHA-1 signature or HMAC algorithm" },
-  { id: "java-des", kind: "call-site", ecosystem: "java", severity: "red", weak: "broken-cipher", algorithm: /* @__PURE__ */ __name((m) => /ede|triple/i.test(g(m)) ? "3DES" : /rc4|arcfour/i.test(g(m)) ? "RC4" : "DES", "algorithm"), re: /\b(?:Cipher|KeyGenerator|SecretKeyFactory)\.getInstance\(\s*"(DES|DESede|TripleDES|RC4|ARCFOUR)(?:\/|")/, description: "DES / 3DES / RC4 cipher" },
-  { id: "java-ecb", kind: "call-site", ecosystem: "java", severity: "red", weak: "ecb-mode", algorithm: "AES-ECB", re: /\bCipher\.getInstance\(\s*"(?:AES|[A-Za-z0-9]+)\/ECB\/|\bCipher\.getInstance\(\s*"AES"\s*\)/, description: 'ECB mode (incl. the JCA "AES" default)' },
-  { id: "java-static-iv", kind: "call-site", ecosystem: "java", severity: "red", weak: "static-iv", algorithm: "IV", re: /\bnew\s+(?:IvParameterSpec\(|GCMParameterSpec\(\s*[\w.]+\s*,)\s*(?:new\s+byte\s*\[\s*\]\s*\{|"[^"]*"\.getBytes|[A-Z][A-Z0-9_]*(?:\.getBytes\(\))?\s*[,)])/, description: "IV/nonce from a literal or constant" },
-  { id: "java-aes128", kind: "call-site", ecosystem: "java", severity: "yellow", weak: "cnsa-strength", algorithm: "AES-128", re: /\b(?:keyGen|kg|generator|keyGenerator)\w*\.init\(\s*128\s*[,)]|new\s+SecretKeySpec\([^;]{0,60}\b(?:AES_?128)\b/i, description: "AES-128 key generation" },
-  { id: "java-sha256-sig", kind: "call-site", ecosystem: "java", severity: "yellow", weak: "cnsa-strength", algorithm: "SHA-256", re: /"SHA256with(?:RSA|ECDSA|DSA)(?:andMGF1)?"|"PBKDF2WithHmacSHA256"/, description: "SHA-256 in a signature or KDF" },
-  { id: "java-primitive", kind: "call-site", ecosystem: "java", severity: "info", algorithm: "primitive", re: /\b(?:Cipher|Mac|MessageDigest|Signature|KeyGenerator|KeyPairGenerator|KeyAgreement|SecretKeyFactory|KeyFactory|KEM)\.getInstance\(/, description: "direct JCA primitive call" },
-  // ---------------------------------------------------------------- JS / TS
-  { id: "js-keypair", kind: "call-site", ecosystem: "js", severity: "quantum", algorithm: /* @__PURE__ */ __name((m) => asymAlg(first(m)), "algorithm"), re: /\bgenerateKeyPair(?:Sync)?\(\s*['"`](rsa|rsa-pss|ec|dsa|dh|ed25519|ed448|x25519|x448)['"`]/, description: "node:crypto generateKeyPair with a classical type" },
-  { id: "js-ecdh", kind: "call-site", ecosystem: "js", severity: "quantum", algorithm: /* @__PURE__ */ __name((m) => /ecdh/i.test(g(m)) ? "ECDH" : "DH", "algorithm"), re: /\b(createECDH|createDiffieHellman(?:Group)?|getDiffieHellman)\(/, description: "node:crypto ECDH / DH" },
-  { id: "js-rsa-encrypt", kind: "call-site", ecosystem: "js", severity: "quantum", algorithm: "RSA", re: /\b(?:publicEncrypt|privateDecrypt|privateEncrypt|publicDecrypt)\(|\bnew\s+NodeRSA\(/, description: "RSA encryption (node:crypto / node-rsa)" },
-  { id: "js-webcrypto", kind: "call-site", ecosystem: "js", severity: "quantum", algorithm: /* @__PURE__ */ __name((m) => asymAlg(first(m)), "algorithm"), re: /\bname\s*:\s*['"`](RSA-OAEP|RSASSA-PKCS1-v1_5|RSA-PSS|ECDSA|ECDH|Ed25519|X25519)['"`]/, description: "WebCrypto classical algorithm" },
-  { id: "js-elliptic", kind: "call-site", ecosystem: "js", severity: "quantum", algorithm: "EC", re: /\bnew\s+(?:EC|elliptic\.ec)\(\s*['"](?:p256|p384|p521|secp256k1|curve25519|ed25519)['"]/, description: "elliptic EC context" },
-  { id: "js-import-classical", kind: "import", ecosystem: "js", severity: "quantum", algorithm: /* @__PURE__ */ __name((m) => /rsa/.test(g(m)) ? "RSA" : /tweetnacl/.test(g(m)) ? "X25519" : "EC", "algorithm"), re: /(?:from\s+|require\(\s*)['"](node-rsa|elliptic|tweetnacl)['"]/, description: "single-algorithm classical library import" },
-  { id: "js-pqc", kind: "pqc-use", ecosystem: "js", severity: "pqc", algorithm: /* @__PURE__ */ __name((m) => pqcAlg(first(m)), "algorithm"), re: /\bgenerateKeyPair(?:Sync)?\(\s*['"`](ml-kem-\d+|ml-dsa-\d+|slh-dsa[\w-]*)['"`]|\b(?:crypto\.)?(encapsulate)\(|['"](@noble\/post-quantum)[\w/.-]*['"]|\b(ml_kem\d+|ml_dsa\d+|slh_dsa\w*)\b|\bname\s*:\s*['"`](ML-KEM-\d+|ML-DSA-\d+)['"`]/, description: "post-quantum primitive (node:crypto, WebCrypto, noble)" },
-  { id: "js-md5", kind: "call-site", ecosystem: "js", severity: "red", weak: "broken-hash", context: "security", algorithm: "MD5", re: /\bcreateHash\(\s*['"`]md5['"`]|\bCryptoJS\.MD5\(|\bmd5\(/, description: "MD5 digest" },
-  { id: "js-sha1", kind: "call-site", ecosystem: "js", severity: "red", weak: "broken-hash", context: "security", algorithm: "SHA-1", re: /\bcreate(?:Hash|Hmac)\(\s*['"`]sha1['"`]|\bCryptoJS\.SHA1\(|\bsha1\(/, description: "SHA-1 digest" },
-  { id: "js-weak-cipher", kind: "call-site", ecosystem: "js", severity: "red", weak: "broken-cipher", algorithm: /* @__PURE__ */ __name((m) => /rc4/i.test(g(m)) ? "RC4" : /ede|3des/i.test(g(m)) ? "3DES" : "DES", "algorithm"), re: /\bcreate(?:Cipher|Decipher)(?:iv)?\(\s*['"`](des[\w-]*|des-ede3[\w-]*|rc4[\w-]*)['"`]|\bCryptoJS\.(DES|TripleDES|RC4)\./, description: "DES / 3DES / RC4 cipher" },
-  { id: "js-ecb", kind: "call-site", ecosystem: "js", severity: "red", weak: "ecb-mode", algorithm: "AES-ECB", re: /['"`]aes-\d{3}-ecb['"`]|\bmode\s*:\s*CryptoJS\.mode\.ECB\b/i, description: "ECB mode" },
-  { id: "js-static-iv", kind: "call-site", ecosystem: "js", severity: "red", weak: "static-iv", algorithm: "IV", re: /\bcreate(?:Cipher|Decipher)iv\(\s*[^,]+,\s*[^,]+,\s*(?:Buffer\.(?:from\(\s*['"`[]|alloc\(\s*\d)|['"`])|\b(?:iv|IV|nonce)\s*(?::\s*[\w<>[\]]+\s*)?=\s*(?:Buffer\.(?:from\(\s*['"`[]|alloc\(\s*\d)|new\s+Uint8Array\(\s*\[|['"`][0-9a-fA-F]{8,}['"`])/, description: "IV/nonce from a literal or zero buffer" },
-  { id: "js-aes128", kind: "call-site", ecosystem: "js", severity: "yellow", weak: "cnsa-strength", algorithm: "AES-128", re: /['"`]aes-?128(?:-[a-z]+)?['"`]|\blength\s*:\s*128\b[^\n]{0,40}AES|AES[^\n]{0,40}\blength\s*:\s*128\b/i, description: "AES-128" },
-  { id: "js-primitive", kind: "call-site", ecosystem: "js", severity: "info", algorithm: "primitive", re: /\b(?:createCipheriv|createDecipheriv|createHash|createHmac|createSign|createVerify|generateKeyPair(?:Sync)?|publicEncrypt|privateDecrypt|createECDH|pbkdf2(?:Sync)?|scrypt(?:Sync)?|hkdf(?:Sync)?)\(|\bsubtle\.(?:encrypt|decrypt|sign|verify|generateKey|deriveKey|deriveBits|importKey|digest)\(|\bCryptoJS\.\w+/, description: "direct crypto primitive call" },
-  // ---------------------------------------------------------------- Python
-  { id: "py-keypair", kind: "call-site", ecosystem: "py", severity: "quantum", algorithm: /* @__PURE__ */ __name((m) => asymAlg(first(m)), "algorithm"), re: /\b(rsa|ec|dsa|dh)\.generate_(?:private_key|parameters)\(|\b(Ed25519|Ed448|X25519|X448)PrivateKey\.generate\(|\b(RSA|ECC|DSA)\.generate\(/, description: "cryptography / pycryptodome classical key generation" },
-  { id: "py-ecdh", kind: "call-site", ecosystem: "py", severity: "quantum", algorithm: "ECDH", re: /\bec\.ECDH\(\)/, description: "cryptography ECDH exchange" },
-  { id: "py-rsa-ops", kind: "call-site", ecosystem: "py", severity: "quantum", algorithm: "RSA", re: /\bPKCS1_(?:OAEP|v1_5)\.new\(|\bpkcs1_15\.new\(|\bpss\.new\(|\brsa\.newkeys\(|\bpadding\.(?:OAEP|PSS|PKCS1v15)\(/, description: "RSA encryption / signature" },
-  { id: "py-import-classical", kind: "import", ecosystem: "py", severity: "quantum", algorithm: /* @__PURE__ */ __name((m) => /ecdsa/.test(g(m)) ? "ECDSA" : "RSA", "algorithm"), re: /^\s*(?:import|from)\s+(rsa|ecdsa)\b/, description: "single-algorithm classical library import" },
-  { id: "py-pqc", kind: "pqc-use", ecosystem: "py", severity: "pqc", algorithm: /* @__PURE__ */ __name((m) => pqcAlg(first(m)), "algorithm"), re: /\b(MLKEM\d+|MLDSA\d+|SLHDSA\w*)|\bfrom\s+cryptography\.hazmat\.primitives\.asymmetric\s+import\s+(?:[\w\s,(]*\b)?(mlkem|mldsa)\b|\boqs\.(KeyEncapsulation|Signature)\(\s*['"]([\w-]+)['"]|^\s*import\s+(oqs)\b/, description: "post-quantum primitive (pyca, liboqs-python)" },
-  { id: "py-short-rsa", kind: "call-site", ecosystem: "py", severity: "red", weak: "short-rsa", algorithm: /* @__PURE__ */ __name((m) => `RSA-${g(m) || g(m, 2) || g(m, 3)}`, "algorithm"), re: new RegExp(`\\bkey_size\\s*=\\s*(${SHORT_RSA_BITS})\\b|\\bRSA\\.generate\\(\\s*(${SHORT_RSA_BITS})\\b|\\brsa\\.newkeys\\(\\s*(${SHORT_RSA_BITS})\\b`), description: "RSA key below 2048 bits" },
-  { id: "py-md5", kind: "call-site", ecosystem: "py", severity: "red", weak: "broken-hash", context: "security", algorithm: "MD5", re: /\bhashlib\.md5\(|\bhashlib\.new\(\s*['"]md5['"]|\bMD5\.new\(|\bhashes\.MD5\(\)/, description: "MD5 digest" },
-  { id: "py-sha1", kind: "call-site", ecosystem: "py", severity: "red", weak: "broken-hash", context: "security", algorithm: "SHA-1", re: /\bhashlib\.sha1\(|\bhashlib\.new\(\s*['"]sha1['"]|\bSHA1?\.new\(|\bhashes\.SHA1\(\)|\bhmac\.new\([^)]*\b(?:hashlib\.)?sha1\b/, description: "SHA-1 digest" },
-  { id: "py-weak-cipher", kind: "call-site", ecosystem: "py", severity: "red", weak: "broken-cipher", algorithm: /* @__PURE__ */ __name((m) => /3|triple/i.test(g(m)) ? "3DES" : /arc4|rc4/i.test(g(m)) ? "RC4" : "DES", "algorithm"), re: /\b(DES3|DES|ARC4)\.new\(|\balgorithms\.(TripleDES|ARC4)\(/, description: "DES / 3DES / RC4 cipher" },
-  { id: "py-ecb", kind: "call-site", ecosystem: "py", severity: "red", weak: "ecb-mode", algorithm: "AES-ECB", re: /\bMODE_ECB\b|\bmodes\.ECB\(/, description: "ECB mode" },
-  { id: "py-static-iv", kind: "call-site", ecosystem: "py", severity: "red", weak: "static-iv", algorithm: "IV", re: /\b(?:iv|IV|nonce)\s*=\s*(?:b['"]|bytes\(\s*(?:\[|\d)|bytearray\(\s*(?:\[|\d)|['"][0-9a-fA-F]{8,}['"])|\bmodes\.(?:CBC|GCM|CTR|CFB|OFB)\(\s*b['"]/, description: "IV/nonce from a literal" },
-  { id: "py-aes128", kind: "call-site", ecosystem: "py", severity: "yellow", weak: "cnsa-strength", algorithm: "AES-128", re: /\bAES(?:GCM|CCM|SIV)?\.generate_key\(\s*(?:bit_length\s*=\s*)?128\b|\balgorithms\.AES128\(/, description: "AES-128" },
-  { id: "py-sha256-kdf", kind: "call-site", ecosystem: "py", severity: "yellow", weak: "cnsa-strength", algorithm: "SHA-256", re: /\b(?:PBKDF2HMAC|HKDF|ConcatKDFHash|X963KDF)\(\s*algorithm\s*=\s*hashes\.SHA256\(\)|\bpbkdf2_hmac\(\s*['"]sha256['"]/, description: "SHA-256 in a KDF" },
-  { id: "py-primitive", kind: "call-site", ecosystem: "py", severity: "info", algorithm: "primitive", re: /\bhashlib\.\w+\(|\bhmac\.new\(|\b(?:Cipher|AESGCM|ChaCha20Poly1305|Fernet|PBKDF2HMAC|HKDF)\(|\b(?:AES|DES3?|ChaCha20|PKCS1_OAEP)\.new\(|\b\w+\.generate_private_key\(|\.sign\(\s*[\w.]+,\s*(?:padding|ec)\./, description: "direct crypto primitive call" },
-  // ---------------------------------------------------------------- Go
-  { id: "go-classical", kind: "call-site", ecosystem: "go", severity: "quantum", algorithm: /* @__PURE__ */ __name((m) => asymAlg(first(m)), "algorithm"), re: /\b(rsa|ecdsa|ed25519|dsa)\.(?:GenerateKey|Sign\w*|Encrypt\w*|Decrypt\w*|GenerateParameters)\(/, description: "Go classical asymmetric primitive" },
-  { id: "go-ecdh", kind: "call-site", ecosystem: "go", severity: "quantum", algorithm: /* @__PURE__ */ __name((m) => g(m) === "P256" || g(m) === "P384" || g(m) === "P521" ? "ECDH" : "X25519", "algorithm"), re: /\becdh\.(P256|P384|P521|X25519)\(\)|\bcurve25519\.(?:X25519|ScalarMult)\(/, description: "Go ECDH / X25519" },
-  { id: "go-import-classical", kind: "import", ecosystem: "go", severity: "quantum", algorithm: /* @__PURE__ */ __name((m) => asymAlg(first(m)), "algorithm"), re: /^\s*(?:import\s+)?(?:\w+\s+)?"crypto\/(rsa|ecdsa|ecdh|ed25519|dsa)"/, description: "Go classical crypto package import" },
-  { id: "go-pqc", kind: "pqc-use", ecosystem: "go", severity: "pqc", algorithm: /* @__PURE__ */ __name((m) => pqcAlg(first(m)), "algorithm"), re: /\b(mlkem)\.(?:GenerateKey\d+|NewEncapsulationKey\d+|NewDecapsulationKey\d+)\(|"crypto\/(mlkem)"|\btls\.(X25519MLKEM768|SecP256r1MLKEM768|SecP384r1MLKEM1024)\b|"github\.com\/cloudflare\/circl\/(?:kem|sign)\/(mlkem|mldsa|kyber|dilithium)/, description: "Go post-quantum primitive / hybrid TLS group" },
-  { id: "go-short-rsa", kind: "call-site", ecosystem: "go", severity: "red", weak: "short-rsa", algorithm: /* @__PURE__ */ __name((m) => `RSA-${g(m)}`, "algorithm"), re: new RegExp(`\\brsa\\.GenerateKey\\([^,]+,\\s*(${SHORT_RSA_BITS})\\s*\\)`), description: "RSA key below 2048 bits" },
-  { id: "go-md5", kind: "call-site", ecosystem: "go", severity: "red", weak: "broken-hash", context: "security", algorithm: "MD5", re: /\bmd5\.(?:New|Sum)\(/, description: "MD5 digest" },
-  { id: "go-sha1", kind: "call-site", ecosystem: "go", severity: "red", weak: "broken-hash", context: "security", algorithm: "SHA-1", re: /\bsha1\.(?:New|Sum)\(/, description: "SHA-1 digest" },
-  { id: "go-weak-cipher", kind: "call-site", ecosystem: "go", severity: "red", weak: "broken-cipher", algorithm: /* @__PURE__ */ __name((m) => g(m) === "NewTripleDESCipher" ? "3DES" : g(m) === "rc4" ? "RC4" : "DES", "algorithm"), re: /\bdes\.(NewCipher|NewTripleDESCipher)\(|\b(rc4)\.NewCipher\(/, description: "DES / 3DES / RC4 cipher" },
-  { id: "go-static-iv", kind: "call-site", ecosystem: "go", severity: "red", weak: "static-iv", algorithm: "IV", re: /\b(?:iv|IV|nonce)\s*:?=\s*\[\]byte(?:\{|\(\s*")/, description: "IV/nonce from a literal" },
-  { id: "go-primitive", kind: "call-site", ecosystem: "go", severity: "info", algorithm: "primitive", re: /\b(?:aes\.NewCipher|cipher\.New(?:GCM|CBCEncrypter|CBCDecrypter|CTR)|hmac\.New|sha256\.(?:New|Sum256)|sha512\.(?:New|Sum512)|rsa\.\w+|ecdsa\.\w+|ed25519\.\w+|ecdh\.\w+|mlkem\.\w+|pbkdf2\.Key|hkdf\.New)\(/, description: "direct crypto primitive call" },
-  // ---------------------------------------------------------------- C# / .NET
-  { id: "cs-classical", kind: "call-site", ecosystem: "csharp", severity: "quantum", algorithm: /* @__PURE__ */ __name((m) => asymAlg(first(m)), "algorithm"), re: /\b(RSA|ECDsa|ECDiffieHellman|DSA)\.Create\(|\bnew\s+(RSA|DSA|ECDsa|ECDiffieHellman)(?:CryptoServiceProvider|Cng|OpenSsl)\(/, description: ".NET classical asymmetric primitive" },
-  { id: "cs-jwt", kind: "jwt-alg", ecosystem: "csharp", severity: "quantum", algorithm: /* @__PURE__ */ __name((m) => /ecdsa/i.test(g(m)) ? "ECDSA" : "RSA", "algorithm"), re: /\bSecurityAlgorithms\.(RsaSha\d+|RsaSsaPssSha\d+|EcdsaSha\d+)\b/, description: "Microsoft.IdentityModel signing algorithm" },
-  { id: "cs-pqc", kind: "pqc-use", ecosystem: "csharp", severity: "pqc", algorithm: /* @__PURE__ */ __name((m) => pqcAlg(first(m)), "algorithm"), re: /\b(MLKem|MLDsa|SlhDsa|CompositeMLDsa)\.\w+\(|\b(MLKem|MLDsa|SlhDsa)Algorithm\.\w+/, description: ".NET 10 post-quantum primitive" },
-  { id: "cs-short-rsa", kind: "call-site", ecosystem: "csharp", severity: "red", weak: "short-rsa", algorithm: /* @__PURE__ */ __name((m) => `RSA-${g(m) || g(m, 2)}`, "algorithm"), re: new RegExp(`\\b(?:RSA\\.Create|new\\s+RSACryptoServiceProvider)\\(\\s*(${SHORT_RSA_BITS})\\s*\\)|\\bKeySize\\s*=\\s*(${SHORT_RSA_BITS})\\b`), description: "RSA key below 2048 bits" },
-  { id: "cs-md5", kind: "call-site", ecosystem: "csharp", severity: "red", weak: "broken-hash", context: "security", algorithm: "MD5", re: /\bMD5\.(?:Create|HashData)\(|\bnew\s+MD5CryptoServiceProvider\(|\bHashAlgorithmName\.MD5\b/, description: "MD5 digest" },
-  { id: "cs-sha1", kind: "call-site", ecosystem: "csharp", severity: "red", weak: "broken-hash", context: "security", algorithm: "SHA-1", re: /\bSHA1\.(?:Create|HashData)\(|\bnew\s+SHA1(?:Managed|CryptoServiceProvider)\(|\bHashAlgorithmName\.SHA1\b|\bnew\s+HMACSHA1\(/, description: "SHA-1 digest" },
-  { id: "cs-weak-cipher", kind: "call-site", ecosystem: "csharp", severity: "red", weak: "broken-cipher", algorithm: /* @__PURE__ */ __name((m) => /triple/i.test(g(m)) ? "3DES" : /rc2/i.test(g(m)) ? "RC2" : "DES", "algorithm"), re: /\b(TripleDES|DES|RC2)\.Create\(|\bnew\s+(TripleDES|DES|RC2)CryptoServiceProvider\(/, description: "DES / 3DES / RC2 cipher" },
-  { id: "cs-ecb", kind: "call-site", ecosystem: "csharp", severity: "red", weak: "ecb-mode", algorithm: "AES-ECB", re: /\bCipherMode\.ECB\b|\.EncryptEcb\(|\.DecryptEcb\(/, description: "ECB mode" },
-  { id: "cs-static-iv", kind: "call-site", ecosystem: "csharp", severity: "red", weak: "static-iv", algorithm: "IV", re: /\.IV\s*=\s*(?:new\s+byte\s*\[\s*\d*\s*\]\s*\{|Encoding\.\w+\.GetBytes\(\s*")|\b(?:iv|IV|nonce)\s*=\s*(?:new\s+byte\s*\[\s*\]\s*\{|Encoding\.\w+\.GetBytes\(\s*")/, description: "IV/nonce from a literal" },
-  { id: "cs-aes128", kind: "call-site", ecosystem: "csharp", severity: "yellow", weak: "cnsa-strength", algorithm: "AES-128", re: /\b(?:aes|Aes|rijndael|Rijndael)\w*\.KeySize\s*=\s*128\b/, description: "AES-128" },
-  { id: "cs-primitive", kind: "call-site", ecosystem: "csharp", severity: "info", algorithm: "primitive", re: /\b(?:Aes|AesGcm|RSA|ECDsa|ECDiffieHellman|SHA256|SHA384|SHA512|HMACSHA256|Rijndael|TripleDES|MD5|SHA1|MLKem|MLDsa)\.Create\(|\bnew\s+(?:AesManaged|AesGcm|RijndaelManaged|HMACSHA\d+|SHA\d+Managed|Rfc2898DeriveBytes|RSACryptoServiceProvider)\(/, description: "direct crypto primitive call" },
-  // ---------------------------------------------------------------- Ruby
-  { id: "rb-classical", kind: "call-site", ecosystem: "ruby", severity: "quantum", algorithm: /* @__PURE__ */ __name((m) => asymAlg(first(m)), "algorithm"), re: /\bOpenSSL::PKey::(RSA|EC|DSA|DH)\.(?:new|generate)\b|\b(Ed25519)::SigningKey\.(?:new|generate)\b|\bRbNaCl::(?:PrivateKey|Signatures::Ed25519)/, description: "Ruby OpenSSL classical key" },
-  { id: "rb-short-rsa", kind: "call-site", ecosystem: "ruby", severity: "red", weak: "short-rsa", algorithm: /* @__PURE__ */ __name((m) => `RSA-${g(m)}`, "algorithm"), re: new RegExp(`\\bOpenSSL::PKey::RSA\\.(?:new|generate)\\(\\s*(${SHORT_RSA_BITS})\\b`), description: "RSA key below 2048 bits" },
-  { id: "rb-md5", kind: "call-site", ecosystem: "ruby", severity: "red", weak: "broken-hash", context: "security", algorithm: "MD5", re: /\bDigest::MD5\b|\bOpenSSL::Digest::MD5\b|\bOpenSSL::Digest\.new\(\s*['"]MD5['"]/i, description: "MD5 digest" },
-  { id: "rb-sha1", kind: "call-site", ecosystem: "ruby", severity: "red", weak: "broken-hash", context: "security", algorithm: "SHA-1", re: /\bDigest::SHA1\b|\bOpenSSL::Digest::SHA1\b|\bOpenSSL::Digest\.new\(\s*['"]SHA1['"]/i, description: "SHA-1 digest" },
-  { id: "rb-weak-cipher", kind: "call-site", ecosystem: "ruby", severity: "red", weak: "broken-cipher", algorithm: /* @__PURE__ */ __name((m) => /ede3|des3/i.test(g(m)) ? "3DES" : /rc4/i.test(g(m)) ? "RC4" : "DES", "algorithm"), re: /\bOpenSSL::Cipher(?:::Cipher)?\.new\(\s*['"](des[\w-]*|rc4[\w-]*)['"]/i, description: "DES / 3DES / RC4 cipher" },
-  { id: "rb-ecb", kind: "call-site", ecosystem: "ruby", severity: "red", weak: "ecb-mode", algorithm: "AES-ECB", re: /\bOpenSSL::Cipher\.new\(\s*['"]aes-\d{3}-ecb['"]/i, description: "ECB mode" },
-  { id: "rb-static-iv", kind: "call-site", ecosystem: "ruby", severity: "red", weak: "static-iv", algorithm: "IV", re: /\.iv\s*=\s*['"]/, description: "IV from a literal" },
-  { id: "rb-primitive", kind: "call-site", ecosystem: "ruby", severity: "info", algorithm: "primitive", re: /\bOpenSSL::(?:Cipher|Digest|HMAC|PKey|KDF)\b|\bDigest::(?:SHA\d+|MD5)\b|\bRbNaCl::/, description: "direct crypto primitive call" },
-  // ---------------------------------------------------------------- PHP
-  { id: "php-classical", kind: "call-site", ecosystem: "php", severity: "quantum", algorithm: /* @__PURE__ */ __name((m) => m[1] ? asymAlg(m[1]) : m[2] ? "X25519" : m[3] ? "Ed25519" : "RSA", "algorithm"), re: /\bOPENSSL_KEYTYPE_(RSA|EC|DSA|DH)\b|\bsodium_crypto_(box_keypair|kx_keypair|scalarmult)\(|\bsodium_crypto_(sign_keypair|sign_detached)\(|\bopenssl_(?:public_encrypt|private_decrypt|private_encrypt|public_decrypt)\(|\bRSA::(?:createKey|load|loadPrivateKey)\(/, description: "PHP classical asymmetric primitive" },
-  { id: "php-short-rsa", kind: "call-site", ecosystem: "php", severity: "red", weak: "short-rsa", algorithm: /* @__PURE__ */ __name((m) => `RSA-${g(m)}`, "algorithm"), re: new RegExp(`['"]private_key_bits['"]\\s*=>\\s*(${SHORT_RSA_BITS})\\b`), description: "RSA key below 2048 bits" },
-  { id: "php-md5", kind: "call-site", ecosystem: "php", severity: "red", weak: "broken-hash", context: "security", algorithm: "MD5", re: /\bmd5\(|\bhash(?:_hmac)?\(\s*['"]md5['"]/, description: "MD5 digest" },
-  { id: "php-sha1", kind: "call-site", ecosystem: "php", severity: "red", weak: "broken-hash", context: "security", algorithm: "SHA-1", re: /\bsha1\(|\bhash(?:_hmac)?\(\s*['"]sha1['"]/, description: "SHA-1 digest" },
-  { id: "php-weak-cipher", kind: "call-site", ecosystem: "php", severity: "red", weak: "broken-cipher", algorithm: /* @__PURE__ */ __name((m) => /ede3|des3/i.test(g(m)) ? "3DES" : /rc4/i.test(g(m)) ? "RC4" : "DES", "algorithm"), re: /\bopenssl_(?:encrypt|decrypt)\([^,]+,\s*['"](des[\w-]*|rc4[\w-]*)['"]|\bMCRYPT_(DES|3DES|TRIPLEDES|ARCFOUR)\b/i, description: "DES / 3DES / RC4 cipher" },
-  { id: "php-ecb", kind: "call-site", ecosystem: "php", severity: "red", weak: "ecb-mode", algorithm: "AES-ECB", re: /['"]aes-\d{3}-ecb['"]|\bMCRYPT_MODE_ECB\b/i, description: "ECB mode" },
-  { id: "php-static-iv", kind: "call-site", ecosystem: "php", severity: "red", weak: "static-iv", algorithm: "IV", re: /\bopenssl_(?:encrypt|decrypt)\([^;]*,\s*['"][^'"]{8,}['"]\s*\)|\$iv\s*=\s*['"]/, description: "IV from a literal" },
-  { id: "php-aes128", kind: "call-site", ecosystem: "php", severity: "yellow", weak: "cnsa-strength", algorithm: "AES-128", re: /['"]aes-128-(?:gcm|cbc|ctr|cfb|ofb)['"]/i, description: "AES-128" },
-  { id: "php-primitive", kind: "call-site", ecosystem: "php", severity: "info", algorithm: "primitive", re: /\bopenssl_(?:encrypt|decrypt|sign|verify|pkey_new|seal|open|public_encrypt|private_decrypt)\(|\bhash_hmac\(|\bhash_pbkdf2\(|\bsodium_crypto_\w+\(/, description: "direct crypto primitive call" },
-  // ---------------------------------------------------------------- Rust
-  { id: "rs-classical", kind: "call-site", ecosystem: "rust", severity: "quantum", algorithm: /* @__PURE__ */ __name((m) => asymAlg(first(m)), "algorithm"), re: /\b(Rsa)(?:PrivateKey|PublicKey)::(?:new|from_pkcs\d_\w+)\(|\bsignature::(RSA|ECDSA|ED25519)_\w+|\bagreement::(X25519|ECDH_P256|ECDH_P384)\b|\b(Rsa|Ecdsa|Ed25519)KeyPair::/, description: "Rust classical asymmetric primitive (rsa / ring)" },
-  { id: "rs-import-classical", kind: "import", ecosystem: "rust", severity: "quantum", algorithm: /* @__PURE__ */ __name((m) => ({ rsa: "RSA", p256: "ECDSA", p384: "ECDSA", ed25519_dalek: "Ed25519", x25519_dalek: "X25519" })[g(m)] ?? "EC", "algorithm"), re: /^\s*use\s+(rsa|p256|p384|ed25519_dalek|x25519_dalek)::/, description: "single-algorithm classical crate import" },
-  { id: "rs-pqc", kind: "pqc-use", ecosystem: "rust", severity: "pqc", algorithm: /* @__PURE__ */ __name((m) => pqcAlg(first(m)), "algorithm"), re: /^\s*use\s+(ml_kem|ml_dsa|slh_dsa|pqcrypto_\w+)::|\b(MlKem\d+|MlDsa\d+)\b|\boqs::(?:kem|sig)::Algorithm::(\w+)/, description: "Rust post-quantum crate" },
-  { id: "rs-short-rsa", kind: "call-site", ecosystem: "rust", severity: "red", weak: "short-rsa", algorithm: /* @__PURE__ */ __name((m) => `RSA-${g(m)}`, "algorithm"), re: new RegExp(`\\bRsaPrivateKey::new\\([^,]+,\\s*(${SHORT_RSA_BITS})\\s*\\)`), description: "RSA key below 2048 bits" },
-  { id: "rs-md5", kind: "call-site", ecosystem: "rust", severity: "red", weak: "broken-hash", context: "security", algorithm: "MD5", re: /\bmd5::compute\(|\bMd5::(?:new|digest)\(/, description: "MD5 digest" },
-  { id: "rs-sha1", kind: "call-site", ecosystem: "rust", severity: "red", weak: "broken-hash", context: "security", algorithm: "SHA-1", re: /\bSha1::(?:new|digest)\(|\bdigest::SHA1_FOR_LEGACY_USE_ONLY\b/, description: "SHA-1 digest" },
-  { id: "rs-weak-cipher", kind: "call-site", ecosystem: "rust", severity: "red", weak: "broken-cipher", algorithm: /* @__PURE__ */ __name((m) => /Tdes/.test(g(m)) ? "3DES" : /Rc4/.test(g(m)) ? "RC4" : "DES", "algorithm"), re: /\b(Des|TdesEde3|Rc4)::new/, description: "DES / 3DES / RC4 cipher" },
-  { id: "rs-ecb", kind: "call-site", ecosystem: "rust", severity: "red", weak: "ecb-mode", algorithm: "AES-ECB", re: /\becb::(?:Encryptor|Decryptor)\b/, description: "ECB mode" },
-  { id: "rs-aes128", kind: "call-site", ecosystem: "rust", severity: "yellow", weak: "cnsa-strength", algorithm: "AES-128", re: /\bAes128(?:Gcm)?::new|\baead::AES_128_GCM\b/, description: "AES-128" },
-  { id: "rs-primitive", kind: "call-site", ecosystem: "rust", severity: "info", algorithm: "primitive", re: /\b(?:Aes\d+Gcm|ChaCha20Poly1305|Sha\d+|Hmac::<\w+>|RsaPrivateKey|SigningKey|EncodingKey)::\w+|\bring::(?:aead|digest|hmac|signature|agreement|pbkdf2)::/, description: "direct crypto primitive call" },
-  // ---------------------------------------------------------------- JWT algorithm (any text file)
-  { id: "jwt-asym-alg", kind: "jwt-alg", ecosystem: "any", severity: "quantum", algorithm: /* @__PURE__ */ __name((m) => first(m) === "ES" ? "ECDSA" : /^eddsa$/i.test(first(m)) ? "Ed25519" : "RSA", "algorithm"), re: /\b(?:alg|algs|algorithm|algorithms|jwt[_-]?alg\w*|signing[_-]?alg\w*|JWT_ALGORITHM|JWT_ALG)\b['"]?\s*[:=]+\s*\[?\s*['"]?(?:(RS|PS|ES)(?:256|384|512)|(EdDSA))\b/i, description: "JWT asymmetric algorithm (RS*/PS*/ES*/EdDSA)" },
-  { id: "jwt-sha256", kind: "jwt-alg", ecosystem: "any", severity: "yellow", weak: "cnsa-strength", algorithm: "SHA-256", re: /\b(?:alg|algs|algorithm|algorithms|jwt[_-]?alg\w*|signing[_-]?alg\w*|JWT_ALGORITHM|JWT_ALG)\b['"]?\s*[:=]+\s*\[?\s*['"]?(?:RS|PS|ES)256\b/i, description: "JWT signature with SHA-256 (CNSA 2.0 non-compliant; HS256 is a MAC and out of scope)" },
-  // ---------------------------------------------------------------- TLS configuration
-  { id: "tls-groups", kind: "tls-config", ecosystem: "tls-config", severity: "quantum", algorithm: "groups", re: /^\s*(?:ssl_ecdh_curve|ssl_conf_command\s+(?:Groups|Curves)|SSLOpenSSLConfCmd\s+(?:Groups|Curves)|Groups|Curves|ecdh[_-]curves?|curves|groups|ecdh_curve|ssl-default-bind-curves|ssl-default-server-curves)\b\s*[:=]?\s*(.+)$/i, description: "TLS key-exchange group list" },
-  { id: "tls-ciphers-kex", kind: "tls-config", ecosystem: "tls-config", severity: "quantum", algorithm: "ciphers", re: /^\s*(?:ssl_ciphers|SSLCipherSuite|CipherString|ciphers|ssl-default-bind-ciphers|ssl-default-server-ciphers|cipher_suites)\b\s*[:=]?\s*(.+)$/i, description: "TLS cipher list (classical key exchange)" },
-  { id: "tls-weak-cipher", kind: "tls-config", ecosystem: "tls-config", severity: "red", weak: "broken-cipher", algorithm: /* @__PURE__ */ __name((m) => /rc4/i.test(g(m)) ? "RC4" : /3des|des-cbc3/i.test(g(m)) ? "3DES" : /md5/i.test(g(m)) ? "MD5" : "DES", "algorithm"), re: /^\s*(?:ssl_ciphers|SSLCipherSuite|CipherString|ciphers|ssl-default-bind-ciphers|ssl-default-server-ciphers|cipher_suites)\b[^#\n]*?(?<![!-])\b((?:[\w-]*-)?(?:RC4|3DES|DES-CBC3|DES-CBC|EXP|MD5)(?:-[\w-]*)?)\b/i, description: "TLS cipher list enabling RC4 / 3DES / DES / MD5" },
-  { id: "tls-pqc", kind: "pqc-use", ecosystem: "tls-config", severity: "pqc", algorithm: /* @__PURE__ */ __name((m) => pqcAlg(first(m)), "algorithm"), re: new RegExp(HYBRID_GROUP.source, "i"), description: "hybrid / PQC TLS group" },
-  // ---------------------------------------------------------------- SSH configuration
-  { id: "ssh-algorithms", kind: "ssh-config", ecosystem: "ssh-config", severity: "quantum", algorithm: "ssh", re: /^\s*(KexAlgorithms|HostKeyAlgorithms|PubkeyAcceptedAlgorithms|PubkeyAcceptedKeyTypes|CASignatureAlgorithms|HostKey)\b\s*=?\s*(.+)$/i, description: "SSH key-exchange / host-key algorithm list" },
-  { id: "ssh-weak", kind: "ssh-config", ecosystem: "ssh-config", severity: "red", weak: "broken-cipher", algorithm: /* @__PURE__ */ __name((m) => /hmac-md5/i.test(g(m)) ? "MD5" : /arcfour/i.test(g(m)) ? "RC4" : /3des/i.test(g(m)) ? "3DES" : /dss/i.test(g(m)) ? "DSA" : "SHA-1", "algorithm"), re: /^\s*(?:Ciphers|MACs|KexAlgorithms|HostKeyAlgorithms)\b[^#\n]*?\b(3des-cbc|arcfour\w*|hmac-md5[\w@.-]*|diffie-hellman-group1-sha1|diffie-hellman-group-exchange-sha1|ssh-dss)\b/i, description: "SSH config enabling 3DES / RC4 / MD5 / SHA-1 KEX / DSA" },
-  { id: "ssh-pqc", kind: "pqc-use", ecosystem: "ssh-config", severity: "pqc", algorithm: /* @__PURE__ */ __name((m) => pqcAlg(first(m)), "algorithm"), re: /\b(mlkem768x25519-sha256|sntrup761x25519-sha512(?:@openssh\.com)?)\b/i, description: "hybrid PQC SSH key exchange" },
-  // ---------------------------------------------------------------- IaC key specs
-  { id: "iac-key-spec", kind: "iac-key-spec", ecosystem: "iac", severity: "quantum", algorithm: /* @__PURE__ */ __name((m) => /^(EC|ECC|ECDSA)/i.test(g(m)) ? "ECDSA" : /^ED25519/i.test(g(m)) ? "Ed25519" : "RSA", "algorithm"), re: /\b(?:customer_master_key_spec|key_spec|KeySpec|CustomerMasterKeySpec|key_algorithm|key_type|kty|algorithm|Algorithm)\b['"]?\s*[:=]\s*['"]?((?:RSA|EC|ECC|ECDSA|ED25519)(?:[_-][A-Z0-9_-]+)?)\b/i, description: "KMS / Key Vault / tls_private_key classical key spec" },
-  { id: "iac-pqc", kind: "pqc-use", ecosystem: "iac", severity: "pqc", algorithm: /* @__PURE__ */ __name((m) => pqcAlg(first(m)), "algorithm"), re: /\b(?:customer_master_key_spec|key_spec|KeySpec|algorithm)\b['"]?\s*[:=]\s*['"]?(ML_DSA_\d+|ML-DSA-\d+|PQ_SIGN_\w+)\b/i, description: "post-quantum KMS key spec" },
-  { id: "iac-short-rsa", kind: "iac-key-spec", ecosystem: "iac", severity: "red", weak: "short-rsa", algorithm: /* @__PURE__ */ __name((m) => `RSA-${g(m) || g(m, 2)}`, "algorithm"), re: new RegExp(`\\bRSA_(${SHORT_RSA_BITS})\\b|\\b(?:rsa_bits|key_size|KeySize)\\b\\s*[:=]\\s*['"]?(${SHORT_RSA_BITS})\\b`, "i"), description: "IaC RSA key below 2048 bits" },
-  { id: "iac-aes128", kind: "iac-key-spec", ecosystem: "iac", severity: "yellow", weak: "cnsa-strength", algorithm: "AES-128", re: /\b(?:key_spec|KeySpec|data_key_spec)\b['"]?\s*[:=]\s*['"]?AES_128\b/i, description: "KMS AES-128 data key spec" },
-  { id: "iac-p256", kind: "iac-key-spec", ecosystem: "iac", severity: "yellow", weak: "cnsa-strength", algorithm: "P-256", re: /\b(?:ECC_NIST_P256|EC_SIGN_P256_SHA256|P-256|ecdsa_curve\s*=\s*"P256")\b/, description: "P-256 key spec" },
-  // ---------------------------------------------------------------- P-256 (Yellow) across source
-  { id: "p256", kind: "call-site", ecosystem: "any", severity: "yellow", weak: "cnsa-strength", algorithm: "P-256", re: /\b(?:secp256r1|prime256v1|SECP256R1|elliptic\.P256\(\)|ecdh\.P256\(\)|ECCurve\.NamedCurves\.nistP256|ec\.SECP256R1\(\)|ECC_NIST_P256|['"]P-256['"]|['"]p256['"])/, description: "NIST P-256 curve (CNSA 2.0 requires P-384+ / ML-KEM)" }
-];
-var SECURITY_CONTEXT = /pass(?:word|wd)?|\bpwd\b|secret|signature|\bsign(?:ed|er|ing)?\b|hmac|token|auth|credential|\bkdf\b|pbkdf|derive|\bsalt\b|login|nonce|session|api[_-]?key|private/i;
-var NON_SECURITY_CONTEXT = /usedforsecurity\s*=\s*False|etag|e_tag|cache[_-]?key|cachekey|checksum|check_sum|fingerprint|content[_-]?hash|content[_-]?md5|integrity|dedup|hash-object|\bblob\s+\$?\{?\w*\}?\\0|git\s+object|file[_-]?hash|md5sum|sha1sum|etag/i;
-var RSA_NEAR = /\bRSA\b/;
-var SEC12_COVERED = /* @__PURE__ */ new Set(["java", "js", "py", "go", "csharp", "ruby", "php", "rust"]);
-function familyOf(path) {
-  const p = path.toLowerCase();
-  const base = p.split("/").pop() ?? p;
-  if (/(^|[._-])sshd?_config(\.d)?$|^sshd?_config|\/ssh\/[^/]*config/.test(base) || /(^|\/)(sshd_config|ssh_config)(\.d\/[^/]+)?$/.test(p)) return { family: "ssh-config", language: null };
-  if (/\.(conf|cnf|cfg)$/.test(base) || /^(nginx|httpd|apache2?|haproxy|openssl|stunnel|envoy|caddy)[^/]*$/.test(base) || base === ".htaccess" || /(^|\/)(nginx|apache2?|httpd|haproxy|sites-(?:available|enabled)|conf\.d)\//.test(p)) return { family: "tls-config", language: null };
-  if (/\.(tf|tfvars|hcl|bicep)$/.test(base) || /(cloudformation|template)\.(ya?ml|json)$/.test(base) || /(^|\/)(terraform|cloudformation|cdk|pulumi|infra|iac|k8s|kubernetes|helm|charts)\//.test(p) && /\.(ya?ml|json)$/.test(base)) return { family: "iac", language: null };
-  const ext = base.includes(".") ? base.slice(base.lastIndexOf(".") + 1) : "";
-  const map = {
-    java: "java",
-    kt: "java",
-    kts: "java",
-    scala: "java",
-    groovy: "java",
-    js: "js",
-    mjs: "js",
-    cjs: "js",
-    jsx: "js",
-    ts: "js",
-    tsx: "js",
-    mts: "js",
-    cts: "js",
-    py: "py",
-    pyw: "py",
-    go: "go",
-    cs: "csharp",
-    vb: "csharp",
-    fs: "csharp",
-    rb: "ruby",
-    rake: "ruby",
-    php: "php",
-    phtml: "php",
-    rs: "rust"
-  };
-  if (map[ext]) {
-    if (/\.min\.js$|\.d\.ts$/.test(base)) return { family: null, language: null };
-    return { family: map[ext], language: map[ext] };
-  }
-  const uncovered = {
-    c: "c",
-    h: "c",
-    cc: "cpp",
-    cpp: "cpp",
-    cxx: "cpp",
-    hpp: "cpp",
-    hh: "cpp",
-    swift: "swift",
-    m: "objc",
-    mm: "objc",
-    pl: "perl",
-    pm: "perl",
-    dart: "dart",
-    ex: "elixir",
-    exs: "elixir",
-    erl: "erlang",
-    lua: "lua",
-    cbl: "cobol",
-    cob: "cobol",
-    bas: "vb6",
-    cls: "vb6",
-    frm: "vb6",
-    pas: "delphi",
-    dpr: "delphi",
-    hs: "haskell",
-    clj: "clojure",
-    r: "r",
-    jl: "julia"
-  };
-  if (uncovered[ext]) return { family: null, language: uncovered[ext] };
-  if (/\.(ya?ml|json|toml|ini|properties|env|xml|config)$/.test(base) || base === ".env") return { family: "config", language: null };
-  return { family: null, language: null };
-}
-__name(familyOf, "familyOf");
-function isCommentLine(line, family) {
-  const t = line.trimStart();
-  if (!t) return true;
-  if (family === "py" || family === "ruby" || family === "tls-config" || family === "ssh-config" || family === "config") return t.startsWith("#") || t.startsWith(";");
-  if (family === "iac") return t.startsWith("#") || t.startsWith("//") || t.startsWith("/*") || t.startsWith("*");
-  if (family === "php") return t.startsWith("//") || t.startsWith("#") || t.startsWith("/*") || t.startsWith("*");
-  if (family === "csharp") return t.startsWith("//") || t.startsWith("/*") || t.startsWith("*") || t.startsWith("'");
-  return t.startsWith("//") || t.startsWith("/*") || t.startsWith("*");
-}
-__name(isCommentLine, "isCommentLine");
-function rulesFor(family) {
-  return CRYPTO_RULES.filter((r) => {
-    if (r.ecosystem === family) return true;
-    if (r.ecosystem !== "any") return false;
-    return family !== "tls-config" && family !== "ssh-config";
-  });
-}
-__name(rulesFor, "rulesFor");
-function tlsGroupAlgorithms(list) {
-  const out = /* @__PURE__ */ new Set();
-  for (const tok of list.split(/[\s:,;'"]+/).filter(Boolean)) {
-    const t = tok.toLowerCase();
-    if (HYBRID_GROUP.test(tok)) continue;
-    if (/^(x25519|x448)$/.test(t)) out.add(t === "x25519" ? "X25519" : "X448");
-    else if (/^(prime256v1|secp256r1|p-?256|secp384r1|p-?384|secp521r1|p-?521|auto)$/.test(t)) out.add("ECDH");
-    else if (/^ffdhe\d+$/.test(t)) out.add("DH");
-  }
-  return [...out].sort();
-}
-__name(tlsGroupAlgorithms, "tlsGroupAlgorithms");
-function tlsCipherKex(list) {
-  const out = /* @__PURE__ */ new Set();
-  for (const tok of list.split(/[\s:,;'"]+/).filter(Boolean)) {
-    if (/^[!-]/.test(tok)) continue;
-    if (/ECDHE|EECDH|kECDHE/i.test(tok)) out.add("ECDH");
-    else if (/\bDHE|EDH|kDHE/i.test(tok)) out.add("DH");
-    else if (/^(?:AES\d*-|DES-CBC3-|RC4-)|kRSA|^RSA$|TLS_RSA_/i.test(tok)) out.add("RSA");
-  }
-  return [...out].sort();
-}
-__name(tlsCipherKex, "tlsCipherKex");
-function sshAlgorithms(list) {
-  const out = /* @__PURE__ */ new Set();
-  for (const tok of list.split(/[\s,]+/).filter(Boolean)) {
-    const t = tok.toLowerCase();
-    if (/mlkem|sntrup/.test(t)) continue;
-    if (/^curve25519-sha256/.test(t)) out.add("X25519");
-    else if (/^ecdh-sha2-/.test(t)) out.add("ECDH");
-    else if (/^diffie-hellman-/.test(t)) out.add("DH");
-    else if (/^ecdsa-sha2-|sk-ecdsa/.test(t)) out.add("ECDSA");
-    else if (/ssh-ed25519|sk-ssh-ed25519/.test(t)) out.add("Ed25519");
-    else if (/ssh-rsa|rsa-sha2-|_rsa_key$/.test(t)) out.add("RSA");
-    else if (/ssh-dss|_dsa_key$/.test(t)) out.add("DSA");
-    else if (/_ecdsa_key$/.test(t)) out.add("ECDSA");
-    else if (/_ed25519_key$/.test(t)) out.add("Ed25519");
-  }
-  return [...out].sort();
-}
-__name(sshAlgorithms, "sshAlgorithms");
-var ALG_TOKEN = String.raw`(?:(?<![A-Za-z])(?:ALG(?:ORITHMS?)?|ALGO|CIPHERS?|KEM|alg(?:orithms?)?|algo|ciphers?|kem)(?![A-Za-z])|(?<=[a-z0-9])(?:Alg(?:orithms?)?|Algo|Ciphers?|Kem)(?![a-z]))`;
-var CONFIG_ROOT = String.raw`(?:(?:current_app|app|this)\.config|config(?:uration)?|Configuration(?:Manager)?|[Ss]ettings|cfg|conf|Config|env|ENV|os\.environ|os|process\.env|System|Environment|viper|props|properties|options|opts|Rails\.application\.config)`;
-var CONFIG_READER = String.raw`(?:get\w*|getenv|fetch|require|Get\w*)`;
-var KEY_STRING = String.raw`['"][^'"\n]*?${ALG_TOKEN}[^'"\n]*['"]`;
-var CONFIG_SELECTED = new RegExp([
-  // (a) reader call with an algorithm-naming key string
-  String.raw`\b${CONFIG_ROOT}(?:\.\w+)*\.${CONFIG_READER}\s*\(\s*${KEY_STRING}`,
-  String.raw`\b(?:getenv|env)\s*\(\s*${KEY_STRING}`,
-  // (a) subscript access
-  String.raw`\b${CONFIG_ROOT}(?:\.\w+)*\[\s*${KEY_STRING}\s*\]`,
-  // (a) attribute access
-  String.raw`(?<![\w.])(?:(?:current_app|app|this)\.config|[Ss]ettings|config|Config|cfg|conf|process\.env|env|ENV|props|options|opts)\.(?:\w+\.)*\w*?${ALG_TOKEN}\w*`,
-  // (a) Spring placeholder
-  String.raw`@Value\(\s*["']\$\{[^}"']*?${ALG_TOKEN}[^}"']*\}`,
-  // (b) algorithm-named target assigned from a config/env access
-  String.raw`(?<![\w.])\w*?${ALG_TOKEN}\w*\s*(?<![=!<>])[:=](?!=)\s*(?:await\s+)?${CONFIG_ROOT}(?:\.\w+|\[|\()`
-].join("|"));
-var CBOM_FILE = /(^|\/)(cbom|bom|[^/]+\.cdx|[^/]+\.cbom|cyclonedx[^/]*)\.json$/i;
-var CBOM_CONTENT = /"bomFormat"\s*:\s*"CycloneDX"[\s\S]{0,200000}"cryptographic-asset"|"cryptographic-asset"[\s\S]{0,200000}"bomFormat"\s*:\s*"CycloneDX"/;
-
-// ../../src/scan/crypto/index.ts
-var CACHE_KEY = "crypto-scan:v1";
-var MAX_FILE_BYTES = 1024 * 1024;
-var MAX_TEXT_BYTES = 512 * 1024;
-var BINARY_EXT = /\.(png|jpe?g|gif|webp|svg|ico|pdf|zip|gz|tgz|bz2|xz|7z|jar|war|ear|woff2?|ttf|eot|mp[34]|mov|avi|so|dylib|dll|exe|bin|class|o|a|lib|pyc|wasm|map|lock)$/i;
-var LOCKFILE = /(^|\/)(package-lock\.json|yarn\.lock|pnpm-lock\.yaml|Cargo\.lock|Gemfile\.lock|poetry\.lock|composer\.lock|go\.sum|packages\.lock\.json|npm-shrinkwrap\.json)$/;
-function scanCrypto(ctx, signal, opts = {}) {
-  let entry = ctx.cache.get(CACHE_KEY);
-  if (!entry) {
-    entry = { readers: [], fallback: [], promise: null };
-    ctx.cache.set(CACHE_KEY, entry);
-  }
-  const e = entry;
-  const list = opts.fallbackOnly ? e.fallback : e.readers;
-  if (!list.includes(ctx.readFile)) list.push(ctx.readFile);
-  if (!e.promise) {
-    e.promise = (async () => {
-      await null;
-      return runWalk(ctx, e.readers.length ? e.readers : e.fallback, signal);
-    })();
-  }
-  return e.promise;
-}
-__name(scanCrypto, "scanCrypto");
-function isCandidate(path) {
-  if (BINARY_EXT.test(path) && !KEYSTORE_EXT.test(path)) return false;
-  if (LOCKFILE.test(path)) return false;
-  if (/\.(md|markdown|rst|txt|adoc|html?|csv|log)$/i.test(path)) return false;
-  if (KEY_MATERIAL_EXT.test(path) || KEYSTORE_EXT.test(path)) return true;
-  if (CBOM_FILE.test(path)) return true;
-  return familyOf(path).family != null;
-}
-__name(isCandidate, "isCandidate");
-async function runWalk(ctx, readers, signal) {
-  const root = ctx.clonePath;
-  let paths = [];
-  try {
-    paths = (await walkContextTree(ctx)).paths.filter((p) => !p.endsWith("/"));
-  } catch {
-    paths = [];
-  }
-  const languages = /* @__PURE__ */ new Set();
-  for (const p of paths) {
-    const lang = familyOf(p).language;
-    if (lang && classifyPath(p) !== "vendored") languages.add(lang);
-  }
-  const candidates = paths.filter(isCandidate).map((p) => ({ path: p, cls: classifyPath(p) })).sort((a, b) => readPriority(a.cls) - readPriority(b.cls) || (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
-  const findings = [];
-  const seen = /* @__PURE__ */ new Set();
-  const callFiles = /* @__PURE__ */ new Map();
-  const configSelected = /* @__PURE__ */ new Map();
-  let suppressed = 0;
-  let cbomPath = null;
-  let filesScanned = 0;
-  let skippedLarge = 0;
-  let truncated = false;
-  let truncatedCounted = false;
-  let readerIdx = 0;
-  const readersUsed = /* @__PURE__ */ new Set();
-  const push = /* @__PURE__ */ __name((f) => {
-    const key = `${f.file}\0${f.line}\0${f.severity}\0${f.weak ?? ""}\0${f.algorithm}\0${f.kind}`;
-    if (seen.has(key)) return;
-    seen.add(key);
-    findings.push(f);
-  }, "push");
-  const read = /* @__PURE__ */ __name(async (path) => {
-    while (readerIdx < readers.length) {
-      try {
-        readersUsed.add(readerIdx);
-        return await readers[readerIdx](path);
-      } catch (err) {
-        if (isReadBudgetError(err)) {
-          readerIdx++;
-          continue;
-        }
-        return "error";
-      }
-    }
-    return "budget";
-  }, "read");
-  for (let ci = 0; ci < candidates.length; ci++) {
-    const { path, cls } = candidates[ci];
-    if (signal?.aborted || readerIdx >= readers.length) {
-      truncated = true;
-      if (candidates.slice(ci).some((c) => !DISCOUNTED.has(c.cls))) truncatedCounted = true;
-      break;
-    }
-    if (root) {
-      try {
-        const st = await stat4(join14(root, path));
-        if (st.size > MAX_FILE_BYTES) {
-          skippedLarge++;
-          continue;
-        }
-      } catch {
-      }
-    }
-    const buf = await read(path);
-    if (buf === "budget") {
-      truncated = true;
-      if (candidates.slice(ci).some((c) => !DISCOUNTED.has(c.cls))) truncatedCounted = true;
-      break;
-    }
-    if (buf === "error") {
-      truncated = true;
-      if (!DISCOUNTED.has(cls)) truncatedCounted = true;
-      continue;
-    }
-    if (!buf) continue;
-    filesScanned++;
-    if (KEY_MATERIAL_EXT.test(path) || KEYSTORE_EXT.test(path)) {
-      for (const k of readKeyMaterial(path, buf)) {
-        const base = { kind: "key-material", file: path, line: k.line, path_class: cls, ecosystem: "key-material", ...k.key_bits ? { key_bits: k.key_bits } : {} };
-        if (k.algorithm === "opaque") {
-          push({ ...base, rule: `key-material-${k.block}`, severity: "info", algorithm: "opaque" });
-          continue;
-        }
-        push({
-          ...base,
-          rule: `key-material-${k.block}`,
-          severity: k.pqc ? "pqc" : "quantum",
-          algorithm: k.algorithm,
-          ...k.pqc ? { token: k.algorithm, std_class: classifyPqc(k.algorithm), param_set: pqcParamSet(k.algorithm) } : { use: "unclassified" }
-        });
-        if (k.algorithm === "RSA" && k.key_bits && k.key_bits < 2048) push({ ...base, rule: "key-material-short-rsa", severity: "red", weak: "short-rsa", algorithm: `RSA-${k.key_bits}` });
-        if (/P256$/.test(k.algorithm)) push({ ...base, rule: "key-material-p256", severity: "yellow", weak: "cnsa-strength", algorithm: "P-256" });
-        if (k.algorithm === "DSA") push({ ...base, rule: "key-material-dsa", severity: "red", weak: "broken-cipher", algorithm: "DSA" });
-      }
-      continue;
-    }
-    if (buf.subarray(0, 8192).includes(0)) continue;
-    const text = buf.subarray(0, MAX_TEXT_BYTES).toString("utf8");
-    if (CBOM_FILE.test(path) && CBOM_CONTENT.test(text)) {
-      if (!cbomPath) cbomPath = path;
-      continue;
-    }
-    const family = familyOf(path).family;
-    if (!family) continue;
-    scanText(path, cls, family, text, push, (n) => {
-      suppressed += n;
-    }, callFiles, configSelected);
-  }
-  const hybridTlsFiles = new Set(findings.filter((f) => f.kind === "pqc-use" && f.ecosystem === "tls-config").map((f) => f.file));
-  const kept = findings.filter((f) => !(f.kind === "tls-config" && f.severity === "quantum" && hybridTlsFiles.has(f.file)));
-  kept.sort((a, b) => (a.file < b.file ? -1 : a.file > b.file ? 1 : 0) || a.line - b.line || a.rule.localeCompare(b.rule) || a.algorithm.localeCompare(b.algorithm));
-  const ecosystemsWithCalls = /* @__PURE__ */ new Set();
-  for (const c of callFiles.values()) ecosystemsWithCalls.add(c.ecosystem);
-  return {
-    rule_pack_version: RULE_PACK_VERSION,
-    findings: kept,
-    suppressed,
-    call_site_files: [...callFiles.values()].sort((a, b) => a.file.localeCompare(b.file)),
-    config_selected_files: [...configSelected.values()].sort((a, b) => a.file.localeCompare(b.file)),
-    cbom_path: cbomPath,
-    languages_detected: [...languages].sort(),
-    ecosystems_with_calls: [...ecosystemsWithCalls].sort(),
-    files_scanned: filesScanned,
-    files_total: candidates.length,
-    files_skipped_large: skippedLarge,
-    truncated,
-    truncated_counted: truncatedCounted,
-    readers_pooled: readersUsed.size
-  };
-}
-__name(runWalk, "runWalk");
-function scanText(path, cls, family, text, push, addSuppressed, callFiles, configSelected) {
-  const rules = [...rulesFor(family), ...importBoundRules(family, text)];
-  const lines = text.split("\n");
-  const isSource = family !== "tls-config" && family !== "ssh-config" && family !== "iac" && family !== "config";
-  const hybridFile = isSource && lines.some((l) => l.length <= 2e3 && !isCommentLine(l, family) && HYBRID_CODE.test(l));
-  const emitFinding = push;
-  push = /* @__PURE__ */ __name((f) => {
-    if (hybridFile && f.severity === "quantum" && HYBRID_KEX_COMPONENTS.has(f.algorithm) && (f.kind === "call-site" || f.kind === "import")) {
-      const { use: _use, ...rest } = f;
-      emitFinding({ ...rest, severity: "pqc", kind: "hybrid-component" });
-      return;
-    }
-    emitFinding(f);
-  }, "push");
-  for (let i = 0; i < lines.length; i++) {
-    const line = lines[i];
-    if (line.length > 2e3 || isCommentLine(line, family)) continue;
-    const base = { file: path, line: i + 1, path_class: cls, ecosystem: family };
-    if (isSource && configSelected && !configSelected.has(path) && CONFIG_SELECTED.test(line)) configSelected.set(path, { file: path, path_class: cls });
-    const hybridLine = HYBRID_GROUP.exec(line);
-    if (hybridLine && family !== "tls-config" && family !== "ssh-config") {
-      const re = isSource ? HYBRID_CODE : HYBRID_GROUP;
-      const tokens = /* @__PURE__ */ new Map();
-      for (const m of line.matchAll(new RegExp(re.source, "gi"))) {
-        const a = pqcAlg(m[0]);
-        if (!tokens.has(a)) tokens.set(a, m[0]);
-      }
-      for (const [algorithm, token] of tokens) push({ ...base, rule: "hybrid-group-line", kind: "pqc-use", severity: "pqc", algorithm, token, std_class: classifyPqc(token), param_set: pqcParamSet(token) });
-    }
-    for (const rule of rules) {
-      if (hybridLine && HYBRID_LINE_EXEMPT.has(rule.id)) continue;
-      const m = rule.re.exec(line);
-      if (!m) continue;
-      if (rule.kind === "call-site" && callFiles && !callFiles.has(path) && isSource) callFiles.set(path, { file: path, path_class: cls, ecosystem: family });
-      if (rule.severity === "info") continue;
-      const window = windowAround(lines, i);
-      if (rule.context === "security") {
-        const enclosing = enclosingDecl(lines, i, family);
-        if (NON_SECURITY_CONTEXT.test(withoutName(window, enclosing?.name))) {
-          addSuppressed(1);
-          continue;
-        }
-        if (rule.weak === "broken-hash" && /SHA-?1/i.test(String(rule.algorithm)) && /OAEP/i.test(line)) {
-          addSuppressed(1);
-          continue;
-        }
-        if (!SECURITY_CONTEXT.test(window)) {
-          if (!enclosing) continue;
-          const verdict = wrapperContext(lines, family, enclosing, i);
-          if (verdict === "suppressed") addSuppressed(1);
-          if (verdict !== "security") continue;
-        }
-      }
-      if (rule.id === "java-short-rsa" && !RSA_NEAR.test(window)) continue;
-      const emit = /* @__PURE__ */ __name((algorithm, use) => push({
-        ...base,
-        rule: rule.id,
-        kind: rule.kind,
-        severity: rule.severity,
-        ...rule.weak ? { weak: rule.weak } : {},
-        algorithm,
-        ...rule.severity === "quantum" ? { use: use ?? ruleUse(rule.id, m) } : {},
-        ...rule.severity === "pqc" ? { token: m[0].trim(), std_class: classifyPqc(m[0]), param_set: pqcParamSet(m[0]) } : {}
-      }), "emit");
-      if (rule.id === "tls-groups") {
-        if (HYBRID_GROUP.test(m[1])) continue;
-        for (const a of tlsGroupAlgorithms(m[1])) emit(a);
-        continue;
-      }
-      if (rule.id === "tls-ciphers-kex") {
-        for (const a of tlsCipherKex(m[1])) emit(a);
-        continue;
-      }
-      if (rule.id === "ssh-algorithms") {
-        const key = m[1].toLowerCase();
-        const hybrid = /mlkem|sntrup/i.test(m[2]);
-        for (const a of sshAlgorithms(m[2])) {
-          if (key === "kexalgorithms" && hybrid) continue;
-          emit(a, sshUse(key));
-        }
-        continue;
-      }
-      const alg = typeof rule.algorithm === "string" ? rule.algorithm : rule.algorithm(m);
-      if (!alg) continue;
-      emit(alg);
-    }
-  }
-}
-__name(scanText, "scanText");
-function windowAround(lines, i) {
-  return lines.slice(Math.max(0, i - 2), i + 3).join("\n");
-}
-__name(windowAround, "windowAround");
-function withoutName(text, name) {
-  return name ? text.replace(new RegExp(`(?<![\\w$])${name.replace(/[$]/g, "\\$")}(?![\\w$])`, "g"), " ") : text;
-}
-__name(withoutName, "withoutName");
-var MODIFIERS = "(?:public|private|protected|internal|static|final|async|override|virtual|abstract|synchronized|suspend|open)";
-var DECLARATION = {
-  go: [/^\s*func\s+(?:\([^)]*\)\s*)?(\w+)\s*[(\[]/],
-  py: [/^\s*(?:async\s+)?def\s+(\w+)\s*\(/],
-  ruby: [/^\s*def\s+(?:self\.)?(\w+[?!]?)/],
-  js: [/^\s*(?:export\s+)?(?:default\s+)?(?:async\s+)?function\s*\*?\s*(\w+)\s*\(/, /^\s*(?:export\s+)?(?:const|let|var)\s+(\w+)\s*=\s*(?:async\s*)?(?:\([^)]*\)|\w+)\s*=>/, /^\s*(?:(?:public|private|protected|static|async)\s+)*(\w+)\s*\([^)]*\)\s*\{\s*$/],
-  php: [/^\s*(?:(?:public|private|protected|static|final|abstract)\s+)*function\s+&?(\w+)\s*\(/],
-  rust: [/^\s*(?:pub(?:\([^)]*\))?\s+)?(?:async\s+)?(?:unsafe\s+)?fn\s+(\w+)/],
-  java: [new RegExp(`^\\s*(?:${MODIFIERS}\\s+)+(?:[\\w<>\\[\\],.?]+\\s+)+(\\w+)\\s*\\(`), /^\s*fun\s+(?:<[^>]*>\s*)?(?:[\w.]+\.)?(\w+)\s*\(/],
-  csharp: [new RegExp(`^\\s*(?:${MODIFIERS}\\s+)+(?:[\\w<>\\[\\],.?]+\\s+)+(\\w+)\\s*\\(`)]
-};
-var NOT_A_NAME = /* @__PURE__ */ new Set(["if", "for", "while", "switch", "catch", "return", "new", "function", "using", "lock", "foreach"]);
-function enclosingDecl(lines, i, family) {
-  const res = DECLARATION[family];
-  if (!res) return null;
-  for (let k = i; k >= Math.max(0, i - 20); k--) {
-    const l = lines[k];
-    if (l.length > 2e3 || isCommentLine(l, family)) continue;
-    for (const re of res) {
-      const m = re.exec(l);
-      if (m && !NOT_A_NAME.has(m[1])) return { name: m[1], line: k };
-    }
-  }
-  return null;
-}
-__name(enclosingDecl, "enclosingDecl");
-function wrapperContext(lines, family, wrapper, digestLine) {
-  const call = new RegExp(`(?<![\\w$])${wrapper.name.replace(/[$]/g, "\\$")}\\s*\\(`);
-  let suppressed = false;
-  for (let j = 0; j < lines.length; j++) {
-    if (j === wrapper.line || lines[j].length > 2e3 || isCommentLine(lines[j], family) || !call.test(lines[j])) continue;
-    if (j === digestLine) continue;
-    const w = windowAround(lines, j);
-    if (SECURITY_CONTEXT.test(w)) return "security";
-    if (NON_SECURITY_CONTEXT.test(withoutName(w, wrapper.name))) suppressed = true;
-  }
-  return suppressed ? "suppressed" : "none";
-}
-__name(wrapperContext, "wrapperContext");
-function importBoundRules(family, text) {
-  if (family !== "py") return [];
-  const out = [];
-  const add2 = /* @__PURE__ */ __name((id, algorithm, name, bare) => {
-    const n = name.replace(/[^\w]/g, "");
-    if (!n) return;
-    out.push({
-      id,
-      kind: "call-site",
-      ecosystem: "py",
-      severity: "red",
-      weak: "broken-hash",
-      context: "security",
-      algorithm,
-      re: new RegExp(bare ? `(?<![\\w.])${n}\\(` : `(?<![\\w.])${n}\\.new\\(`),
-      description: `${algorithm} digest imported by name`
-    });
-  }, "add");
-  const fromHashlib = /^[ \t]*from\s+hashlib\s+import\s+([^\n#]+)/gm;
-  for (let m = fromHashlib.exec(text); m; m = fromHashlib.exec(text)) {
-    for (const part of m[1].replace(/[()]/g, "").split(",")) {
-      const mm = /^\s*(md5|sha1)(?:\s+as\s+(\w+))?\s*$/.exec(part);
-      if (mm) add2(`py-import-${mm[1]}`, mm[1] === "md5" ? "MD5" : "SHA-1", mm[2] ?? mm[1], true);
-    }
-  }
-  const fromCrypto = /^[ \t]*from\s+Crypto\.Hash\s+import\s+([^\n#]+)/gm;
-  for (let m = fromCrypto.exec(text); m; m = fromCrypto.exec(text)) {
-    for (const part of m[1].replace(/[()]/g, "").split(",")) {
-      const mm = /^\s*(MD5|SHA1?)\s+as\s+(\w+)\s*$/.exec(part);
-      if (mm) add2(`py-import-${mm[1].toLowerCase()}`, mm[1] === "MD5" ? "MD5" : "SHA-1", mm[2], false);
-    }
-  }
-  return out;
-}
-__name(importBoundRules, "importBoundRules");
 
 // ../../src/scan/crypto/disclosure.ts
 var NOT_EXAMINED = ["runtime TLS negotiation", "CDN/HSM-terminated crypto", "compiled binaries"];
@@ -10629,6 +10667,8 @@ async function detectSec12(ctx, signal) {
         yellow_counted: yellow.length,
         // Uncapped CNSA-strength tally for the PQC strength grade (add-pqc-readiness-score D2/D7); P-256 is graded as exposure, not here.
         cnsa_strength: cnsaStrength(weak.filter((f) => f.severity === "yellow" && f.weak === "cnsa-strength" && f.algorithm !== "P-256")),
+        // Uncapped inventory-only tally (add-cbom-export D5): strong primitives the pack does not grade. Never a count or grade input.
+        inventory: cnsaStrength(scan.findings.filter((f) => f.kind === "inventory")),
         discounted: weak.length - counted.length,
         suppressed: scan.suppressed,
         ecosystems_detected: scan.languages_detected,
@@ -10823,6 +10863,7 @@ async function detectSec13(ctx, signal) {
         config_selected_files: configFiles.slice(0, 10).map((f) => f.file),
         cbom_present: scan.cbom_path != null,
         cbom_path: scan.cbom_path,
+        cbom_excluded: scan.cbom_excluded,
         snapshot_version: PQC_SNAPSHOT_VERSION,
         rule_pack_version: RULE_PACK_VERSION,
         centralized_max_files: CENTRALIZED_MAX,
@@ -10837,7 +10878,7 @@ async function detectSec13(ctx, signal) {
     };
     const libText = libraries.slice(0, 6).map((l) => `${l.package}@${l.version ?? "?"}=${l.pqc_path}`).join(" ") || "none resolved";
     const notDemonstrable = callFiles.length === 0 && !libraries.some((l) => l.kind === "library");
-    const basis = `crypto-rules v${RULE_PACK_VERSION}+pqc-snapshot ${PQC_SNAPSHOT_VERSION}: ${callFiles.length} direct-call files (${coreCalls.length} core); libraries ${libText}; config-selected=${configFiles.length > 0}; CBOM=${scan.cbom_path != null}${notDemonstrable ? "; agility not demonstrable: no crypto call sites or libraries found in source" : ""}; ${NOT_EXAMINED_SHORT}`;
+    const basis = `crypto-rules v${RULE_PACK_VERSION}+pqc-snapshot ${PQC_SNAPSHOT_VERSION}: ${callFiles.length} direct-call files (${coreCalls.length} core); libraries ${libText}; config-selected=${configFiles.length > 0}; CBOM=${scan.cbom_path != null}${scan.cbom_excluded.length ? ` (excluded leapscore-generated: ${scan.cbom_excluded.join(", ")})` : ""}${notDemonstrable ? "; agility not demonstrable: no crypto call sites or libraries found in source" : ""}; ${NOT_EXAMINED_SHORT}`;
     const unknownLibs = libraries.filter((l) => l.pqc_path === "unknown");
     const pointers = [
       ...coreCalls.slice(0, 4).map((f) => filePointer(f.file, "direct crypto primitive call (core)")),
@@ -10919,6 +10960,7 @@ function errorKindForFact(f) {
 }
 __name(errorKindForFact, "errorKindForFact");
 async function* runUnifiedScan(repoUrl, opts = {}) {
+  let cryptoScan = null;
   const ids = opts.indicatorIds ?? EXPANDED_IDS;
   const { budgetMs, breakdown, indicatorCount } = getUnifiedBudget(ids);
   const totalCost = ids.reduce((a, id) => a + (BUDGET_COST[INDICATOR_BUDGET_CLASS[id] ?? "fast"] ?? 5e3), 0) + (ids.some((id) => INDICATOR_BUDGET_CLASS[id] === "slow-dissolvable") ? 3e4 : 5e3);
@@ -11080,8 +11122,13 @@ async function* runUnifiedScan(repoUrl, opts = {}) {
           gh,
           manifests: manifests.map((m) => ({ root: m.root, ecosystem: m.ecosystem, lockfile: m.lockfile, manifest: m.manifest })),
           budgetLease: budget.lease(),
-          cache: { get: /* @__PURE__ */ __name(() => void 0, "get"), set: /* @__PURE__ */ __name(() => {
-          }, "set") },
+          // A real per-scan store (as in the local lane): the crypto detectors share one walk, and the CBOM reads it.
+          cache: /* @__PURE__ */ (() => {
+            const store = /* @__PURE__ */ new Map();
+            return { get: /* @__PURE__ */ __name((key) => store.get(key), "get"), set: /* @__PURE__ */ __name((key, value) => {
+              store.set(key, value);
+            }, "set") };
+          })(),
           toolVersions: buildToolVersions(),
           readFile: clone.readFile,
           limits
@@ -11147,6 +11194,7 @@ async function* runUnifiedScan(repoUrl, opts = {}) {
             (e) => ({ ok: false, error: e, durationMs: Date.now() - s })
           );
         }));
+        cryptoScan = peekCryptoScan(ctx);
         const perDetectorMeta = settled.map((r, i) => {
           const id = reqPhase2Ids[i];
           if (r.ok) {
@@ -11278,7 +11326,7 @@ async function* runUnifiedScan(repoUrl, opts = {}) {
     snapshot.planeInventory = { has_server: false, has_data: false, has_deploy: false, has_client: false, has_test: false, evidence: { has_server: [], has_data: [], has_deploy: [], has_client: [], has_test: [] } };
     snapshot.archetype_evidence = ["no clone \u2014 GH-only scan"];
   }
-  yield { type: "done", facts: allFacts, snapshot, id: scanId, identity };
+  yield { type: "done", facts: allFacts, snapshot, id: scanId, identity, cryptoScan: cryptoScan ? await cryptoScan : null };
 }
 __name(runUnifiedScan, "runUnifiedScan");
 
@@ -11682,7 +11730,7 @@ async function* runLocalScan(targetPath, opts = {}) {
     snapshot.planeInventory = { has_server: false, has_data: false, has_deploy: false, has_client: false, has_test: false, evidence: { has_server: [], has_data: [], has_deploy: [], has_client: [], has_test: [] } };
     snapshot.archetype_evidence = ["local scan \u2014 archetype unavailable"];
   }
-  yield { type: "done", facts, snapshot, id: scanId, strict: !!opts.strict, identity };
+  yield { type: "done", facts, snapshot, id: scanId, strict: !!opts.strict, identity, cryptoScan: await peekCryptoScan(ctx) };
 }
 __name(runLocalScan, "runLocalScan");
 
@@ -13614,6 +13662,248 @@ function renderMarkdown(r) {
 }
 __name(renderMarkdown, "renderMarkdown");
 
+// ../../src/scan/cbom.ts
+import { createHash as createHash2 } from "node:crypto";
+function uuidV5(name, namespace) {
+  const h = createHash2("sha1").update(namespace).update(name).digest();
+  h[6] = h[6] & 15 | 80;
+  h[8] = h[8] & 63 | 128;
+  const x = h.subarray(0, 16).toString("hex");
+  return `${x.slice(0, 8)}-${x.slice(8, 12)}-${x.slice(12, 16)}-${x.slice(16, 20)}-${x.slice(20, 32)}`;
+}
+__name(uuidV5, "uuidV5");
+var NAMESPACE_DNS = Buffer.from("6ba7b8109dad11d180b400c04fd430c8", "hex");
+var LEAPSCORE_NAMESPACE = Buffer.from(uuidV5("leapscore.dev", NAMESPACE_DNS).replace(/-/g, ""), "hex");
+function cbomSerialNumber(scoreFingerprint) {
+  return `urn:uuid:${uuidV5(scoreFingerprint, LEAPSCORE_NAMESPACE)}`;
+}
+__name(cbomSerialNumber, "cbomSerialNumber");
+var slug = /* @__PURE__ */ __name((s) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, ""), "slug");
+function paramId(paramSet) {
+  return paramSet.replace(/^(?:ML-KEM|ML-DSA|SLH-DSA)-/, "");
+}
+__name(paramId, "paramId");
+function pqcLevel(paramSet) {
+  if (!paramSet) return void 0;
+  const levels = {
+    "ML-KEM-512": 1,
+    "ML-KEM-768": 3,
+    "ML-KEM-1024": 5,
+    "ML-DSA-44": 2,
+    "ML-DSA-65": 3,
+    "ML-DSA-87": 5
+  };
+  if (levels[paramSet] != null) return levels[paramSet];
+  const slh = /^SLH-DSA-\w+-(128|192|256)[sf]$/.exec(paramSet);
+  return slh ? { 128: 1, 192: 3, 256: 5 }[Number(slh[1])] : void 0;
+}
+__name(pqcLevel, "pqcLevel");
+function symmetricLevel(algorithm) {
+  return { "AES-128": 1, "AES-192": 3, "AES-256": 5, "SHA-384": 4 }[algorithm];
+}
+__name(symmetricLevel, "symmetricLevel");
+var PQC_SIG = /ML-DSA|SLH-DSA|LMS|XMSS|dilithium|sphincs|falcon|fn-dsa/i;
+var HYBRID2 = /^(X25519MLKEM768|SecP256r1MLKEM768|SecP384r1MLKEM1024|sntrup761x25519|X-Wing)$/;
+var HYBRID_CLASSICAL = { X25519MLKEM768: "X25519", SecP256r1MLKEM768: "ECDH", SecP384r1MLKEM1024: "ECDH", sntrup761x25519: "X25519", "X-Wing": "X25519" };
+function weakPrimitive(algorithm) {
+  if (/^(MD5|SHA-?1|SHA-?256)/i.test(algorithm)) return "hash";
+  if (/^RC4/i.test(algorithm)) return "stream-cipher";
+  if (/^(DES|3DES|TDES|AES|RC2|Blowfish)/i.test(algorithm)) return "block-cipher";
+  return "unknown";
+}
+__name(weakPrimitive, "weakPrimitive");
+function classify(f) {
+  if (f.kind === "inventory") {
+    const level = symmetricLevel(f.algorithm);
+    return { name: f.algorithm, primitive: INVENTORY_PRIMITIVE[f.algorithm] ?? "unknown", ...level != null ? { level } : {}, key: f.algorithm };
+  }
+  if (f.severity === "pqc") {
+    const ps = f.param_set ?? null;
+    const primitive = HYBRID2.test(f.algorithm) ? "combiner" : PQC_SIG.test(f.algorithm) ? "signature" : "kem";
+    const level = pqcLevel(ps);
+    return {
+      name: f.algorithm,
+      primitive,
+      ...ps && primitive !== "combiner" ? { paramSet: paramId(ps) } : {},
+      ...level != null ? { level } : {},
+      ...f.std_class ? { stdClass: f.std_class } : {},
+      key: `${f.algorithm}|${ps ?? ""}|${f.std_class ?? ""}`
+    };
+  }
+  if (f.severity === "quantum") {
+    const primitive = f.use === "sig" ? "signature" : f.use === "kex" ? "key-agree" : "unknown";
+    return { name: f.algorithm, primitive, ...f.key_bits ? { paramSet: String(f.key_bits) } : {}, level: 0, key: `${f.algorithm}|${f.key_bits ?? ""}|${f.use ?? "unclassified"}` };
+  }
+  if (f.algorithm === "P-256") return { name: "ECDSA/ECDH", primitive: "unknown", curve: "secp256r1", level: 0, ...f.weak ? { weak: f.weak } : {}, key: "P-256" };
+  return { name: f.algorithm, primitive: weakPrimitive(f.algorithm), ...f.key_bits ? { paramSet: String(f.key_bits) } : {}, ...f.weak ? { weak: f.weak } : {}, key: `${f.algorithm}|${f.key_bits ?? ""}|weak:${f.weak ?? ""}` };
+}
+__name(classify, "classify");
+function refFor(c, use) {
+  const parts = [slug(c.name), c.paramSet ? slug(c.paramSet) : c.curve ? slug(c.curve) : "", c.weak ? `weak-${slug(c.weak)}` : "", use === "sig" ? "sig" : use === "kex" ? "kex" : ""].filter(Boolean);
+  return `crypto/algorithm/${parts.join("-")}`;
+}
+__name(refFor, "refFor");
+var CBOM_PURL = {
+  js: /* @__PURE__ */ __name((n, v) => `pkg:npm/${n.startsWith("@") ? `%40${n.slice(1)}` : n}${v ? `@${v}` : ""}`, "js"),
+  py: /* @__PURE__ */ __name((n, v) => `pkg:pypi/${n}${v ? `@${v}` : ""}`, "py"),
+  java: /* @__PURE__ */ __name((n, v) => {
+    const [g2, a] = n.split(":");
+    return `pkg:maven/${g2}${a ? `/${a}` : ""}${v ? `@${v}` : ""}`;
+  }, "java"),
+  go: /* @__PURE__ */ __name((n, v) => `pkg:golang/${n}${v ? `@${v}` : ""}`, "go"),
+  csharp: /* @__PURE__ */ __name((n, v) => `pkg:nuget/${n}${v ? `@${v}` : ""}`, "csharp"),
+  ruby: /* @__PURE__ */ __name((n, v) => `pkg:gem/${n}${v ? `@${v}` : ""}`, "ruby"),
+  php: /* @__PURE__ */ __name((n, v) => `pkg:composer/${n}${v ? `@${v}` : ""}`, "php"),
+  rust: /* @__PURE__ */ __name((n, v) => `pkg:cargo/${n}${v ? `@${v}` : ""}`, "rust")
+};
+var byStr = /* @__PURE__ */ __name((a, b) => a < b ? -1 : a > b ? 1 : 0, "byStr");
+function buildCbom(input2) {
+  const { scan } = input2;
+  const assets = /* @__PURE__ */ new Map();
+  const upsert = /* @__PURE__ */ __name((c, use, f) => {
+    const ref = refFor(c, use);
+    let a = assets.get(ref);
+    if (!a) {
+      a = { ref, name: c.name, primitive: c.primitive, paramSet: c.paramSet, curve: c.curve, level: c.level, stdClass: c.stdClass, weak: c.weak, occ: /* @__PURE__ */ new Map() };
+      assets.set(ref, a);
+    }
+    a.occ.set(`${f.file}\0${f.line}`, { location: f.file, line: f.line, path_class: f.path_class });
+    return a;
+  }, "upsert");
+  const keyMaterial = [];
+  const protocols = /* @__PURE__ */ new Map();
+  for (const f of scan.findings) {
+    const c = classify(f);
+    const asset = upsert(c, f.kind === "inventory" ? void 0 : f.use, f);
+    if (f.kind === "key-material") {
+      if (f.algorithm === "opaque") {
+        keyMaterial.push({ ref: `crypto/key/${slug(f.file)}-${f.line}`, block: f.rule.replace(/^key-material-/, ""), algorithmRef: "", occ: { location: f.file, line: f.line, path_class: f.path_class } });
+      } else if (!/short-rsa|p256|dsa$/.test(f.rule)) {
+        keyMaterial.push({ ref: `crypto/key/${slug(f.file)}-${f.line}`, block: f.rule.replace(/^key-material-/, ""), algorithmRef: asset.ref, ...f.key_bits ? { size: f.key_bits } : {}, occ: { location: f.file, line: f.line, path_class: f.path_class } });
+      }
+      continue;
+    }
+    if (f.kind === "tls-config" || f.kind === "ssh-config" || f.kind === "pqc-use" && (f.ecosystem === "tls-config" || f.ecosystem === "ssh-config")) {
+      const type = f.ecosystem === "ssh-config" ? "ssh" : "tls";
+      const key = `${type}|${f.file}`;
+      const p = protocols.get(key) ?? { type, file: f.file, line: f.line, refs: /* @__PURE__ */ new Set(), path_class: f.path_class };
+      p.line = Math.min(p.line, f.line);
+      p.refs.add(asset.ref);
+      const classical = HYBRID_CLASSICAL[f.algorithm];
+      if (classical && f.severity === "pqc") {
+        const half = upsert({ name: classical, primitive: "key-agree", level: 0, key: classical }, "kex", f);
+        p.refs.add(half.ref);
+      }
+      protocols.set(key, p);
+    }
+  }
+  const occurrences = /* @__PURE__ */ __name((a) => [...a.occ.values()].sort((x, y) => byStr(x.location, y.location) || x.line - y.line).map((o) => ({ location: o.location, line: o.line, additionalContext: `leapscore:path_class=${o.path_class}` })), "occurrences");
+  const components = [];
+  for (const a of [...assets.values()].sort((x, y) => byStr(x.ref, y.ref))) {
+    const algorithmProperties = { primitive: a.primitive };
+    if (a.paramSet) algorithmProperties.parameterSetIdentifier = a.paramSet;
+    if (a.curve) algorithmProperties.curve = a.curve;
+    if (a.level != null) algorithmProperties.nistQuantumSecurityLevel = a.level;
+    const props = [];
+    if (a.stdClass) props.push({ name: "leapscore:std_class", value: a.stdClass });
+    if (a.weak) props.push({ name: "leapscore:weakness", value: a.weak });
+    components.push({
+      type: "cryptographic-asset",
+      "bom-ref": a.ref,
+      name: a.name,
+      cryptoProperties: { assetType: "algorithm", algorithmProperties },
+      ...a.occ.size ? { evidence: { occurrences: occurrences(a) } } : {},
+      ...props.length ? { properties: props } : {}
+    });
+  }
+  for (const k of keyMaterial.sort((x, y) => byStr(x.ref, y.ref))) {
+    const isCert = k.block === "certificate";
+    const base = { type: "cryptographic-asset", "bom-ref": k.ref, evidence: { occurrences: [{ location: k.occ.location, line: k.occ.line, additionalContext: `leapscore:path_class=${k.occ.path_class}` }] } };
+    if (isCert) {
+      components.push({ ...base, name: "certificate", cryptoProperties: { assetType: "certificate", certificateProperties: { ...k.algorithmRef ? { signatureAlgorithmRef: k.algorithmRef } : {}, certificateFormat: "X.509" } } });
+    } else {
+      const type = k.block === "private-key" ? "private-key" : k.block === "keystore" ? "other" : "public-key";
+      components.push({ ...base, name: k.block, cryptoProperties: { assetType: "related-crypto-material", relatedCryptoMaterialProperties: { type, ...k.size ? { size: k.size } : {}, ...k.algorithmRef ? { algorithmRef: k.algorithmRef } : {} } } });
+    }
+  }
+  for (const p of [...protocols.values()].sort((x, y) => byStr(`${x.type}|${x.file}`, `${y.type}|${y.file}`))) {
+    components.push({
+      type: "cryptographic-asset",
+      "bom-ref": `crypto/protocol/${p.type}/${slug(p.file)}`,
+      name: p.type.toUpperCase(),
+      cryptoProperties: { assetType: "protocol", protocolProperties: { type: p.type, cryptoRefArray: [...p.refs].sort(byStr) } },
+      evidence: { occurrences: [{ location: p.file, line: p.line, additionalContext: `leapscore:path_class=${p.path_class}` }] }
+    });
+  }
+  const libs = input2.libraries.map((l) => {
+    const purl = l.kind === "library" ? CBOM_PURL[l.ecosystem]?.(l.package, l.version) : void 0;
+    return {
+      type: l.kind === "library" ? "library" : "platform",
+      "bom-ref": `lib/${slug(l.ecosystem)}/${slug(l.package)}${l.version ? `@${l.version}` : ""}`,
+      name: l.package,
+      ...l.version ? { version: l.version } : {},
+      ...purl ? { purl } : {},
+      properties: [
+        { name: "leapscore:ecosystem", value: l.ecosystem },
+        { name: "leapscore:pqc_path", value: l.pqc_path },
+        ...l.pqc_min_version ? [{ name: "leapscore:pqc_min_version", value: l.pqc_min_version }] : []
+      ]
+    };
+  }).sort((x, y) => byStr(String(x["bom-ref"]), String(y["bom-ref"])));
+  components.push(...libs);
+  const covered = scan.languages_detected.filter((l) => !input2.uncoveredEcosystems.includes(l));
+  const properties = [
+    { name: "leapscore:rule_pack_version", value: RULE_PACK_VERSION },
+    { name: "leapscore:ecosystems_covered", value: covered.join(",") },
+    { name: "leapscore:ecosystems_uncovered", value: input2.uncoveredEcosystems.join(",") },
+    { name: "leapscore:not_examined", value: NOT_EXAMINED.join("; ") },
+    { name: "leapscore:files_scanned", value: `${scan.files_scanned}/${scan.files_total}` },
+    { name: "leapscore:truncated", value: String(scan.truncated) },
+    ...input2.snapshotVersion ? [{ name: "leapscore:pqc_snapshot_version", value: input2.snapshotVersion }] : [],
+    {
+      name: "leapscore:inventory_note",
+      value: scan.truncated ? "Lower bound: a read budget ended before every candidate file was read. This is not a complete inventory." : "Static analysis only: an empty or partial inventory is not evidence that no cryptography is used."
+    }
+  ];
+  return {
+    $schema: "http://cyclonedx.org/schema/bom-1.6.schema.json",
+    bomFormat: "CycloneDX",
+    specVersion: "1.6",
+    serialNumber: cbomSerialNumber(input2.scoreFingerprint),
+    version: 1,
+    metadata: {
+      timestamp: input2.scannedAt,
+      tools: { components: [{ type: "application", name: "leapscore-scan", version: input2.engineVersion }] },
+      component: { type: "application", "bom-ref": "subject", name: input2.subject },
+      properties
+    },
+    components
+  };
+}
+__name(buildCbom, "buildCbom");
+function renderCbom(input2) {
+  return `${JSON.stringify(buildCbom(input2), null, 2)}
+`;
+}
+__name(renderCbom, "renderCbom");
+function cbomInputFrom(scan, facts, envelope) {
+  const find = /* @__PURE__ */ __name((id) => facts.find((f) => f.detectorId === id)?.facts ?? {}, "find");
+  const sec13 = find("SEC-13").sec13 ?? {};
+  const sec12 = find("SEC-12").sec12 ?? {};
+  const snap = envelope.report.snapshot;
+  return {
+    scan,
+    libraries: sec13.libraries ?? [],
+    uncoveredEcosystems: sec12.ecosystems_uncovered ?? [],
+    scoreFingerprint: String(envelope.meta.score_fingerprint ?? ""),
+    scannedAt: String(snap.scanned_at ?? ""),
+    engineVersion: String(envelope.meta.engine_version ?? snap.engine_version ?? ""),
+    ...sec13.snapshot_version ? { snapshotVersion: sec13.snapshot_version } : {},
+    subject: String(envelope.meta.repo ?? snap.repo ?? "unknown")
+  };
+}
+__name(cbomInputFrom, "cbomInputFrom");
+
 // ../../src/scan/badge.ts
 var BADGE_HEIGHT = 20;
 var BADGE_RADIUS = 3;
@@ -13850,8 +14140,8 @@ function runReference(env) {
 __name(runReference, "runReference");
 function subjectOf(env) {
   const meta = metaOf(env);
-  const slug = meta.repoSlug ?? (meta.repo ? String(meta.repo).toLowerCase().replace("/", "__") : void 0);
-  return slug && String(slug).trim() ? String(slug) : void 0;
+  const slug2 = meta.repoSlug ?? (meta.repo ? String(meta.repo).toLowerCase().replace("/", "__") : void 0);
+  return slug2 && String(slug2).trim() ? String(slug2) : void 0;
 }
 __name(subjectOf, "subjectOf");
 function producerOf(row) {
@@ -14279,7 +14569,7 @@ function ratchetOutcome(delta, tolerance) {
 __name(ratchetOutcome, "ratchetOutcome");
 
 // ../../bin/scan.ts
-var USAGE = `leapscore-scan [scan] [<path> | --repo <owner/repo>] --out <dir> [--strict] [--fail-under <0-100> | --fail-under-band <critical|high|moderate|low>] [--baseline <report.json> [--ratchet[=<tolerance-pp>]]] [--badge <path>] [--pqc-badge <path>] [--sha <sha>] [--engine-ref <sha>] [--score-policy frozen|legacy] [--pqc-profile nist|cnsa2] [--pqc-min-verdict <verdict> [--pqc-strict]] [--limits relaxed|bounded] [--limit <name>=<value>]...
+var USAGE = `leapscore-scan [scan] [<path> | --repo <owner/repo>] --out <dir> [--strict] [--fail-under <0-100> | --fail-under-band <critical|high|moderate|low>] [--baseline <report.json> [--ratchet[=<tolerance-pp>]]] [--badge <path>] [--pqc-badge <path>] [--cbom <path>] [--sha <sha>] [--engine-ref <sha>] [--score-policy frozen|legacy] [--pqc-profile nist|cnsa2] [--pqc-min-verdict <verdict> [--pqc-strict]] [--limits relaxed|bounded] [--limit <name>=<value>]...
 
   scan <path>             Local directory scan (default entry): no clone, no GH-API, 28 local detectors
   --repo <owner/repo>     Remote scan subject as owner/repo (no https:// prefix, no .git suffix)
@@ -14303,6 +14593,9 @@ var USAGE = `leapscore-scan [scan] [<path> | --repo <owner/repo>] --out <dir> [-
   --pqc-badge <path>      Write a self-contained PQC readiness badge SVG at <path> plus its embed snippet
                           (<name>.snippet.md). Derived from report.pqc only. A refusal (no PQC block, sample) is
                           reported on stderr and does not change the exit code.
+  --cbom <path>           Write a CycloneDX 1.6 cryptographic bill of materials (JSON) at <path>: every algorithm, key
+                          material, protocol and crypto library the crypto walk saw, with file and line. Derived from
+                          the scan only: no change to the report or score fingerprint. Written even when a gate trips.
   --engine-ref <sha>      Pinned engine ref for meta.engineSha7 identity (else LEAPSCORE_SHA/git/unknown)
   --score-policy <p>      Headline policy: frozen (default; unknowns disclosed as unscored) or legacy (renormalized reference as headline, one-release escape hatch)
   --pqc-profile <p>       PQC readiness standard: nist (default; NIST IR 8547) or cnsa2 (CNSA 2.0). Changes only the PQC
@@ -14359,6 +14652,7 @@ function parseArgs(argv) {
     } else if (a.startsWith("--ratchet=")) out.ratchet = a.slice("--ratchet=".length);
     else if (a === "--badge") out.badge = argv[++i] ?? "";
     else if (a === "--pqc-badge") out.pqcBadge = argv[++i] ?? "";
+    else if (a === "--cbom") out.cbom = argv[++i] ?? "";
     else if (a === "--score-policy") out.scorePolicy = argv[++i];
     else if (a === "--pqc-profile") out.pqcProfile = argv[++i] ?? "";
     else if (a === "--pqc-min-verdict") out.pqcMinVerdict = argv[++i] ?? "";
@@ -14379,6 +14673,7 @@ function parseArgs(argv) {
     else if (a.startsWith("--baseline=")) out.baseline = a.slice("--baseline=".length);
     else if (a.startsWith("--badge=")) out.badge = a.slice("--badge=".length);
     else if (a.startsWith("--pqc-badge=")) out.pqcBadge = a.slice("--pqc-badge=".length);
+    else if (a.startsWith("--cbom=")) out.cbom = a.slice("--cbom=".length);
     else if (a.startsWith("--score-policy=")) out.scorePolicy = a.slice("--score-policy=".length);
     else if (a.startsWith("--pqc-profile=")) out.pqcProfile = a.slice("--pqc-profile=".length);
     else if (a.startsWith("--pqc-min-verdict=")) out.pqcMinVerdict = a.slice("--pqc-min-verdict=".length);
@@ -14669,6 +14964,7 @@ ${USAGE}`);
   }
   let badgePath;
   let pqcBadgePath;
+  let cbomPath;
   try {
     badgePath = parseBadgePath(args.badge);
     if (args.pqcBadge != null && args.pqcBadge.trim() === "") {
@@ -14676,6 +14972,11 @@ ${USAGE}`);
 ${USAGE}`);
     }
     pqcBadgePath = args.pqcBadge;
+    if (args.cbom != null && args.cbom.trim() === "") {
+      throw new Error(`missing value for --cbom <path>: expected an output path for the CycloneDX CBOM
+${USAGE}`);
+    }
+    cbomPath = args.cbom;
   } catch (e) {
     stderr(e instanceof Error ? e.message : String(e));
     return EXIT_USAGE;
@@ -14716,11 +15017,11 @@ ${USAGE}`);
   const startMs = Date.now();
   const trace = [];
   if (useLocal) {
-    return await runLocalMain(args.path, { env, stdout, stderr, outDir, startMs, trace, failUnder, failUnderBand, scorePolicy, pqcProfile, pqcMinVerdict, pqcStrict: !!args.pqcStrict, limits, strict: !!args.strict, engineRef: args.engineRef, baseline, ratchet, badge: badgePath, pqcBadge: pqcBadgePath });
+    return await runLocalMain(args.path, { env, stdout, stderr, outDir, startMs, trace, failUnder, failUnderBand, scorePolicy, pqcProfile, pqcMinVerdict, pqcStrict: !!args.pqcStrict, limits, strict: !!args.strict, engineRef: args.engineRef, baseline, ratchet, badge: badgePath, pqcBadge: pqcBadgePath, cbom: cbomPath });
   }
   const repo = validateRepoSafe(args.repo, stderr);
   if (!repo) return EXIT_USAGE;
-  return await runRemoteMain(repo, { env, stdout, stderr, outDir, startMs, trace, failUnder, failUnderBand, scorePolicy, pqcProfile, pqcMinVerdict, pqcStrict: !!args.pqcStrict, limits, engineRef: args.engineRef, baseline, ratchet, badge: badgePath, pqcBadge: pqcBadgePath });
+  return await runRemoteMain(repo, { env, stdout, stderr, outDir, startMs, trace, failUnder, failUnderBand, scorePolicy, pqcProfile, pqcMinVerdict, pqcStrict: !!args.pqcStrict, limits, engineRef: args.engineRef, baseline, ratchet, badge: badgePath, pqcBadge: pqcBadgePath, cbom: cbomPath });
 }
 __name(main, "main");
 function validateRepoSafe(raw, stderr) {
@@ -14750,6 +15051,7 @@ async function runLocalMain(targetPath, o) {
   let snapshot = null;
   let identity;
   let scanId;
+  let cryptoScan;
   try {
     const gen = runLocalScan(absPath, { strict: o.strict, limits: o.limits });
     for await (const evt of gen) {
@@ -14782,6 +15084,7 @@ async function runLocalMain(targetPath, o) {
         snapshot = evt.snapshot;
         identity = evt.identity;
         scanId = evt.id;
+        cryptoScan = evt.cryptoScan;
         break;
       }
     }
@@ -14818,6 +15121,8 @@ async function runLocalMain(targetPath, o) {
     pqcProfile: o.pqcProfile,
     limits: o.limits
   });
+  o.cryptoScan = cryptoScan;
+  o.facts = sorted;
   return await writeReportsAndExit(sealed, o);
 }
 __name(runLocalMain, "runLocalMain");
@@ -14830,6 +15135,7 @@ async function runRemoteMain(repo, o) {
   let snapshot = null;
   let identity;
   let scanId;
+  let cryptoScan;
   try {
     const gen = runUnifiedScan(repoUrl, { ...token ? { token } : {}, limits: o.limits });
     for await (const evt of gen) {
@@ -14862,6 +15168,7 @@ async function runRemoteMain(repo, o) {
         snapshot = evt.snapshot ?? null;
         identity = evt.identity;
         scanId = evt.id;
+        cryptoScan = evt.cryptoScan;
         break;
       }
     }
@@ -14895,6 +15202,8 @@ async function runRemoteMain(repo, o) {
     pqcProfile: o.pqcProfile,
     limits: o.limits
   });
+  o.cryptoScan = cryptoScan;
+  o.facts = sorted;
   return await writeReportsAndExit(sealed, o);
 }
 __name(runRemoteMain, "runRemoteMain");
@@ -14946,6 +15255,14 @@ async function writeReportsAndExit(sealed, o) {
   if (o.pqcBadge) {
     const pqcBadge = await writePqcBadgeArtifacts(envelope, o.pqcBadge);
     if (!pqcBadge.ok) o.stderr(`refused (pqc badge): ${pqcBadge.detail}`);
+  }
+  if (o.cbom) {
+    if (!o.cryptoScan) {
+      o.stderr("refused (cbom): no crypto scan ran for this run (SEC-11, SEC-12 and SEC-13 were not part of it), so there is no inventory to write");
+    } else {
+      await mkdir(dirname(resolve2(o.cbom)), { recursive: true });
+      await writeFile(o.cbom, renderCbom(cbomInputFrom(o.cryptoScan, o.facts ?? [], envelope)), "utf8");
+    }
   }
   const threshold = o.failUnder;
   const bandName = o.failUnderBand;

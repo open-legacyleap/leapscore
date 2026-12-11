@@ -23,7 +23,7 @@ import { classifyPath, readPriority, DISCOUNTED, type PathClass } from './pathcl
 import { readKeyMaterial, KEY_MATERIAL_EXT, KEYSTORE_EXT } from './der';
 import {
   RULE_PACK_VERSION, CRYPTO_RULES, familyOf, isCommentLine, rulesFor, HYBRID_GROUP, HYBRID_CODE, HYBRID_KEX_COMPONENTS, HYBRID_LINE_EXEMPT, pqcAlg, SECURITY_CONTEXT, NON_SECURITY_CONTEXT, RSA_NEAR,
-  tlsGroupAlgorithms, tlsCipherKex, sshAlgorithms, CONFIG_SELECTED, CBOM_FILE, CBOM_CONTENT,
+  tlsGroupAlgorithms, tlsCipherKex, sshAlgorithms, CONFIG_SELECTED, CBOM_FILE, CBOM_CONTENT, INVENTORY_RULES, isLeapscoreCbom,
   classifyPqc, pqcParamSet, ruleUse, sshUse, type StdClass, type AlgUse,
   type CryptoRule, type FileFamily, type Severity, type SourceKind, type WeakKind,
 } from './rules';
@@ -61,6 +61,8 @@ export type CryptoScan = {
   /** Files where an algorithm identifier is read from configuration / env. */
   config_selected_files: Array<{ file: string; path_class: PathClass }>;
   cbom_path: string | null;
+  /** CBOMs produced by leapscore-scan itself: never counted as a CBOM present (add-cbom-export D7). */
+  cbom_excluded: string[];
   /** Source languages present outside vendored paths (SEC-12 coverage). */
   languages_detected: string[];
   /** Ecosystems that carry a call site (SEC-13 runtime resolution). */
@@ -146,6 +148,7 @@ async function runWalk(ctx: ScanContext, readers: Reader[], signal?: AbortSignal
   const configSelected = new Map<string, { file: string; path_class: PathClass }>();
   let suppressed = 0;
   let cbomPath: string | null = null;
+  const cbomExcluded: string[] = [];
   let filesScanned = 0;
   let skippedLarge = 0;
   let truncated = false;
@@ -221,7 +224,8 @@ async function runWalk(ctx: ScanContext, readers: Reader[], signal?: AbortSignal
     const text = buf.subarray(0, MAX_TEXT_BYTES).toString('utf8');
 
     if (CBOM_FILE.test(path) && CBOM_CONTENT.test(text)) {
-      if (!cbomPath) cbomPath = path;
+      if (isLeapscoreCbom(text)) cbomExcluded.push(path);
+      else if (!cbomPath) cbomPath = path;
       continue;
     }
     const family = familyOf(path).family;
@@ -245,6 +249,7 @@ async function runWalk(ctx: ScanContext, readers: Reader[], signal?: AbortSignal
     call_site_files: [...callFiles.values()].sort((a, b) => a.file.localeCompare(b.file)),
     config_selected_files: [...configSelected.values()].sort((a, b) => a.file.localeCompare(b.file)),
     cbom_path: cbomPath,
+    cbom_excluded: cbomExcluded.sort(),
     languages_detected: [...languages].sort(),
     ecosystems_with_calls: [...ecosystemsWithCalls].sort(),
     files_scanned: filesScanned,
@@ -296,6 +301,11 @@ export function scanText(
       const tokens = new Map<string, string>();
       for (const m of line.matchAll(new RegExp(re.source, 'gi'))) { const a = pqcAlg(m[0]); if (!tokens.has(a)) tokens.set(a, m[0]); }
       for (const [algorithm, token] of tokens) push({ ...base, rule: 'hybrid-group-line', kind: 'pqc-use', severity: 'pqc', algorithm, token, std_class: classifyPqc(token), param_set: pqcParamSet(token) });
+    }
+    if (isSource) {
+      for (const inv of INVENTORY_RULES) {
+        if (inv.re.test(line)) push({ ...base, rule: inv.id, kind: 'inventory', severity: 'info', algorithm: inv.algorithm, ...(inv.key_bits ? { key_bits: inv.key_bits } : {}) });
+      }
     }
     for (const rule of rules) {
       if (hybridLine && HYBRID_LINE_EXEMPT.has(rule.id)) continue;
@@ -433,6 +443,13 @@ function importBoundRules(family: FileFamily, text: string): CryptoRule[] {
     }
   }
   return out;
+}
+
+/** The shared walk's result for this scan if one ran, else null (never starts a walk). The CBOM builder reads it
+ * after the detectors settle (add-cbom-export D1). */
+export function peekCryptoScan(ctx: Pick<ScanContext, 'cache'>): Promise<CryptoScan> | null {
+  const entry = ctx.cache.get(CACHE_KEY) as CacheEntry | undefined;
+  return entry?.promise ?? null;
 }
 
 /** Rule ids by kind — the documented pack (for disclosure). */

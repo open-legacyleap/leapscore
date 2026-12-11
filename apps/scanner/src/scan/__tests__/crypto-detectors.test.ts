@@ -136,7 +136,7 @@ describe('5.2 SEC-12 weak and legacy primitives', () => {
     const s12 = inner(f['SEC-12'], 'sec12');
     expect((s12.findings as Array<{ kind: string; severity: string }>)[0]).toMatchObject({ kind: 'broken-hash', severity: 'red' });
     expect(measurement(f['SEC-12'])).toMatchObject({ status: 'estimated', confidence: 'low' });
-    expect(pointers(f['SEC-12']).some((p) => /crypto-rules v1\.2/.test(p.detail ?? ''))).toBe(true);
+    expect(pointers(f['SEC-12']).some((p) => /crypto-rules v1\.3/.test(p.detail ?? ''))).toBe(true);
     const row = rowsFor([f['SEC-12']]).get('SEC-12')!;
     expect(row.status).toBe('estimated');
     expect(row.score).toBe(0);
@@ -386,10 +386,10 @@ describe('4.1 SEC-13 absence earns no top grade (D11)', () => {
 });
 
 describe('8.1 rule-pack version in every crypto basis', () => {
-  it('SEC-11, SEC-12 and SEC-13 bases print the rule-pack version v1.2', async () => {
+  it('SEC-11, SEC-12 and SEC-13 bases print the rule-pack version v1.3', async () => {
     const f = await run({ 'src/app.py': 'print(1)\n' });
     for (const id of ['SEC-11', 'SEC-12', 'SEC-13']) {
-      expect(pointers(f[id]).some((p) => /crypto-rules v1\.2/.test(p.detail ?? '')), id).toBe(true);
+      expect(pointers(f[id]).some((p) => /crypto-rules v1\.3/.test(p.detail ?? '')), id).toBe(true);
     }
   });
 });
