@@ -3,6 +3,7 @@ import { scoreMvp } from './scorer/mvp';
 import { computeScoreFingerprint, FINGERPRINT_VERSION } from './fingerprint';
 import { ENGINE_VERSION } from '../../identity';
 import { bandPathRegistryFromRubric, deriveNextBandPath } from './bandpath';
+import { derivePqc } from './pqc';
 import type { FactRecord } from '../facts';
 import rubricData from './rubric.json' with { type: 'json' };
 // Single producer-owned contract: runId grammar, envelope, provenance.
@@ -25,6 +26,7 @@ import {
   ALLOWED_NETWORK_HOSTS,
   NETWORK_NEVER_SEND_RULE,
   type NextBandPath,
+  type PqcProfile,
   type Report as ContractReport,
   type EnvelopeMeta as ContractMeta,
   type TraceEntry as ContractTrace,
@@ -192,6 +194,9 @@ export type SealInput = {
   scorePolicy?: 'frozen' | 'legacy';
   /** Effective coverage limits (scan-limits). Absent means plain `bounded`. */
   limits?: ScanLimits;
+  /** PQC readiness profile (pqc-readiness). Default `nist`. Never joins the fingerprint: the block is derived
+   * from fingerprinted facts, so selecting a profile changes only `report.pqc`. */
+  pqcProfile?: PqcProfile;
 };
 
 export type SealOutput = {
@@ -261,6 +266,10 @@ export function sealScan(input: SealInput): SealOutput {
     registry: bandPathRegistryFromRubric(rubricData),
   });
 
+  // PQC readiness (pqc-readiness): derived once, here, from the fact records and the sealed row grades. A view
+  // over already-sealed inputs: it never feeds the headline, a gate, a row or the fingerprint.
+  const pqc = derivePqc({ facts: input.facts as never, rows: mvp.rows as never, profile: input.pqcProfile });
+
   const report = {
     id: input.scanId ?? `ls_${Date.now().toString(36)}`,
     snapshot: {
@@ -307,6 +316,8 @@ export function sealScan(input: SealInput): SealOutput {
     // Target identity (report-identity): presentation-only, excluded from the
     // fingerprint, present only when the identity pass actually ran.
     ...(input.identity ? { identity: input.identity } : {}),
+    // PQC readiness: derived and excluded from the fingerprint (pqc-readiness D6).
+    pqc,
     report_schema: '1',
   } as unknown as SealOutput['report'];
 

@@ -370,6 +370,196 @@ export function identityStatusLabel(item: IdentityItem): string {
   return "not measured";
 }
 
+// ── PQC readiness (add-pqc-readiness-score) ────────────────────────────────────────────
+// A derived-and-excluded block (like `identity` / `next_band_path`): sealed once at seal time from the
+// fingerprinted SEC-11/12/13 facts, never scored into the headline, never fingerprinted. The ranks mirror
+// `docs/rubric/model/config.md` §6, which stays canonical (the scanner test suite asserts the two agree).
+
+/** Standards profiles a PQC block can be graded under; `nist` is the default. */
+export const PQC_PROFILES = ["nist", "cnsa2"] as const;
+export type PqcProfile = (typeof PQC_PROFILES)[number];
+export const DEFAULT_PQC_PROFILE: PqcProfile = "nist";
+
+/** Ranked verdicts, best first, with their gate ranks. */
+export const PQC_VERDICT_RANK = {
+  "quantum-safe": 3,
+  "in-transition": 2,
+  "migration-owed": 1,
+  "not-started": 0,
+} as const;
+export type PqcRankedVerdict = keyof typeof PQC_VERDICT_RANK;
+/** Verdicts that carry no rank: no gate threshold can be compared against them. */
+export const PQC_UNRANKED_VERDICTS = ["no-crypto-in-source", "insufficient-data"] as const;
+export type PqcUnrankedVerdict = (typeof PQC_UNRANKED_VERDICTS)[number];
+export type PqcVerdict = PqcRankedVerdict | PqcUnrankedVerdict;
+
+export function isPqcRankedVerdict(v: string): v is PqcRankedVerdict {
+  return Object.prototype.hasOwnProperty.call(PQC_VERDICT_RANK, v);
+}
+export function isPqcVerdict(v: string): v is PqcVerdict {
+  return isPqcRankedVerdict(v) || (PQC_UNRANKED_VERDICTS as readonly string[]).includes(v);
+}
+
+export interface PqcUseCounts {
+  kex: number;
+  sig: number;
+  unclassified: number;
+}
+
+/** One algorithm in the inventory, with its status under the profile. */
+export interface PqcInventoryEntry {
+  algorithm: string;
+  family: "classical" | "pqc" | "symmetric";
+  /** PQC entries only: the rule pack's standardization class. */
+  std_class: "fips" | "non-standard" | null;
+  /** PQC entries only: the named parameter set, or null when none is visible. */
+  param_set: string | null;
+  /** PQC entries only: whether the use is standard *under the selected profile*. */
+  standard: boolean | null;
+  /** Counted uses (core + non-core paths) by use. */
+  uses: PqcUseCounts;
+  core: number;
+  counted: number;
+  discounted: number;
+  status: string;
+  reference: string;
+}
+
+/** The size of the migration as counts. Never scored. */
+export interface PqcEffort {
+  classical_core: PqcUseCounts & { total: number };
+  classical_counted: number;
+  call_site_files: number;
+  call_site_files_core: number;
+  libraries: { ready: number; upgrade_required: number; none: number; unknown: number };
+  non_standard_pqc_uses: number;
+  wrapper_modules: number;
+  config_selected_algorithms: boolean;
+  cbom_present: boolean;
+}
+
+export interface PqcReadiness {
+  profile: PqcProfile;
+  /** The document version the profile encodes, e.g. `NIST IR 8547 (2026-10)`. */
+  profile_source: string;
+  /** 0–100, or null when the verdict is unranked and no number is stated. */
+  score: number | null;
+  /** The score before the exposure cap; equals `score` when the cap does not bind. */
+  uncapped_score: number | null;
+  capped: boolean;
+  cap_reason: string | null;
+  verdict: PqcVerdict;
+  /** A grade is absent when its input row could not be graded (verdict `insufficient-data`). */
+  grades: { exposure?: RowScore; agility?: RowScore; strength?: RowScore };
+  confidence: "low" | "medium";
+  /** True when any input row was graded over a truncated walk: counts are a lower bound. */
+  scope_limited: boolean;
+  inventory: PqcInventoryEntry[];
+  effort: PqcEffort;
+  not_examined: string[];
+  uncovered_ecosystems: string[];
+  /** Plain-language notes the surfaces render verbatim (e.g. parameter set could not be confirmed). */
+  notes: string[];
+}
+
+/** Short profile name for one-line surfaces (`NIST`, `CNSA 2.0`). */
+export function pqcProfileLabel(profile: string): string {
+  return profile === "nist" ? "NIST" : profile === "cnsa2" ? "CNSA 2.0" : profile.toUpperCase();
+}
+
+/** `PQC: not-started (17/100, NIST)` / `PQC: no-crypto-in-source (unscored, NIST)` — read from the sealed block only,
+ * so stdout, the Action summary and every report surface compose the same sentence. */
+export function pqcSummaryLine(pqc: Pick<PqcReadiness, "verdict" | "score" | "profile">): string {
+  const num = pqc.score == null ? "unscored" : `${pqc.score}/100`;
+  return `PQC: ${pqc.verdict} (${num}, ${pqcProfileLabel(pqc.profile)})`;
+}
+
+/** Whether a sealed verdict trips a requested minimum: below it by rank, or unranked under strict mode. */
+export function pqcGateTripped(verdict: string, minVerdict: string | undefined, strict = false): boolean {
+  if (!minVerdict || !isPqcRankedVerdict(minVerdict)) return false;
+  if (isPqcRankedVerdict(verdict)) return PQC_VERDICT_RANK[verdict] < PQC_VERDICT_RANK[minVerdict];
+  return strict;
+}
+
+/** The PQC section as plain-language text, composed once from the sealed block so the CLI's Markdown and HTML and the
+ * site's report view cannot word it differently (the `bandPathBlock` pattern). Pure: nothing here reads rows or facts. */
+export interface PqcView {
+  heading: string;
+  /** `in-transition · 67/100` or `no-crypto-in-source · unscored`. */
+  headline: string;
+  verdict: PqcVerdict;
+  score: number | null;
+  profile: string;
+  /** Per-grade line, e.g. `exposure 1/3 · agility 3/3`; empty when no grade could be computed. */
+  grades: string;
+  cap: string | null;
+  confidence: string;
+  scope: string | null;
+  statement: string | null;
+  inventory: Array<{ algorithm: string; detail: string; status: string; reference: string; kex: number; sig: number; unclassified: number; discounted: number }>;
+  effort: string[];
+  notExamined: string | null;
+  uncovered: string | null;
+  notes: string[];
+}
+
+export function pqcView(pqc: PqcReadiness): PqcView {
+  const atLeast = pqc.scope_limited ? "at least " : "";
+  const e = pqc.effort;
+  const effort: string[] = [];
+  if (e.classical_counted > 0 || e.classical_core.total > 0) {
+    effort.push(
+      `Classical-only uses on core paths: ${atLeast}${e.classical_core.total} (key exchange ${e.classical_core.kex}, signature ${e.classical_core.sig}, unclassified ${e.classical_core.unclassified}); ${atLeast}${e.classical_counted} across all counted paths.`,
+    );
+  }
+  if (e.call_site_files > 0) effort.push(`Files with direct crypto calls: ${atLeast}${e.call_site_files} (${atLeast}${e.call_site_files_core} on core paths).`);
+  const l = e.libraries;
+  const libTotal = l.ready + l.upgrade_required + l.none + l.unknown;
+  if (libTotal > 0) effort.push(`Crypto libraries by PQC path: ${l.ready} ready, ${l.upgrade_required} need an upgrade, ${l.none} have no PQC release, ${l.unknown} unknown.`);
+  if (e.non_standard_pqc_uses > 0) effort.push(`Non-standard PQC uses (drafts or unapproved schemes): ${e.non_standard_pqc_uses}.`);
+  effort.push(`Agility: ${e.wrapper_modules} wrapper module${e.wrapper_modules === 1 ? "" : "s"}; algorithms ${e.config_selected_algorithms ? "are" : "are not"} selected by configuration; a CBOM is ${e.cbom_present ? "present" : "absent"}.`);
+
+  const g = pqc.grades;
+  const grades = [g.exposure != null ? `exposure ${g.exposure}/3` : null, g.agility != null ? `agility ${g.agility}/3` : null, g.strength != null ? `strength ${g.strength}/3` : null]
+    .filter((x): x is string => x != null)
+    .join(" · ");
+  const cap = pqc.capped && pqc.score != null && pqc.uncapped_score != null
+    ? `Score capped at ${pqc.score} (it would be ${pqc.uncapped_score} otherwise): ${pqc.cap_reason ?? "exposure grade 0"}.`
+    : null;
+  const statement =
+    pqc.verdict === "no-crypto-in-source"
+      ? "No asymmetric or post-quantum cryptography was found in source, so no PQC score is stated. What runs in production, behind a CDN or HSM, or in compiled binaries was not examined."
+      : pqc.verdict === "insufficient-data"
+        ? "The PQC result could not be graded from this scan: a required crypto row was unknown or the rule pack covers none of the target's languages, so no score is stated."
+        : null;
+  return {
+    heading: "PQC readiness",
+    headline: `${pqc.verdict} · ${pqc.score == null ? "unscored" : `${pqc.score}/100`}`,
+    verdict: pqc.verdict,
+    score: pqc.score,
+    profile: pqc.profile_source,
+    grades,
+    cap,
+    confidence: `${pqc.confidence} confidence${pqc.confidence === "low" ? " (agility is estimated)" : ""}`,
+    scope: pqc.scope_limited ? "The crypto walk was cut short by a read budget, so counts are a lower bound." : null,
+    statement,
+    inventory: pqc.inventory.map((i) => ({
+      algorithm: i.algorithm,
+      detail: [i.family === "pqc" ? (i.std_class === "fips" ? "standard" : "non-standard") : null, i.param_set].filter(Boolean).join(", "),
+      status: i.status,
+      reference: i.reference,
+      kex: i.uses.kex,
+      sig: i.uses.sig,
+      unclassified: i.uses.unclassified,
+      discounted: i.discounted,
+    })),
+    effort,
+    notExamined: pqc.not_examined.length ? `Not examined: ${pqc.not_examined.join(", ")}.` : null,
+    uncovered: pqc.uncovered_ecosystems.length ? `No crypto rules for: ${pqc.uncovered_ecosystems.join(", ")}.` : null,
+    notes: pqc.notes,
+  };
+}
+
 export interface Report {
   report_schema: string;
   id: string;
@@ -425,6 +615,9 @@ export interface Report {
    * envelopes written before it existed stay valid; absent means "the identity
    * pass did not run", never "no identity to report". Never fingerprinted. */
   identity?: ReportIdentity;
+  /** PQC readiness (pqc-readiness): derived at seal time, never scored, never fingerprinted. Optional so
+   * envelopes written before it existed stay valid; absent means "not assessed", never a fabricated verdict. */
+  pqc?: PqcReadiness;
   /** Provenance of the sealed run (report-envelope): the producers that actually
    * ran and the vendored snapshot version ids that joined the fingerprint. */
   provenance?: {

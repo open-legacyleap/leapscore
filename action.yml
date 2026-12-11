@@ -45,6 +45,18 @@ inputs:
     description: "Path to write the score badge SVG (e.g. 'leapscore-report/badge.svg'); an empty value writes no badge. The embed snippet is written beside it as '<name>.snippet.md'."
     required: false
     default: ""
+  pqc_profile:
+    description: "PQC readiness standard: 'nist' (default; NIST IR 8547) or 'cnsa2' (CNSA 2.0). Changes only the PQC block; the headline, rows and score fingerprint are identical under either profile."
+    required: false
+    default: ""
+  pqc_min_verdict:
+    description: "Fail the step when the sealed PQC verdict ranks below this (quantum-safe|in-transition|migration-owed|not-started). An unranked verdict (no-crypto-in-source, insufficient-data) passes with a warning unless pqc_strict is true. Empty = no PQC gate."
+    required: false
+    default: ""
+  pqc_strict:
+    description: "'true' = an unranked PQC verdict also trips pqc_min_verdict. Requires pqc_min_verdict. Not the offline 'strict' input."
+    required: false
+    default: "false"
 
 outputs:
   exit-code:
@@ -53,6 +65,10 @@ outputs:
     description: "Sealed score (when a report was written)"
   tier:
     description: "Sealed band: Low, Moderate, High, or Critical"
+  pqc-verdict:
+    description: "Sealed PQC verdict: quantum-safe, in-transition, migration-owed, not-started, no-crypto-in-source, or insufficient-data"
+  pqc-score:
+    description: "Sealed PQC score 0-100 (unset when the verdict is unscored)"
   badge-path:
     description: "Path of the written badge SVG (when the badge input was set)"
 

@@ -323,7 +323,7 @@ describe('5.4 the delta summary is a second stdout line; the sealed line is unch
     try {
       const plain = await runCli(['scan', fixture, '--out', outA], { LEAPSCORE_SHA: 'fixedsha' });
       const baselined = await runCli(['scan', fixture, '--out', outB, '--baseline', join(outA, 'report.json')], { LEAPSCORE_SHA: 'fixedsha' });
-      expect(baselined.out).toHaveLength(2);
+      expect(baselined.out).toHaveLength(3);
       // The sealed line is the plain run's line, untouched by the comparison.
       expect(baselined.out[0]).toBe(plain.out[0]);
       const tier = readJson<StoredEnvelope>(join(outB, 'report.json')).report.headline.tier;

@@ -234,6 +234,186 @@
     "G7",
     "G8"
   ],
+  "pqc": {
+    "profiles": [
+      {
+        "id": "nist",
+        "source": "NIST IR 8547 (2026-10)",
+        "grades": [
+          "exposure",
+          "agility"
+        ],
+        "standard_rule": "FIPS 203, FIPS 204, FIPS 205 and SP 800-208 families, including hybrids with an ML-KEM input; drafts and unapproved schemes are non-standard"
+      },
+      {
+        "id": "cnsa2",
+        "source": "CNSA 2.0",
+        "grades": [
+          "exposure",
+          "agility",
+          "strength"
+        ],
+        "standard_rule": "as `nist`, and a Category 5 parameter set (ML-KEM-1024, ML-DSA-87, 256-bit LMS/XMSS) must be visible in source"
+      }
+    ],
+    "weights": {
+      "exposure": 1,
+      "agility": 1,
+      "strength": 1
+    },
+    "ranks": {
+      "quantum-safe": 3,
+      "in-transition": 2,
+      "migration-owed": 1,
+      "not-started": 0
+    },
+    "unranked": [
+      "no-crypto-in-source",
+      "insufficient-data"
+    ],
+    "status": {
+      "nist": {
+        "RSA": {
+          "status": "deprecated after 2030, disallowed after 2035",
+          "reference": "IR 8547 Tables 2, 4"
+        },
+        "ECDSA": {
+          "status": "deprecated after 2030, disallowed after 2035",
+          "reference": "IR 8547 Table 2"
+        },
+        "EC": {
+          "status": "deprecated after 2030, disallowed after 2035",
+          "reference": "IR 8547 Tables 2, 4"
+        },
+        "ECDH": {
+          "status": "deprecated after 2030, disallowed after 2035",
+          "reference": "IR 8547 Table 4"
+        },
+        "DH": {
+          "status": "deprecated after 2030, disallowed after 2035",
+          "reference": "IR 8547 Table 4"
+        },
+        "DSA": {
+          "status": "not approved for signature generation; quantum-vulnerable",
+          "reference": "FIPS 186-5"
+        },
+        "Ed25519": {
+          "status": "deprecated after 2030, disallowed after 2035",
+          "reference": "IR 8547 Table 2"
+        },
+        "Ed448": {
+          "status": "deprecated after 2030, disallowed after 2035",
+          "reference": "IR 8547 Table 2"
+        },
+        "X25519": {
+          "status": "deprecated after 2030, disallowed after 2035",
+          "reference": "IR 8547 Table 4"
+        },
+        "X448": {
+          "status": "deprecated after 2030, disallowed after 2035",
+          "reference": "IR 8547 Table 4"
+        },
+        "ML-KEM": {
+          "status": "approved (ML-KEM-768 is the stated default)",
+          "reference": "FIPS 203; IR 8547 Table 5"
+        },
+        "ML-DSA": {
+          "status": "approved",
+          "reference": "FIPS 204; IR 8547 Table 3"
+        },
+        "SLH-DSA": {
+          "status": "approved",
+          "reference": "FIPS 205; IR 8547 Table 3"
+        },
+        "LMS/XMSS": {
+          "status": "approved",
+          "reference": "SP 800-208; IR 8547 Table 3"
+        },
+        "hybrid": {
+          "status": "approved when one input is an approved scheme",
+          "reference": "IR 8547 §3.2.1, §4.1.2"
+        },
+        "non-standard": {
+          "status": "not a NIST-approved standard (draft or approval pending)",
+          "reference": "IR 8547 §2, §4.1.2"
+        }
+      },
+      "cnsa2": {
+        "RSA": {
+          "status": "not CNSA 2.0; replace with ML-KEM-1024 or ML-DSA-87",
+          "reference": "CNSA 2.0"
+        },
+        "ECDSA": {
+          "status": "not CNSA 2.0; replace with ML-DSA-87",
+          "reference": "CNSA 2.0"
+        },
+        "EC": {
+          "status": "not CNSA 2.0; replace with ML-KEM-1024 or ML-DSA-87",
+          "reference": "CNSA 2.0"
+        },
+        "ECDH": {
+          "status": "not CNSA 2.0; replace with ML-KEM-1024",
+          "reference": "CNSA 2.0"
+        },
+        "DH": {
+          "status": "not CNSA 2.0; replace with ML-KEM-1024",
+          "reference": "CNSA 2.0"
+        },
+        "DSA": {
+          "status": "not CNSA 2.0; replace with ML-DSA-87",
+          "reference": "CNSA 2.0"
+        },
+        "Ed25519": {
+          "status": "not CNSA 2.0; replace with ML-DSA-87",
+          "reference": "CNSA 2.0"
+        },
+        "Ed448": {
+          "status": "not CNSA 2.0; replace with ML-DSA-87",
+          "reference": "CNSA 2.0"
+        },
+        "X25519": {
+          "status": "not CNSA 2.0; replace with ML-KEM-1024",
+          "reference": "CNSA 2.0"
+        },
+        "X448": {
+          "status": "not CNSA 2.0; replace with ML-KEM-1024",
+          "reference": "CNSA 2.0"
+        },
+        "ML-KEM": {
+          "status": "approved at ML-KEM-1024 only",
+          "reference": "CNSA 2.0"
+        },
+        "ML-DSA": {
+          "status": "approved at ML-DSA-87 only",
+          "reference": "CNSA 2.0"
+        },
+        "SLH-DSA": {
+          "status": "not listed in CNSA 2.0",
+          "reference": "CNSA 2.0"
+        },
+        "LMS/XMSS": {
+          "status": "approved at the 256-bit variants",
+          "reference": "CNSA 2.0"
+        },
+        "hybrid": {
+          "status": "approved only with a Category 5 ML-KEM input",
+          "reference": "CNSA 2.0"
+        },
+        "non-standard": {
+          "status": "not a CNSA 2.0 algorithm",
+          "reference": "CNSA 2.0"
+        },
+        "AES-128": {
+          "status": "CNSA 2.0 requires AES-256",
+          "reference": "CNSA 2.0"
+        },
+        "SHA-256": {
+          "status": "CNSA 2.0 requires SHA-384 or SHA-512",
+          "reference": "CNSA 2.0"
+        }
+      }
+    }
+  },
   "indicators": [
     {
       "id": "ECOS-01",

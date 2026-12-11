@@ -70,6 +70,7 @@ The verify-effort tag is defined once in §1 and applies to this remediation pat
   "direct_call_files": 31,
   "direct_call_files_core": 12,
   "wrapper_modules": ["src/main/java/com/acme/crypto/CryptoService.java"],
+  "wrapper_modules_total": 1,
   "config_selected_algorithms": false,
   "cbom_present": false,
   "cbom_path": null,

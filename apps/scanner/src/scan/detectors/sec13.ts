@@ -142,6 +142,7 @@ export async function detectSec13(ctx: ScanContext, signal: AbortSignal): Promis
         direct_call_files_core: coreCalls.length,
         direct_call_sample: callFiles.slice(0, 20).map((f) => f.file),
         wrapper_modules: wrappers.slice(0, 20),
+        wrapper_modules_total: wrappers.length,
         config_selected_algorithms: configFiles.length > 0,
         config_selected_files: configFiles.slice(0, 10).map((f) => f.file),
         cbom_present: scan.cbom_path != null,

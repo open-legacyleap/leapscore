@@ -4,6 +4,12 @@ import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
   CONTRACT_VERSION,
+  PQC_PROFILES,
+  DEFAULT_PQC_PROFILE,
+  PQC_VERDICT_RANK,
+  PQC_UNRANKED_VERDICTS,
+  isPqcRankedVerdict,
+  isPqcVerdict,
   normalizeRepoForSlug,
   repoSlugFromUrl,
   normalizeTs,
@@ -723,5 +729,25 @@ describe("identity membership rule: no identity field is a graded metric", () =>
       .map((name) => name.toLowerCase())
       .filter((name) => FORBIDDEN.some((bad) => name.includes(bad)));
     expect(offenders).toEqual(["transitive_deps"]);
+  });
+});
+
+describe("PQC vocabulary (pqc-readiness)", () => {
+  it("exports the profile and verdict vocabulary once", () => {
+    expect([...PQC_PROFILES]).toEqual(["nist", "cnsa2"]);
+    expect(DEFAULT_PQC_PROFILE).toBe("nist");
+    expect(PQC_VERDICT_RANK).toEqual({ "quantum-safe": 3, "in-transition": 2, "migration-owed": 1, "not-started": 0 });
+    expect([...PQC_UNRANKED_VERDICTS]).toEqual(["no-crypto-in-source", "insufficient-data"]);
+  });
+  it("ranks only the four ranked verdicts", () => {
+    for (const v of Object.keys(PQC_VERDICT_RANK)) expect(isPqcRankedVerdict(v)).toBe(true);
+    for (const v of PQC_UNRANKED_VERDICTS) {
+      expect(isPqcRankedVerdict(v)).toBe(false);
+      expect(isPqcVerdict(v)).toBe(true);
+    }
+    expect(isPqcVerdict("quantum-ready")).toBe(false);
+  });
+  it("the exposure cap resolves from the public band vocabulary", () => {
+    expect(BAND_FLOORS.high - 1).toBe(26);
   });
 });

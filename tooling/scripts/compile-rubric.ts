@@ -465,6 +465,65 @@ function readTierRows(configText: string): TierRow[] {
   return rows;
 }
 
+/** `model/config.md` §6 "PQC readiness", parsed into the compiled payload. */
+export type PqcConfig = {
+  profiles: Array<{ id: string; source: string; grades: string[]; standard_rule: string }>;
+  weights: Record<string, number>;
+  ranks: Record<string, number>;
+  unranked: string[];
+  status: Record<string, Record<string, { status: string; reference: string }>>;
+};
+
+function pqcBlock(configText: string, heading: string): string {
+  const start = configText.indexOf(heading);
+  if (start === -1) throw new Error(`docs/rubric/model/config.md: missing "${heading}" — PQC readiness has no canonical home`);
+  const rest = configText.slice(start + heading.length);
+  const next = rest.search(/\n#{2,3} /);
+  return next === -1 ? rest : rest.slice(0, next);
+}
+
+function tableRows(block: string, cols: number): string[][] {
+  const rows: string[][] = [];
+  for (const line of block.split('\n')) {
+    if (!line.startsWith('|') || /^\|[\s:-]+\|/.test(line)) continue;
+    const cells = line.replace(/^\||\|\s*$/g, '').split('|').map((c) => c.trim());
+    if (cells.length !== cols) continue;
+    rows.push(cells);
+  }
+  return rows.slice(1); // drop the header row
+}
+
+/** Read the canonical PQC readiness configuration from `model/config.md` §6 and fail on any inconsistency. */
+export function readPqcConfig(configText: string): PqcConfig {
+  const section6 = configText.slice(configText.indexOf('## 6 — PQC readiness'));
+  if (!section6.startsWith('## 6 — PQC readiness')) throw new Error('docs/rubric/model/config.md: missing "## 6 — PQC readiness"');
+  const profiles = tableRows(pqcBlock(section6, '### Profiles'), 4).map(([id, source, grades, standard_rule]) => ({ id, source, grades: grades.split(',').map((g) => g.trim()).filter(Boolean), standard_rule }));
+  const weights: Record<string, number> = {};
+  for (const [grade, w] of tableRows(pqcBlock(section6, '### Grade weights and combination'), 2)) weights[grade] = Number(w);
+  const ranks: Record<string, number> = {};
+  const verdictBlock = pqcBlock(section6, '### Verdict ranks');
+  for (const [verdict, r] of tableRows(verdictBlock, 2)) ranks[verdict] = Number(r);
+  const unrankedLine = verdictBlock.match(/Unranked verdicts:\s*([^\n]+)/);
+  const unranked = unrankedLine ? [...unrankedLine[1].matchAll(/`([^`]+)`/g)].map((m) => m[1]) : [];
+  const status: PqcConfig['status'] = {};
+  for (const [profile, algorithm, st, reference] of tableRows(pqcBlock(section6, '### Algorithm status strings'), 4)) {
+    (status[profile] ??= {})[algorithm] = { status: st, reference };
+  }
+  const problems: string[] = [];
+  if (profiles.map((p) => p.id).join(',') !== 'nist,cnsa2') problems.push(`profiles [${profiles.map((p) => p.id).join(',')}] must be nist, cnsa2`);
+  for (const p of profiles) {
+    if (!p.source) problems.push(`profile ${p.id} names no source document`);
+    for (const g of p.grades) if (!Number.isFinite(weights[g]) || weights[g] <= 0) problems.push(`profile ${p.id} grade "${g}" has no positive weight`);
+    if (!status[p.id] || !Object.keys(status[p.id]).length) problems.push(`profile ${p.id} has no algorithm status rows`);
+  }
+  if (new Set(Object.values(ranks)).size !== Object.keys(ranks).length || Object.values(ranks).some((r) => !Number.isInteger(r))) problems.push('verdict ranks must be distinct integers');
+  if (Object.keys(ranks).join(',') !== 'quantum-safe,in-transition,migration-owed,not-started') problems.push('verdict ranks must list quantum-safe, in-transition, migration-owed, not-started in order');
+  if (unranked.join(',') !== 'no-crypto-in-source,insufficient-data') problems.push('unranked verdicts must be no-crypto-in-source, insufficient-data');
+  if (!/one below the High band floor/.test(section6)) problems.push('the exposure cap must be stated as one below the High band floor');
+  if (problems.length) throw new Error(`docs/rubric/model/config.md §6: ${problems.join('; ')}`);
+  return { profiles, weights, ranks, unranked, status };
+}
+
 function readConfig(): string {
   return readFileSync(CONFIG_FILE, 'utf-8');
 }
@@ -553,6 +612,7 @@ function buildPayload(indicators: Indicator[]) {
     applicability,
     tiers,
     gates,
+    pqc: readPqcConfig(readConfig()),
     indicators,
     categories: CATEGORIES.map((category) => ({ id: category.code, name: category.label, weight_base: (weights.base as Record<string, number>)[category.code] ?? 0, weight_fe: (weights.feActive as Record<string, number>)[category.code] ?? 0 })),
   };
@@ -799,6 +859,15 @@ function buildGeneratedTs(indicators: SiteEntry[], charters: Map<string, Charter
   }
   lines.push('};');
   lines.push('');
+  lines.push('');
+  lines.push('export type PqcConfig = {');
+  lines.push('  profiles: Array<{ id: string; source: string; grades: string[]; standard_rule: string }>;');
+  lines.push('  weights: Record<string, number>; ranks: Record<string, number>; unranked: string[];');
+  lines.push('  status: Record<string, Record<string, { status: string; reference: string }>>;');
+  lines.push('};');
+  lines.push('// Canonical source: docs/rubric/model/config.md §6.');
+  lines.push(`export const PQC_CONFIG: PqcConfig = ${JSON.stringify(readPqcConfig(readConfig()))};`);
+  lines.push('');
   lines.push('export function getIndicatorName(id: string): string {');
   lines.push('  const e = INDICATOR_REGISTRY[id];');
   lines.push('  if (!e) { console.warn(`Unknown indicator ${id}`); return `Unknown indicator (${id})`; }');
@@ -910,6 +979,14 @@ function scoreSheet(
     }
     lines.push('');
   }
+  const pqc = readPqcConfig(readConfig());
+  lines.push('## Part D — PQC readiness (derived block)', '');
+  lines.push('Derived from the sealed SEC-11/12/13 facts; never feeds the headline. Canonical in [`model/config.md`](../model/config.md) §6.', '');
+  lines.push('| Profile | Source | Grades |', '|---------|--------|--------|');
+  for (const p of pqc.profiles) lines.push(`| ${p.id} | ${cell(p.source)} | ${p.grades.join(', ')} (weights ${p.grades.map((g) => pqc.weights[g]).join(':')}) |`);
+  lines.push('', '| Verdict | Rank |', '|---------|------|');
+  for (const [verdict, rank] of Object.entries(pqc.ranks)) lines.push(`| ${verdict} | ${rank} |`);
+  lines.push('', `Unranked: ${pqc.unranked.map((u) => `\`${u}\``).join(', ')}.`, '');
   return lines.join('\n');
 }
 
@@ -1140,6 +1217,11 @@ function doCheck() {
     console.error('check:rubric-consistency failed — mismatches:');
     for (const mm of mismatches.slice(0, 20)) console.error('  - ' + mm);
     if (mismatches.length > 20) console.error(`  ... and ${mismatches.length - 20} more`);
+    process.exit(1);
+  }
+  // §6 PQC readiness: the compiled copy in rubric.json must equal a fresh parse of model/config.md.
+  if (JSON.stringify((actual as { pqc?: unknown }).pqc) !== JSON.stringify(expected.pqc)) {
+    console.error('check:rubric-consistency failed — apps/scanner/src/scan/scoring/rubric.json: "pqc" is hand-edited or stale against model/config.md §6 — run npm run compile:rubric');
     process.exit(1);
   }
   // The compiled site registry is generated, not authored: byte-equality against a

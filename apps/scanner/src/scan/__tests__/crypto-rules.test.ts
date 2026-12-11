@@ -156,7 +156,7 @@ describe('4.5 DER/PEM key material (algorithm and size only)', () => {
       const s = await scan(dir);
       const k = s.findings.find((f) => f.file === 'deploy/keys/signing.key');
       expect(k).toMatchObject({ algorithm: 'Ed25519', kind: 'key-material', severity: 'quantum' });
-      expect(Object.keys(k!).sort()).toEqual(['algorithm', 'ecosystem', 'file', 'kind', 'line', 'path_class', 'rule', 'severity']);
+      expect(Object.keys(k!).sort()).toEqual(['algorithm', 'ecosystem', 'file', 'kind', 'line', 'path_class', 'rule', 'severity', 'use']);
       expect(JSON.stringify(s)).not.toContain(pem.split('\n')[1].slice(0, 16));
       expect(has(s.findings, { file: 'deploy/keys/app.jks', algorithm: 'opaque', severity: 'info' })).toBe(true);
     } finally {

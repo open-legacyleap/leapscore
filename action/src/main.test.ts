@@ -416,8 +416,8 @@ describe('6.2/6.3/6.4/6.5 workflow run against a restored baseline', () => {
       assert.equal(ref.outputs['exit-code'], '2');
       assert.equal(ref.failed.length, 1);
       assert.match(ref.failed[0], /subject-mismatch/);
-      assert.equal(ref.summaries.length, 1);
-      assert.match(ref.summaries[0], /subject-mismatch/);
+      // The refusal summary names the cause; the PQC line (pqc-readiness) rides beside it, never instead of it.
+      assert.equal(ref.summaries.filter((m) => /subject-mismatch/.test(m)).length, 1);
       for (const f of ['report.json', 'report.html', 'report.md', 'report.delta.json']) {
         assert.ok(existsSync(join(refOut, f)), `${f} kept for upload`);
       }
@@ -464,6 +464,116 @@ describe('limits input (scan-limits)', () => {
       assert.equal(code, 0);
       const meta = JSON.parse(readFileSync(join(out, 'report.json'), 'utf8')).meta;
       assert.deepEqual(meta.limits, { profile: 'bounded', overrides: { 'test-files': 100 } });
+    } finally {
+      rmSync(target, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('PQC inputs and outputs (pqc-readiness)', () => {
+  const RSA = "import { generateKeyPairSync } from 'node:crypto';\nexport const k = generateKeyPairSync('rsa', { modulusLength: 3072 });\n";
+  function rsaTarget(): string {
+    const dir = mkdtempSync(join(tmpdir(), 'leapscore-action-pqc-'));
+    mkdirSync(join(dir, 'src/auth'), { recursive: true });
+    writeFileSync(join(dir, 'src/auth/token.ts'), RSA);
+    return dir;
+  }
+
+  it('reads the three inputs, empty defaults leave them unset', () => {
+    const i = readInputs((n) => ({ pqc_profile: 'cnsa2', pqc_min_verdict: 'in-transition', pqc_strict: 'true' } as Record<string, string>)[n] ?? '');
+    assert.equal(i.pqcProfile, 'cnsa2');
+    assert.equal(i.pqcMinVerdict, 'in-transition');
+    assert.equal(i.pqcStrict, true);
+    const d = readInputs(() => '');
+    assert.equal(d.pqcProfile, undefined);
+    assert.equal(d.pqcMinVerdict, undefined);
+    assert.equal(d.pqcStrict, false);
+  });
+
+  it('action.yml declares the inputs and outputs with empty/false defaults', () => {
+    const yml = readFileSync(join(import.meta.dirname, '../../action.yml'), 'utf8');
+    for (const k of ['pqc_profile:', 'pqc_min_verdict:', 'pqc_strict:', 'pqc-verdict:', 'pqc-score:']) assert.ok(yml.includes(k), k);
+  });
+
+  it('passes the flags into the scan argv unchanged, and none when unset', () => {
+    const set = buildScanArgs({ path: '.', strict: false, outDir: 'out', pqcProfile: 'cnsa2', pqcMinVerdict: 'in-transition', pqcStrict: true }, 'scan.ts').args;
+    assert.equal(set[set.indexOf('--pqc-profile') + 1], 'cnsa2');
+    assert.equal(set[set.indexOf('--pqc-min-verdict') + 1], 'in-transition');
+    assert.ok(set.includes('--pqc-strict'));
+    assert.ok(!set.includes('--strict'), 'pqc_strict is not the offline strict input');
+    const unset = buildScanArgs({ path: '.', strict: false, outDir: 'out' }, 'scan.ts').args;
+    assert.ok(!unset.some((a) => a.startsWith('--pqc')));
+  });
+
+  it('exposes the sealed verdict and score as outputs and writes one summary line', async () => {
+    const target = rsaTarget();
+    const out = join(mkdtempSync(join(tmpdir(), 'leapscore-action-pqc-out-')), 'out');
+    try {
+      const c = collector();
+      await runAction({ path: target, out_dir: out, engine_ref: 'abc1234' }, c);
+      assert.deepEqual(c.failed, []);
+      assert.equal(c.outputs['pqc-verdict'], 'not-started');
+      assert.equal(c.outputs['pqc-score'], '17');
+      assert.ok(c.summaries.some((s) => s.includes('PQC: not-started (17/100, NIST)')));
+    } finally {
+      rmSync(target, { recursive: true, force: true });
+    }
+  });
+
+  it('a verdict below pqc_min_verdict fails the step, keeps the artifacts and sets pqc-verdict', async () => {
+    const target = rsaTarget();
+    const out = join(mkdtempSync(join(tmpdir(), 'leapscore-action-pqc-out-')), 'out');
+    try {
+      const c = collector();
+      await runAction({ path: target, out_dir: out, pqc_min_verdict: 'in-transition' }, c);
+      assert.equal(c.outputs['exit-code'], '3');
+      assert.equal(c.failed.length, 1);
+      assert.match(c.failed[0], /PQC gate trip: verdict not-started ranks below pqc_min_verdict in-transition/);
+      assert.equal(c.outputs['pqc-verdict'], 'not-started');
+      for (const f of ['report.json', 'report.html', 'report.md']) assert.ok(existsSync(join(out, f)), f);
+    } finally {
+      rmSync(target, { recursive: true, force: true });
+    }
+  });
+
+  it('pqc_profile reaches the sealed block', async () => {
+    const target = rsaTarget();
+    const out = join(mkdtempSync(join(tmpdir(), 'leapscore-action-pqc-out-')), 'out');
+    try {
+      await runAction({ path: target, out_dir: out, pqc_profile: 'cnsa2' }, collector());
+      assert.equal(JSON.parse(readFileSync(join(out, 'report.json'), 'utf8')).report.pqc.profile, 'cnsa2');
+    } finally {
+      rmSync(target, { recursive: true, force: true });
+    }
+  });
+
+  it('an unranked verdict passes without pqc_strict and fails with it', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'leapscore-action-pqc-'));
+    writeFileSync(join(dir, 'index.js'), 'module.exports = 1;\n');
+    const out = join(mkdtempSync(join(tmpdir(), 'leapscore-action-pqc-out-')), 'out');
+    try {
+      const lax = collector();
+      await runAction({ path: dir, out_dir: out, pqc_min_verdict: 'in-transition' }, lax);
+      assert.deepEqual(lax.failed, []);
+      assert.equal(lax.outputs['pqc-verdict'], 'no-crypto-in-source');
+      assert.equal(lax.outputs['pqc-score'], undefined);
+      const strict = collector();
+      await runAction({ path: dir, out_dir: out, pqc_min_verdict: 'in-transition', pqc_strict: 'true' }, strict);
+      assert.match(strict.failed[0], /unranked and pqc_strict is set/);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('pqc_strict without pqc_min_verdict is refused by the CLI (exit 2) and writes no report', async () => {
+    const target = rsaTarget();
+    const out = join(mkdtempSync(join(tmpdir(), 'leapscore-action-pqc-out-')), 'out');
+    try {
+      const c = collector();
+      await runAction({ path: target, out_dir: out, pqc_strict: 'true' }, c);
+      assert.equal(c.outputs['exit-code'], '2');
+      assert.equal(c.failed.length, 1);
+      assert.ok(!existsSync(join(out, 'report.json')));
     } finally {
       rmSync(target, { recursive: true, force: true });
     }

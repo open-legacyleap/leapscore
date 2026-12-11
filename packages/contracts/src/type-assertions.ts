@@ -12,6 +12,8 @@ import type {
   DeltaKind,
   DeltaTransition,
   IdentityStatus,
+  PqcVerdict,
+  PqcRankedVerdict,
   Report,
   ReportEnvelope,
   ReportIdentity,
@@ -76,6 +78,14 @@ export type ReportWithoutIdentityIsAReport = MustBeTrue<
 export type IdentityBlockIsNotAnOpenRecord = MustBeFalse<
   IsAssignable<Record<string, unknown>, ReportIdentity>
 >;
+
+/** PQC block (pqc-readiness): optional on `Report`, so an envelope sealed before it existed still type-checks and
+ * absence — not an empty block — is the degradation path. */
+export type PqcIsOptionalOnReport = MustBeTrue<undefined extends Report["pqc"] ? true : false>;
+export type ReportWithoutPqcIsAReport = MustBeTrue<IsAssignable<{ report_schema: string }, Partial<Report>>>;
+export type PqcVerdictsAreClosed = MustBeTrue<IsClosedUnion<PqcVerdict>>;
+export type RankedVerdictsAreASubsetOfVerdicts = MustBeTrue<IsAssignable<PqcRankedVerdict, PqcVerdict>>;
+export type UnrankedVerdictsAreNotRanked = MustBeFalse<IsWhollyAssignable<PqcVerdict, PqcRankedVerdict>>;
 
 /** Kept as a value so the file is a real module under `isolatedModules`. */
 export const TYPE_ASSERTIONS_ARE_COMPILE_TIME_ONLY = true;

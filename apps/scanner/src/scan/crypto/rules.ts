@@ -11,7 +11,7 @@
  * Regex plus context heuristics, no AST and no dependency (D3). Rules that need a
  * security context (`context: 'security'`, MD5/SHA-1) are filtered by the walker.
  */
-export const RULE_PACK_VERSION = '1.1';
+export const RULE_PACK_VERSION = '1.2';
 
 export type CryptoEcosystem = 'java' | 'js' | 'py' | 'go' | 'csharp' | 'ruby' | 'php' | 'rust';
 export type FileFamily = CryptoEcosystem | 'tls-config' | 'ssh-config' | 'iac' | 'config';
@@ -68,6 +68,68 @@ export function pqcAlg(token: string): string {
   if (/^encapsulate$/.test(t)) return 'ML-KEM';
   if (/oqs|noble\/post-quantum|pqcrypto/.test(t)) return 'PQC-library';
   return token;
+}
+
+/** Standardization class of a PQC use (add-pqc-readiness-score D5): `fips` for the NIST-approved families
+ * (ML-KEM FIPS 203, ML-DSA FIPS 204, SLH-DSA FIPS 205, LMS/HSS/XMSS SP 800-208, and hybrids with an ML-KEM input),
+ * `non-standard` for drafts and unapproved schemes (Kyber/Dilithium drafts, SPHINCS+, X-Wing, sntrup761, FN-DSA, HQC)
+ * and for the bare `PQC-library` fallback. Classified from the matched token, never inferred from context. */
+export type StdClass = 'fips' | 'non-standard';
+export type AlgUse = 'kex' | 'sig' | 'unclassified';
+
+const FIPS_FAMILY = /ml[-_]?kem|mlkem|ml[-_]?dsa|mldsa|slh[-_]?dsa|slhdsa|(?<![a-z])(?:lms|hss|xmss(?:mt)?)(?![a-z])/i;
+const NON_FIPS_MARK = /kyber|dilithium|sphincs|draft|x-?wing|sntrup|falcon|fn-?dsa|hqc/i;
+
+export function classifyPqc(token: string): StdClass {
+  if (/^encapsulate\W*$/i.test(token.trim().replace(/^(?:crypto\.)/i, ''))) return 'fips';
+  if (/(?:^|\W)(?:crypto\.)?encapsulate\(/i.test(token) && !NON_FIPS_MARK.test(token)) return 'fips';
+  return FIPS_FAMILY.test(token) && !NON_FIPS_MARK.test(token) ? 'fips' : 'non-standard';
+}
+
+/** Named parameter set visible in the matched token (`ML-KEM-768`, `mlkem.GenerateKey1024`, `MlDsa65`, `ML_DSA_87`,
+ * an OID-derived `ML-KEM-512`); `null` when none is visible — never defaulted. */
+export function pqcParamSet(token: string): string | null {
+  const kem = /(?:ml[-_]?kem|mlkem)[^\d\n]{0,32}?(512|768|1024)(?!\d)/i.exec(token);
+  if (kem && !/kyber/i.test(token)) return `ML-KEM-${kem[1]}`;
+  const dsa = /(?:ml[-_]?dsa|mldsa)[-_]?(44|65|87)(?!\d)/i.exec(token);
+  if (dsa) return `ML-DSA-${dsa[1]}`;
+  const slh = /slh[-_]?dsa[-_]?(sha2|shake)[-_](\d+)([sf])/i.exec(token);
+  if (slh) return `SLH-DSA-${slh[1].toUpperCase()}-${slh[2]}${slh[3].toLowerCase()}`;
+  return null;
+}
+
+/** Category-5 parameter sets (CNSA 2.0): ML-KEM-1024, ML-DSA-87, and the 256-bit LMS/XMSS variants. */
+export function isCategory5(paramSet: string | null, token = ''): boolean {
+  if (paramSet === 'ML-KEM-1024' || paramSet === 'ML-DSA-87') return true;
+  return /(?:lms|hss|xmss)\w*[-_]?(?:sha256_256|shake256_256|n32|256)/i.test(token);
+}
+
+/** Declared use of a classical rule, where its API is unambiguous (D5). Anything not listed is `unclassified`. */
+type UseFn = (m: RegExpExecArray) => AlgUse;
+const SIG: UseFn = () => 'sig';
+const KEX: UseFn = () => 'kex';
+export const RULE_USE: Record<string, UseFn> = {
+  'java-signature': SIG,
+  'java-keyagreement': KEX,
+  'java-jwt-lib': SIG,
+  'js-ecdh': KEX,
+  'js-webcrypto': (m) => (/ECDH|X25519/.test(m[0]) ? 'kex' : /RSA-OAEP/.test(m[0]) ? 'unclassified' : 'sig'),
+  'py-ecdh': KEX,
+  'go-classical': (m) => (/\.(?:Sign|Verify)\w*\(/.test(m[0]) ? 'sig' : 'unclassified'),
+  'go-ecdh': KEX,
+  'cs-classical': (m) => (/ECDiffieHellman/.test(m[0]) ? 'kex' : /ECDsa|DSA/.test(m[0]) && !/^RSA/.test(m[0]) ? 'sig' : 'unclassified'),
+  'cs-jwt': SIG,
+  'rs-classical': (m) => (/signature::/.test(m[0]) ? 'sig' : /agreement::/.test(m[0]) ? 'kex' : 'unclassified'),
+  'jwt-asym-alg': SIG,
+  'tls-groups': KEX,
+  'tls-ciphers-kex': KEX,
+};
+/** SSH list directives: `KexAlgorithms` is key exchange; host-key / pubkey / CA lists are signatures. */
+export function sshUse(directive: string): AlgUse {
+  return /^kexalgorithms$/i.test(directive) ? 'kex' : 'sig';
+}
+export function ruleUse(ruleId: string, m: RegExpExecArray): AlgUse {
+  return RULE_USE[ruleId]?.(m) ?? 'unclassified';
 }
 
 /** Code identifiers that name a hybrid (classical + ML-KEM) construction (improve-crypto-rule-accuracy D7).

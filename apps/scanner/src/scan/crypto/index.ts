@@ -24,6 +24,7 @@ import { readKeyMaterial, KEY_MATERIAL_EXT, KEYSTORE_EXT } from './der';
 import {
   RULE_PACK_VERSION, CRYPTO_RULES, familyOf, isCommentLine, rulesFor, HYBRID_GROUP, HYBRID_CODE, HYBRID_KEX_COMPONENTS, HYBRID_LINE_EXEMPT, pqcAlg, SECURITY_CONTEXT, NON_SECURITY_CONTEXT, RSA_NEAR,
   tlsGroupAlgorithms, tlsCipherKex, sshAlgorithms, CONFIG_SELECTED, CBOM_FILE, CBOM_CONTENT,
+  classifyPqc, pqcParamSet, ruleUse, sshUse, type StdClass, type AlgUse,
   type CryptoRule, type FileFamily, type Severity, type SourceKind, type WeakKind,
 } from './rules';
 
@@ -42,6 +43,12 @@ export type CryptoFinding = {
   path_class: PathClass;
   /** File family (`java`, `js`, …, `tls-config`, `ssh-config`, `iac`, `config`, `key-material`). */
   ecosystem: string;
+  /** Rule pack 1.2: classical findings (`severity: quantum`) declare how the algorithm is used. */
+  use?: AlgUse;
+  /** Rule pack 1.2: PQC findings keep the matched token and its standardization class and parameter set. */
+  token?: string;
+  std_class?: StdClass;
+  param_set?: string | null;
 };
 
 export type CryptoScan = {
@@ -200,7 +207,10 @@ async function runWalk(ctx: ScanContext, readers: Reader[], signal?: AbortSignal
       for (const k of readKeyMaterial(path, buf)) {
         const base = { kind: 'key-material' as const, file: path, line: k.line, path_class: cls, ecosystem: 'key-material', ...(k.key_bits ? { key_bits: k.key_bits } : {}) };
         if (k.algorithm === 'opaque') { push({ ...base, rule: `key-material-${k.block}`, severity: 'info', algorithm: 'opaque' }); continue; }
-        push({ ...base, rule: `key-material-${k.block}`, severity: k.pqc ? 'pqc' : 'quantum', algorithm: k.algorithm });
+        push({
+          ...base, rule: `key-material-${k.block}`, severity: k.pqc ? 'pqc' : 'quantum', algorithm: k.algorithm,
+          ...(k.pqc ? { token: k.algorithm, std_class: classifyPqc(k.algorithm), param_set: pqcParamSet(k.algorithm) } : { use: 'unclassified' as const }),
+        });
         if (k.algorithm === 'RSA' && k.key_bits && k.key_bits < 2048) push({ ...base, rule: 'key-material-short-rsa', severity: 'red', weak: 'short-rsa', algorithm: `RSA-${k.key_bits}` });
         if (/P256$/.test(k.algorithm)) push({ ...base, rule: 'key-material-p256', severity: 'yellow', weak: 'cnsa-strength', algorithm: 'P-256' });
         if (k.algorithm === 'DSA') push({ ...base, rule: 'key-material-dsa', severity: 'red', weak: 'broken-cipher', algorithm: 'DSA' });
@@ -267,7 +277,8 @@ export function scanText(
   const emitFinding = push;
   push = (f) => {
     if (hybridFile && f.severity === 'quantum' && HYBRID_KEX_COMPONENTS.has(f.algorithm) && (f.kind === 'call-site' || f.kind === 'import')) {
-      emitFinding({ ...f, severity: 'pqc', kind: 'hybrid-component' });
+      const { use: _use, ...rest } = f;
+      emitFinding({ ...rest, severity: 'pqc', kind: 'hybrid-component' });
       return;
     }
     emitFinding(f);
@@ -282,8 +293,9 @@ export function scanText(
     const hybridLine = HYBRID_GROUP.exec(line);
     if (hybridLine && family !== 'tls-config' && family !== 'ssh-config') {
       const re = isSource ? HYBRID_CODE : HYBRID_GROUP;
-      const algorithms = new Set([...line.matchAll(new RegExp(re.source, 'gi'))].map((m) => pqcAlg(m[0])));
-      for (const algorithm of algorithms) push({ ...base, rule: 'hybrid-group-line', kind: 'pqc-use', severity: 'pqc', algorithm });
+      const tokens = new Map<string, string>();
+      for (const m of line.matchAll(new RegExp(re.source, 'gi'))) { const a = pqcAlg(m[0]); if (!tokens.has(a)) tokens.set(a, m[0]); }
+      for (const [algorithm, token] of tokens) push({ ...base, rule: 'hybrid-group-line', kind: 'pqc-use', severity: 'pqc', algorithm, token, std_class: classifyPqc(token), param_set: pqcParamSet(token) });
     }
     for (const rule of rules) {
       if (hybridLine && HYBRID_LINE_EXEMPT.has(rule.id)) continue;
@@ -307,7 +319,11 @@ export function scanText(
         }
       }
       if (rule.id === 'java-short-rsa' && !RSA_NEAR.test(window)) continue;
-      const emit = (algorithm: string) => push({ ...base, rule: rule.id, kind: rule.kind, severity: rule.severity, ...(rule.weak ? { weak: rule.weak } : {}), algorithm });
+      const emit = (algorithm: string, use?: AlgUse) => push({
+        ...base, rule: rule.id, kind: rule.kind, severity: rule.severity, ...(rule.weak ? { weak: rule.weak } : {}), algorithm,
+        ...(rule.severity === 'quantum' ? { use: use ?? ruleUse(rule.id, m as RegExpExecArray) } : {}),
+        ...(rule.severity === 'pqc' ? { token: m[0].trim(), std_class: classifyPqc(m[0]), param_set: pqcParamSet(m[0]) } : {}),
+      });
       if (rule.id === 'tls-groups') {
         if (HYBRID_GROUP.test(m[1])) continue; // credited via tls-pqc
         for (const a of tlsGroupAlgorithms(m[1])) emit(a);
@@ -323,7 +339,7 @@ export function scanText(
         for (const a of sshAlgorithms(m[2])) {
           // A KexAlgorithms line carrying a hybrid method credits its key exchange.
           if (key === 'kexalgorithms' && hybrid) continue;
-          emit(a);
+          emit(a, sshUse(key));
         }
         continue;
       }

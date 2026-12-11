@@ -250,6 +250,186 @@ var init_rubric = __esm({
         "G7",
         "G8"
       ],
+      pqc: {
+        profiles: [
+          {
+            id: "nist",
+            source: "NIST IR 8547 (2026-10)",
+            grades: [
+              "exposure",
+              "agility"
+            ],
+            standard_rule: "FIPS 203, FIPS 204, FIPS 205 and SP 800-208 families, including hybrids with an ML-KEM input; drafts and unapproved schemes are non-standard"
+          },
+          {
+            id: "cnsa2",
+            source: "CNSA 2.0",
+            grades: [
+              "exposure",
+              "agility",
+              "strength"
+            ],
+            standard_rule: "as `nist`, and a Category 5 parameter set (ML-KEM-1024, ML-DSA-87, 256-bit LMS/XMSS) must be visible in source"
+          }
+        ],
+        weights: {
+          exposure: 1,
+          agility: 1,
+          strength: 1
+        },
+        ranks: {
+          "quantum-safe": 3,
+          "in-transition": 2,
+          "migration-owed": 1,
+          "not-started": 0
+        },
+        unranked: [
+          "no-crypto-in-source",
+          "insufficient-data"
+        ],
+        status: {
+          nist: {
+            RSA: {
+              status: "deprecated after 2030, disallowed after 2035",
+              reference: "IR 8547 Tables 2, 4"
+            },
+            ECDSA: {
+              status: "deprecated after 2030, disallowed after 2035",
+              reference: "IR 8547 Table 2"
+            },
+            EC: {
+              status: "deprecated after 2030, disallowed after 2035",
+              reference: "IR 8547 Tables 2, 4"
+            },
+            ECDH: {
+              status: "deprecated after 2030, disallowed after 2035",
+              reference: "IR 8547 Table 4"
+            },
+            DH: {
+              status: "deprecated after 2030, disallowed after 2035",
+              reference: "IR 8547 Table 4"
+            },
+            DSA: {
+              status: "not approved for signature generation; quantum-vulnerable",
+              reference: "FIPS 186-5"
+            },
+            Ed25519: {
+              status: "deprecated after 2030, disallowed after 2035",
+              reference: "IR 8547 Table 2"
+            },
+            Ed448: {
+              status: "deprecated after 2030, disallowed after 2035",
+              reference: "IR 8547 Table 2"
+            },
+            X25519: {
+              status: "deprecated after 2030, disallowed after 2035",
+              reference: "IR 8547 Table 4"
+            },
+            X448: {
+              status: "deprecated after 2030, disallowed after 2035",
+              reference: "IR 8547 Table 4"
+            },
+            "ML-KEM": {
+              status: "approved (ML-KEM-768 is the stated default)",
+              reference: "FIPS 203; IR 8547 Table 5"
+            },
+            "ML-DSA": {
+              status: "approved",
+              reference: "FIPS 204; IR 8547 Table 3"
+            },
+            "SLH-DSA": {
+              status: "approved",
+              reference: "FIPS 205; IR 8547 Table 3"
+            },
+            "LMS/XMSS": {
+              status: "approved",
+              reference: "SP 800-208; IR 8547 Table 3"
+            },
+            hybrid: {
+              status: "approved when one input is an approved scheme",
+              reference: "IR 8547 \xA73.2.1, \xA74.1.2"
+            },
+            "non-standard": {
+              status: "not a NIST-approved standard (draft or approval pending)",
+              reference: "IR 8547 \xA72, \xA74.1.2"
+            }
+          },
+          cnsa2: {
+            RSA: {
+              status: "not CNSA 2.0; replace with ML-KEM-1024 or ML-DSA-87",
+              reference: "CNSA 2.0"
+            },
+            ECDSA: {
+              status: "not CNSA 2.0; replace with ML-DSA-87",
+              reference: "CNSA 2.0"
+            },
+            EC: {
+              status: "not CNSA 2.0; replace with ML-KEM-1024 or ML-DSA-87",
+              reference: "CNSA 2.0"
+            },
+            ECDH: {
+              status: "not CNSA 2.0; replace with ML-KEM-1024",
+              reference: "CNSA 2.0"
+            },
+            DH: {
+              status: "not CNSA 2.0; replace with ML-KEM-1024",
+              reference: "CNSA 2.0"
+            },
+            DSA: {
+              status: "not CNSA 2.0; replace with ML-DSA-87",
+              reference: "CNSA 2.0"
+            },
+            Ed25519: {
+              status: "not CNSA 2.0; replace with ML-DSA-87",
+              reference: "CNSA 2.0"
+            },
+            Ed448: {
+              status: "not CNSA 2.0; replace with ML-DSA-87",
+              reference: "CNSA 2.0"
+            },
+            X25519: {
+              status: "not CNSA 2.0; replace with ML-KEM-1024",
+              reference: "CNSA 2.0"
+            },
+            X448: {
+              status: "not CNSA 2.0; replace with ML-KEM-1024",
+              reference: "CNSA 2.0"
+            },
+            "ML-KEM": {
+              status: "approved at ML-KEM-1024 only",
+              reference: "CNSA 2.0"
+            },
+            "ML-DSA": {
+              status: "approved at ML-DSA-87 only",
+              reference: "CNSA 2.0"
+            },
+            "SLH-DSA": {
+              status: "not listed in CNSA 2.0",
+              reference: "CNSA 2.0"
+            },
+            "LMS/XMSS": {
+              status: "approved at the 256-bit variants",
+              reference: "CNSA 2.0"
+            },
+            hybrid: {
+              status: "approved only with a Category 5 ML-KEM input",
+              reference: "CNSA 2.0"
+            },
+            "non-standard": {
+              status: "not a CNSA 2.0 algorithm",
+              reference: "CNSA 2.0"
+            },
+            "AES-128": {
+              status: "CNSA 2.0 requires AES-256",
+              reference: "CNSA 2.0"
+            },
+            "SHA-256": {
+              status: "CNSA 2.0 requires SHA-384 or SHA-512",
+              reference: "CNSA 2.0"
+            }
+          }
+        }
+      },
       indicators: [
         {
           id: "ECOS-01",
@@ -3478,6 +3658,74 @@ function identityValueLabel(item) {
   return item.status === "estimated" ? `~${text}` : text;
 }
 __name(identityValueLabel, "identityValueLabel");
+var PQC_PROFILES = ["nist", "cnsa2"];
+var DEFAULT_PQC_PROFILE = "nist";
+var PQC_VERDICT_RANK = {
+  "quantum-safe": 3,
+  "in-transition": 2,
+  "migration-owed": 1,
+  "not-started": 0
+};
+function isPqcRankedVerdict(v) {
+  return Object.prototype.hasOwnProperty.call(PQC_VERDICT_RANK, v);
+}
+__name(isPqcRankedVerdict, "isPqcRankedVerdict");
+function pqcProfileLabel(profile) {
+  return profile === "nist" ? "NIST" : profile === "cnsa2" ? "CNSA 2.0" : profile.toUpperCase();
+}
+__name(pqcProfileLabel, "pqcProfileLabel");
+function pqcSummaryLine(pqc) {
+  const num = pqc.score == null ? "unscored" : `${pqc.score}/100`;
+  return `PQC: ${pqc.verdict} (${num}, ${pqcProfileLabel(pqc.profile)})`;
+}
+__name(pqcSummaryLine, "pqcSummaryLine");
+function pqcView(pqc) {
+  const atLeast = pqc.scope_limited ? "at least " : "";
+  const e = pqc.effort;
+  const effort = [];
+  if (e.classical_counted > 0 || e.classical_core.total > 0) {
+    effort.push(
+      `Classical-only uses on core paths: ${atLeast}${e.classical_core.total} (key exchange ${e.classical_core.kex}, signature ${e.classical_core.sig}, unclassified ${e.classical_core.unclassified}); ${atLeast}${e.classical_counted} across all counted paths.`
+    );
+  }
+  if (e.call_site_files > 0) effort.push(`Files with direct crypto calls: ${atLeast}${e.call_site_files} (${atLeast}${e.call_site_files_core} on core paths).`);
+  const l = e.libraries;
+  const libTotal = l.ready + l.upgrade_required + l.none + l.unknown;
+  if (libTotal > 0) effort.push(`Crypto libraries by PQC path: ${l.ready} ready, ${l.upgrade_required} need an upgrade, ${l.none} have no PQC release, ${l.unknown} unknown.`);
+  if (e.non_standard_pqc_uses > 0) effort.push(`Non-standard PQC uses (drafts or unapproved schemes): ${e.non_standard_pqc_uses}.`);
+  effort.push(`Agility: ${e.wrapper_modules} wrapper module${e.wrapper_modules === 1 ? "" : "s"}; algorithms ${e.config_selected_algorithms ? "are" : "are not"} selected by configuration; a CBOM is ${e.cbom_present ? "present" : "absent"}.`);
+  const g2 = pqc.grades;
+  const grades = [g2.exposure != null ? `exposure ${g2.exposure}/3` : null, g2.agility != null ? `agility ${g2.agility}/3` : null, g2.strength != null ? `strength ${g2.strength}/3` : null].filter((x) => x != null).join(" \xB7 ");
+  const cap = pqc.capped && pqc.score != null && pqc.uncapped_score != null ? `Score capped at ${pqc.score} (it would be ${pqc.uncapped_score} otherwise): ${pqc.cap_reason ?? "exposure grade 0"}.` : null;
+  const statement = pqc.verdict === "no-crypto-in-source" ? "No asymmetric or post-quantum cryptography was found in source, so no PQC score is stated. What runs in production, behind a CDN or HSM, or in compiled binaries was not examined." : pqc.verdict === "insufficient-data" ? "The PQC result could not be graded from this scan: a required crypto row was unknown or the rule pack covers none of the target's languages, so no score is stated." : null;
+  return {
+    heading: "PQC readiness",
+    headline: `${pqc.verdict} \xB7 ${pqc.score == null ? "unscored" : `${pqc.score}/100`}`,
+    verdict: pqc.verdict,
+    score: pqc.score,
+    profile: pqc.profile_source,
+    grades,
+    cap,
+    confidence: `${pqc.confidence} confidence${pqc.confidence === "low" ? " (agility is estimated)" : ""}`,
+    scope: pqc.scope_limited ? "The crypto walk was cut short by a read budget, so counts are a lower bound." : null,
+    statement,
+    inventory: pqc.inventory.map((i) => ({
+      algorithm: i.algorithm,
+      detail: [i.family === "pqc" ? i.std_class === "fips" ? "standard" : "non-standard" : null, i.param_set].filter(Boolean).join(", "),
+      status: i.status,
+      reference: i.reference,
+      kex: i.uses.kex,
+      sig: i.uses.sig,
+      unclassified: i.uses.unclassified,
+      discounted: i.discounted
+    })),
+    effort,
+    notExamined: pqc.not_examined.length ? `Not examined: ${pqc.not_examined.join(", ")}.` : null,
+    uncovered: pqc.uncovered_ecosystems.length ? `No crypto rules for: ${pqc.uncovered_ecosystems.join(", ")}.` : null,
+    notes: pqc.notes
+  };
+}
+__name(pqcView, "pqcView");
 function effectiveLimits(meta) {
   return meta?.limits ?? { profile: "bounded", overrides: {} };
 }
@@ -4321,7 +4569,7 @@ async function deriveIdentityInner(input2) {
 __name(deriveIdentityInner, "deriveIdentityInner");
 
 // ../../src/identity.ts
-var ENGINE_VERSION = true ? "1.2.1" : UNOFFICIAL_ENGINE_VERSION;
+var ENGINE_VERSION = true ? "1.3.0" : UNOFFICIAL_ENGINE_VERSION;
 
 // ../../src/scan/detectors/vel06.ts
 async function detectVel06(ctx) {
@@ -6377,7 +6625,7 @@ var DELPHI_PROJECT_VERSION = {
 var DELPHI_DOF_VERSION = { "6.0": "6", "7.0": "7" };
 async function extractPins(ctx, signal, pinReads) {
   const pins = [];
-  const add = /* @__PURE__ */ __name((product, version, pin_source) => {
+  const add2 = /* @__PURE__ */ __name((product, version, pin_source) => {
     if (version) pins.push({ product, version, pin_source });
   }, "add");
   const read = /* @__PURE__ */ __name((path) => readText(ctx, path, pinReads), "read");
@@ -6390,63 +6638,63 @@ async function extractPins(ctx, signal, pinReads) {
   ];
   for (const [file, product] of vmLines) {
     const text = await read(file);
-    if (text) add(product, parseVersionLine(text.trim().split("\n")[0] ?? ""), file);
+    if (text) add2(product, parseVersionLine(text.trim().split("\n")[0] ?? ""), file);
   }
   const toolVersions = await read(".tool-versions");
   if (toolVersions) {
     for (const line of toolVersions.split("\n")) {
       const m = /^([a-z0-9]+)\s+(.+)$/i.exec(line.trim());
       if (!m) continue;
-      add(m[1].toLowerCase(), parseVersionLine(m[2]), ".tool-versions");
+      add2(m[1].toLowerCase(), parseVersionLine(m[2]), ".tool-versions");
     }
   }
   const runtimeTxt = await read("runtime.txt");
-  if (runtimeTxt) add("python", parseVersionLine(runtimeTxt.trim()), "runtime.txt");
+  if (runtimeTxt) add2("python", parseVersionLine(runtimeTxt.trim()), "runtime.txt");
   const pkgRaw = await read("package.json");
   if (pkgRaw) {
     try {
       const j = JSON.parse(pkgRaw);
       const node = j.engines?.node;
-      if (node) add("node", parseVersionLine(node), "package.json#engines");
+      if (node) add2("node", parseVersionLine(node), "package.json#engines");
     } catch {
     }
   }
   const pyproject = await read("pyproject.toml");
   if (pyproject) {
     const m = /requires-python\s*=\s*["']([^"']+)["']/.exec(pyproject);
-    if (m) add("python", parseVersionLine(m[1]), "pyproject.toml");
+    if (m) add2("python", parseVersionLine(m[1]), "pyproject.toml");
   }
   const goMod = await read("go.mod");
   if (goMod) {
     const m = /^go\s+([0-9]+\.[0-9]+(?:\.[0-9]+)?)/m.exec(goMod);
-    if (m) add("go", m[1], "go.mod");
+    if (m) add2("go", m[1], "go.mod");
   }
   const gemfile = await read("Gemfile");
   if (gemfile) {
     const m = /^\s*ruby\s+["']([0-9][^"']*)["']/m.exec(gemfile);
-    if (m) add("ruby", parseVersionLine(m[1]), "Gemfile");
+    if (m) add2("ruby", parseVersionLine(m[1]), "Gemfile");
   }
   const pom = await read("pom.xml");
   if (pom) {
     const cpBlock = /<artifactId>\s*maven-compiler-plugin\s*<\/artifactId>[\s\S]*?<\/plugin>/.exec(pom);
     const m = /<java\.version>\s*([^<\s]+)\s*<\/java\.version>/.exec(pom) ?? /<maven\.compiler\.(?:source|target)>\s*([^<\s]+)\s*<\//.exec(pom) ?? (cpBlock ? /<source>\s*([^<\s]+)\s*<\/source>/.exec(cpBlock[0]) ?? void 0 : void 0);
-    if (m) add("java", parseVersionLine(m[1]), "pom.xml");
+    if (m) add2("java", parseVersionLine(m[1]), "pom.xml");
   }
   for (const file of ["build.gradle", "build.gradle.kts"]) {
     const text = await read(file);
     if (!text) continue;
     const jv = /JavaVersion\.VERSION_(\d+)(?:_(\d+))?/.exec(text);
     if (jv) {
-      add("java", jv[2] ? `${jv[1]}.${jv[2]}` : jv[1], `${file}:sourceCompatibility`);
+      add2("java", jv[2] ? `${jv[1]}.${jv[2]}` : jv[1], `${file}:sourceCompatibility`);
       continue;
     }
     const sc = /(?:source|target)Compatibility\s*[:=]\s*['"]?(\d+(?:\.\d+)*)['"]?/.exec(text);
     if (sc) {
-      add("java", sc[1], `${file}:sourceCompatibility`);
+      add2("java", sc[1], `${file}:sourceCompatibility`);
       continue;
     }
     const lv = /JavaLanguageVersion\.of\((\d+)\)/.exec(text);
-    if (lv) add("java", lv[1], `${file}:toolchain`);
+    if (lv) add2("java", lv[1], `${file}:toolchain`);
   }
   for (const m of ctx.manifests ?? []) {
     if (m.ecosystem !== "csharp") continue;
@@ -6459,17 +6707,17 @@ async function extractPins(ctx, signal, pinReads) {
       if (tfms) {
         for (const tfm of tfms.split(";")) {
           const pin = dotnetPinForTfm(tfm);
-          if (pin) add(pin.product, pin.version, `${path}#TargetFramework`);
+          if (pin) add2(pin.product, pin.version, `${path}#TargetFramework`);
         }
       } else if (tfv && /^\d/.test(tfv.replace(/^v/i, ""))) {
-        add("dotnetfx", tfv.replace(/^v/i, ""), `${path}#TargetFrameworkVersion`);
+        add2("dotnetfx", tfv.replace(/^v/i, ""), `${path}#TargetFrameworkVersion`);
       }
     } else if (m.manifest === "global.json") {
       const raw = await read(path);
       if (raw) {
         try {
           const v = JSON.parse(raw).sdk?.version;
-          if (v) add("dotnet", parseVersionLine(v), `${path}#sdk`);
+          if (v) add2("dotnet", parseVersionLine(v), `${path}#sdk`);
         } catch {
         }
       }
@@ -6478,7 +6726,7 @@ async function extractPins(ctx, signal, pinReads) {
   try {
     const census = await cachedStackCensus(ctx, signal);
     if (census.vb6.detected) {
-      add("vb6", "6.0", census.vb6.project_files[0] ?? census.vb6.evidence[0] ?? "vb6 census");
+      add2("vb6", "6.0", census.vb6.project_files[0] ?? census.vb6.evidence[0] ?? "vb6 census");
     }
     if (census.delphi.detected) {
       const projects = census.delphi.project_files;
@@ -6487,16 +6735,16 @@ async function extractPins(ctx, signal, pinReads) {
       for (const p of dprojs) {
         const raw = /<ProjectVersion>\s*([^<\s]+)\s*<\/ProjectVersion>/i.exec(await read(p) ?? "")?.[1];
         if (!raw) continue;
-        add("delphi", DELPHI_PROJECT_VERSION[raw] ?? raw, `${p}#ProjectVersion ${raw}`);
+        add2("delphi", DELPHI_PROJECT_VERSION[raw] ?? raw, `${p}#ProjectVersion ${raw}`);
       }
       for (const p of dofs) {
         const raw = /\[FileVersion\][^\[]*?\bversion\s*=\s*([0-9.]+)/i.exec(await read(p) ?? "")?.[1];
         if (!raw) continue;
-        add("delphi", DELPHI_DOF_VERSION[raw] ?? raw, `${p}#FileVersion ${raw}`);
+        add2("delphi", DELPHI_DOF_VERSION[raw] ?? raw, `${p}#FileVersion ${raw}`);
       }
       if (!dprojs.length && !dofs.length) {
         const dpr = projects.find((p) => /\.dpr$/i.test(p));
-        if (dpr) add("delphi", "unknown", `${dpr}#no version record`);
+        if (dpr) add2("delphi", "unknown", `${dpr}#no version record`);
       }
     }
   } catch {
@@ -6513,7 +6761,7 @@ async function extractPins(ctx, signal, pinReads) {
         const image = m[1].toLowerCase();
         const tag = m[2];
         const product = image.includes("node") ? "node" : image.includes("python") ? "python" : image.includes("ruby") ? "ruby" : image.includes("openjdk") || image.includes("jdk") || image.includes("java") ? "java" : image.includes("golang") || image.includes("go") ? "go" : null;
-        if (product) add(product, tag ? parseVersionLine(tag) : null, `${df}:FROM`);
+        if (product) add2(product, tag ? parseVersionLine(tag) : null, `${df}:FROM`);
       }
     }
   } catch {
@@ -9288,9 +9536,9 @@ function readSpki(buf, spki) {
   if (!id) return null;
   const algorithm = algFromOid(id.oid, id.curve);
   if (algorithm === "RSA" && kids[1].tag === 3) {
-    const inner = readTlv(buf, kids[1].start + 1);
-    if (inner && inner.tag === 48) {
-      const mod = children(buf, inner)[0];
+    const inner2 = readTlv(buf, kids[1].start + 1);
+    if (inner2 && inner2.tag === 48) {
+      const mod = children(buf, inner2)[0];
       if (mod?.tag === 2) return { algorithm, key_bits: integerBits(buf, mod) };
     }
   }
@@ -9317,8 +9565,8 @@ function readPkcs8(buf) {
   if (!id) return null;
   const algorithm = algFromOid(id.oid, id.curve);
   if (algorithm === "RSA" && kids[2].tag === 4) {
-    const inner = readTlv(buf, kids[2].start);
-    const bits = inner ? readPkcs1Bits(buf, inner) : null;
+    const inner2 = readTlv(buf, kids[2].start);
+    const bits = inner2 ? readPkcs1Bits(buf, inner2) : null;
     return bits ? { algorithm, key_bits: bits } : { algorithm };
   }
   return { algorithm };
@@ -9439,7 +9687,7 @@ function readKeyMaterial(path, buf) {
 __name(readKeyMaterial, "readKeyMaterial");
 
 // ../../src/scan/crypto/rules.ts
-var RULE_PACK_VERSION = "1.1";
+var RULE_PACK_VERSION = "1.2";
 function asymAlg(token) {
   const t = token.toLowerCase().replace(/[^a-z0-9]/g, "");
   if (t === "rs" || t === "ps") return "RSA";
@@ -9474,6 +9722,55 @@ function pqcAlg(token) {
   return token;
 }
 __name(pqcAlg, "pqcAlg");
+var FIPS_FAMILY = /ml[-_]?kem|mlkem|ml[-_]?dsa|mldsa|slh[-_]?dsa|slhdsa|(?<![a-z])(?:lms|hss|xmss(?:mt)?)(?![a-z])/i;
+var NON_FIPS_MARK = /kyber|dilithium|sphincs|draft|x-?wing|sntrup|falcon|fn-?dsa|hqc/i;
+function classifyPqc(token) {
+  if (/^encapsulate\W*$/i.test(token.trim().replace(/^(?:crypto\.)/i, ""))) return "fips";
+  if (/(?:^|\W)(?:crypto\.)?encapsulate\(/i.test(token) && !NON_FIPS_MARK.test(token)) return "fips";
+  return FIPS_FAMILY.test(token) && !NON_FIPS_MARK.test(token) ? "fips" : "non-standard";
+}
+__name(classifyPqc, "classifyPqc");
+function pqcParamSet(token) {
+  const kem = /(?:ml[-_]?kem|mlkem)[^\d\n]{0,32}?(512|768|1024)(?!\d)/i.exec(token);
+  if (kem && !/kyber/i.test(token)) return `ML-KEM-${kem[1]}`;
+  const dsa = /(?:ml[-_]?dsa|mldsa)[-_]?(44|65|87)(?!\d)/i.exec(token);
+  if (dsa) return `ML-DSA-${dsa[1]}`;
+  const slh = /slh[-_]?dsa[-_]?(sha2|shake)[-_](\d+)([sf])/i.exec(token);
+  if (slh) return `SLH-DSA-${slh[1].toUpperCase()}-${slh[2]}${slh[3].toLowerCase()}`;
+  return null;
+}
+__name(pqcParamSet, "pqcParamSet");
+function isCategory5(paramSet, token = "") {
+  if (paramSet === "ML-KEM-1024" || paramSet === "ML-DSA-87") return true;
+  return /(?:lms|hss|xmss)\w*[-_]?(?:sha256_256|shake256_256|n32|256)/i.test(token);
+}
+__name(isCategory5, "isCategory5");
+var SIG = /* @__PURE__ */ __name(() => "sig", "SIG");
+var KEX = /* @__PURE__ */ __name(() => "kex", "KEX");
+var RULE_USE = {
+  "java-signature": SIG,
+  "java-keyagreement": KEX,
+  "java-jwt-lib": SIG,
+  "js-ecdh": KEX,
+  "js-webcrypto": /* @__PURE__ */ __name((m) => /ECDH|X25519/.test(m[0]) ? "kex" : /RSA-OAEP/.test(m[0]) ? "unclassified" : "sig", "js-webcrypto"),
+  "py-ecdh": KEX,
+  "go-classical": /* @__PURE__ */ __name((m) => /\.(?:Sign|Verify)\w*\(/.test(m[0]) ? "sig" : "unclassified", "go-classical"),
+  "go-ecdh": KEX,
+  "cs-classical": /* @__PURE__ */ __name((m) => /ECDiffieHellman/.test(m[0]) ? "kex" : /ECDsa|DSA/.test(m[0]) && !/^RSA/.test(m[0]) ? "sig" : "unclassified", "cs-classical"),
+  "cs-jwt": SIG,
+  "rs-classical": /* @__PURE__ */ __name((m) => /signature::/.test(m[0]) ? "sig" : /agreement::/.test(m[0]) ? "kex" : "unclassified", "rs-classical"),
+  "jwt-asym-alg": SIG,
+  "tls-groups": KEX,
+  "tls-ciphers-kex": KEX
+};
+function sshUse(directive) {
+  return /^kexalgorithms$/i.test(directive) ? "kex" : "sig";
+}
+__name(sshUse, "sshUse");
+function ruleUse(ruleId, m) {
+  return RULE_USE[ruleId]?.(m) ?? "unclassified";
+}
+__name(ruleUse, "ruleUse");
 var HYBRID_CODE_SOURCE = String.raw`X25519MLKEM768|SecP256r1MLKEM768|SecP384r1MLKEM1024|X25519Kyber768Draft00|x25519_kyber768|mlkem\d+x25519|x25519mlkem\d+|x-?wing|kyber\d+x25519|sntrup761x25519`;
 var HYBRID_CODE = new RegExp(String.raw`(?<![A-Za-z0-9])(?:${HYBRID_CODE_SOURCE})`, "i");
 var HYBRID_GROUP = new RegExp(String.raw`\b(?:X25519MLKEM768|SecP256r1MLKEM768|SecP384r1MLKEM1024|X25519Kyber768Draft00|x25519_kyber768|mlkem768x25519-sha256|sntrup761x25519-sha512(?:@openssh\.com)?|MLKEM(?:512|768|1024)|ML-KEM-(?:512|768|1024))\b|(?<![A-Za-z0-9])(?:mlkem\d+x25519|x25519mlkem\d+|x-?wing|kyber\d+x25519|sntrup761x25519)`, "i");
@@ -9877,7 +10174,13 @@ async function runWalk(ctx, readers, signal) {
           push({ ...base, rule: `key-material-${k.block}`, severity: "info", algorithm: "opaque" });
           continue;
         }
-        push({ ...base, rule: `key-material-${k.block}`, severity: k.pqc ? "pqc" : "quantum", algorithm: k.algorithm });
+        push({
+          ...base,
+          rule: `key-material-${k.block}`,
+          severity: k.pqc ? "pqc" : "quantum",
+          algorithm: k.algorithm,
+          ...k.pqc ? { token: k.algorithm, std_class: classifyPqc(k.algorithm), param_set: pqcParamSet(k.algorithm) } : { use: "unclassified" }
+        });
         if (k.algorithm === "RSA" && k.key_bits && k.key_bits < 2048) push({ ...base, rule: "key-material-short-rsa", severity: "red", weak: "short-rsa", algorithm: `RSA-${k.key_bits}` });
         if (/P256$/.test(k.algorithm)) push({ ...base, rule: "key-material-p256", severity: "yellow", weak: "cnsa-strength", algorithm: "P-256" });
         if (k.algorithm === "DSA") push({ ...base, rule: "key-material-dsa", severity: "red", weak: "broken-cipher", algorithm: "DSA" });
@@ -9927,7 +10230,8 @@ function scanText(path, cls, family, text, push, addSuppressed, callFiles, confi
   const emitFinding = push;
   push = /* @__PURE__ */ __name((f) => {
     if (hybridFile && f.severity === "quantum" && HYBRID_KEX_COMPONENTS.has(f.algorithm) && (f.kind === "call-site" || f.kind === "import")) {
-      emitFinding({ ...f, severity: "pqc", kind: "hybrid-component" });
+      const { use: _use, ...rest } = f;
+      emitFinding({ ...rest, severity: "pqc", kind: "hybrid-component" });
       return;
     }
     emitFinding(f);
@@ -9940,8 +10244,12 @@ function scanText(path, cls, family, text, push, addSuppressed, callFiles, confi
     const hybridLine = HYBRID_GROUP.exec(line);
     if (hybridLine && family !== "tls-config" && family !== "ssh-config") {
       const re = isSource ? HYBRID_CODE : HYBRID_GROUP;
-      const algorithms = new Set([...line.matchAll(new RegExp(re.source, "gi"))].map((m) => pqcAlg(m[0])));
-      for (const algorithm of algorithms) push({ ...base, rule: "hybrid-group-line", kind: "pqc-use", severity: "pqc", algorithm });
+      const tokens = /* @__PURE__ */ new Map();
+      for (const m of line.matchAll(new RegExp(re.source, "gi"))) {
+        const a = pqcAlg(m[0]);
+        if (!tokens.has(a)) tokens.set(a, m[0]);
+      }
+      for (const [algorithm, token] of tokens) push({ ...base, rule: "hybrid-group-line", kind: "pqc-use", severity: "pqc", algorithm, token, std_class: classifyPqc(token), param_set: pqcParamSet(token) });
     }
     for (const rule of rules) {
       if (hybridLine && HYBRID_LINE_EXEMPT.has(rule.id)) continue;
@@ -9968,7 +10276,16 @@ function scanText(path, cls, family, text, push, addSuppressed, callFiles, confi
         }
       }
       if (rule.id === "java-short-rsa" && !RSA_NEAR.test(window)) continue;
-      const emit = /* @__PURE__ */ __name((algorithm) => push({ ...base, rule: rule.id, kind: rule.kind, severity: rule.severity, ...rule.weak ? { weak: rule.weak } : {}, algorithm }), "emit");
+      const emit = /* @__PURE__ */ __name((algorithm, use) => push({
+        ...base,
+        rule: rule.id,
+        kind: rule.kind,
+        severity: rule.severity,
+        ...rule.weak ? { weak: rule.weak } : {},
+        algorithm,
+        ...rule.severity === "quantum" ? { use: use ?? ruleUse(rule.id, m) } : {},
+        ...rule.severity === "pqc" ? { token: m[0].trim(), std_class: classifyPqc(m[0]), param_set: pqcParamSet(m[0]) } : {}
+      }), "emit");
       if (rule.id === "tls-groups") {
         if (HYBRID_GROUP.test(m[1])) continue;
         for (const a of tlsGroupAlgorithms(m[1])) emit(a);
@@ -9983,7 +10300,7 @@ function scanText(path, cls, family, text, push, addSuppressed, callFiles, confi
         const hybrid = /mlkem|sntrup/i.test(m[2]);
         for (const a of sshAlgorithms(m[2])) {
           if (key === "kexalgorithms" && hybrid) continue;
-          emit(a);
+          emit(a, sshUse(key));
         }
         continue;
       }
@@ -10044,7 +10361,7 @@ __name(wrapperContext, "wrapperContext");
 function importBoundRules(family, text) {
   if (family !== "py") return [];
   const out = [];
-  const add = /* @__PURE__ */ __name((id, algorithm, name, bare) => {
+  const add2 = /* @__PURE__ */ __name((id, algorithm, name, bare) => {
     const n = name.replace(/[^\w]/g, "");
     if (!n) return;
     out.push({
@@ -10063,14 +10380,14 @@ function importBoundRules(family, text) {
   for (let m = fromHashlib.exec(text); m; m = fromHashlib.exec(text)) {
     for (const part of m[1].replace(/[()]/g, "").split(",")) {
       const mm = /^\s*(md5|sha1)(?:\s+as\s+(\w+))?\s*$/.exec(part);
-      if (mm) add(`py-import-${mm[1]}`, mm[1] === "md5" ? "MD5" : "SHA-1", mm[2] ?? mm[1], true);
+      if (mm) add2(`py-import-${mm[1]}`, mm[1] === "md5" ? "MD5" : "SHA-1", mm[2] ?? mm[1], true);
     }
   }
   const fromCrypto = /^[ \t]*from\s+Crypto\.Hash\s+import\s+([^\n#]+)/gm;
   for (let m = fromCrypto.exec(text); m; m = fromCrypto.exec(text)) {
     for (const part of m[1].replace(/[()]/g, "").split(",")) {
       const mm = /^\s*(MD5|SHA1?)\s+as\s+(\w+)\s*$/.exec(part);
-      if (mm) add(`py-import-${mm[1].toLowerCase()}`, mm[1] === "MD5" ? "MD5" : "SHA-1", mm[2], false);
+      if (mm) add2(`py-import-${mm[1].toLowerCase()}`, mm[1] === "MD5" ? "MD5" : "SHA-1", mm[2], false);
     }
   }
   return out;
@@ -10115,6 +10432,35 @@ __name(walkNote, "walkNote");
 // ../../src/scan/detectors/sec11.ts
 var WHAT_IT_TAKES15 = `run the crypto rule pack over every core and non-core file (the read budget ended first); scan a narrower sub-tree, or ${liftHint("read-budget")}`;
 var MAX_LISTED = 200;
+var zero = /* @__PURE__ */ __name(() => ({ kex: 0, sig: 0, unclassified: 0 }), "zero");
+function byAlgorithmUse(vulnerable) {
+  const out = {};
+  for (const f of vulnerable) {
+    const a = out[f.algorithm] ??= { core: zero(), non_core: zero(), discounted: zero() };
+    const bucket = f.path_class === "core" ? a.core : DISCOUNTED.has(f.path_class) ? a.discounted : a.non_core;
+    bucket[f.use === "kex" || f.use === "sig" ? f.use : "unclassified"]++;
+  }
+  return Object.fromEntries(Object.entries(out).sort((x, y) => x[0].localeCompare(y[0])));
+}
+__name(byAlgorithmUse, "byAlgorithmUse");
+function pqcByClass(pqc) {
+  const m = /* @__PURE__ */ new Map();
+  for (const f of pqc) {
+    if (f.kind === "hybrid-component") continue;
+    const std = f.std_class ?? "non-standard";
+    const ps = f.param_set ?? null;
+    const key = `${f.algorithm}\0${std}\0${ps ?? ""}`;
+    const e = m.get(key) ?? { algorithm: f.algorithm, std_class: std, param_set: ps, core: 0, counted: 0, discounted: 0 };
+    if (DISCOUNTED.has(f.path_class)) e.discounted++;
+    else {
+      e.counted++;
+      if (f.path_class === "core") e.core++;
+    }
+    m.set(key, e);
+  }
+  return [...m.values()].sort((a, b) => a.algorithm.localeCompare(b.algorithm) || a.std_class.localeCompare(b.std_class) || String(a.param_set).localeCompare(String(b.param_set)));
+}
+__name(pqcByClass, "pqcByClass");
 async function detectSec11(ctx, signal) {
   const started = Date.now();
   const scanP = scanCrypto(ctx, signal);
@@ -10138,6 +10484,7 @@ async function detectSec11(ctx, signal) {
           line: f.line,
           path_class: f.path_class,
           ecosystem: f.ecosystem,
+          ...f.use ? { use: f.use } : {},
           ...f.key_bits ? { key_bits: f.key_bits } : {}
         })),
         findings_listed_truncated: ordered.length > MAX_LISTED,
@@ -10145,7 +10492,16 @@ async function detectSec11(ctx, signal) {
         vulnerable_counted: counted.length,
         vulnerable_core: core.length,
         by_algorithm: byAlgorithm,
-        pqc_adoption: coreFirst(pqc).slice(0, 50).map((f) => ({ algorithm: f.algorithm, kind: f.kind, file: f.file, line: f.line, path_class: f.path_class })),
+        by_algorithm_use: byAlgorithmUse(vulnerable),
+        pqc_by_class: pqcByClass(pqc),
+        pqc_adoption: coreFirst(pqc).slice(0, 50).map((f) => ({
+          algorithm: f.algorithm,
+          kind: f.kind,
+          file: f.file,
+          line: f.line,
+          path_class: f.path_class,
+          ...f.std_class ? { token: f.token, std_class: f.std_class, param_set: f.param_set ?? null } : {}
+        })),
         hybrid_kex: hybridKex,
         hybrid_components: pqc.filter((f) => f.kind === "hybrid-component").length,
         key_material_opaque: opaque.length,
@@ -10184,6 +10540,17 @@ __name(detectSec11, "detectSec11");
 
 // ../../src/scan/detectors/sec12.ts
 var MAX_LISTED2 = 200;
+function cnsaStrength(fs) {
+  const out = {};
+  for (const f of fs) {
+    const e = out[f.algorithm] ??= { core: 0, non_core: 0, discounted: 0 };
+    if (f.path_class === "core") e.core++;
+    else if (DISCOUNTED.has(f.path_class)) e.discounted++;
+    else e.non_core++;
+  }
+  return Object.fromEntries(Object.entries(out).sort((a, b) => a[0].localeCompare(b[0])));
+}
+__name(cnsaStrength, "cnsaStrength");
 async function detectSec12(ctx, signal) {
   const started = Date.now();
   const scanP = scanCrypto(ctx, signal);
@@ -10204,6 +10571,8 @@ async function detectSec12(ctx, signal) {
         red_core: redCore.length,
         red_counted: red.length,
         yellow_counted: yellow.length,
+        // Uncapped CNSA-strength tally for the PQC strength grade (add-pqc-readiness-score D2/D7); P-256 is graded as exposure, not here.
+        cnsa_strength: cnsaStrength(weak.filter((f) => f.severity === "yellow" && f.weak === "cnsa-strength" && f.algorithm !== "P-256")),
         discounted: weak.length - counted.length,
         suppressed: scan.suppressed,
         ecosystems_detected: scan.languages_detected,
@@ -10282,7 +10651,7 @@ function nodeFloor(spec) {
 __name(nodeFloor, "nodeFloor");
 async function resolveRuntimes(ctx, ecosystems) {
   const out = [];
-  const add = /* @__PURE__ */ __name((eco, pkg, version, source) => {
+  const add2 = /* @__PURE__ */ __name((eco, pkg, version, source) => {
     if (!lookupPqc(eco, pkg)) return;
     const r = resolvePqc(eco, pkg, version);
     out.push({ ecosystem: r.ecosystem, package: pkg, version, pqc_path: r.pqc_path, pqc_min_version: r.pqc_min_version, kind: "runtime", ...source ? { source } : {} });
@@ -10300,7 +10669,7 @@ async function resolveRuntimes(ctx, ecosystems) {
         break;
       }
     }
-    add("go", "go-stdlib", v, src);
+    add2("go", "go-stdlib", v, src);
   }
   if (ecosystems.has("js")) {
     let v = null;
@@ -10327,7 +10696,7 @@ async function resolveRuntimes(ctx, ecosystems) {
         }
       }
     }
-    add("js", "node", v, src);
+    add2("js", "node", v, src);
   }
   if (ecosystems.has("java")) {
     let v = null;
@@ -10342,7 +10711,7 @@ async function resolveRuntimes(ctx, ecosystems) {
         break;
       }
     }
-    add("java", "jdk", v, src);
+    add2("java", "jdk", v, src);
   }
   if (ecosystems.has("csharp")) {
     let v = null;
@@ -10358,7 +10727,7 @@ async function resolveRuntimes(ctx, ecosystems) {
         break;
       }
     }
-    add("csharp", "dotnet", v, src);
+    add2("csharp", "dotnet", v, src);
   }
   return out;
 }
@@ -10393,6 +10762,7 @@ async function detectSec13(ctx, signal) {
         direct_call_files_core: coreCalls.length,
         direct_call_sample: callFiles.slice(0, 20).map((f) => f.file),
         wrapper_modules: wrappers.slice(0, 20),
+        wrapper_modules_total: wrappers.length,
         config_selected_algorithms: configFiles.length > 0,
         config_selected_files: configFiles.slice(0, 10).map((f) => f.file),
         cbom_present: scan.cbom_path != null,
@@ -11335,11 +11705,11 @@ var SCORERS = {
 };
 function flattenFacts(facts, detectorId) {
   const normalized = detectorId.toLowerCase().replace("-", "");
-  const inner = facts[normalized];
-  if (inner && typeof inner === "object" && !Array.isArray(inner)) return inner;
-  const lower = detectorId.toLowerCase();
-  const inner2 = facts[lower];
+  const inner2 = facts[normalized];
   if (inner2 && typeof inner2 === "object" && !Array.isArray(inner2)) return inner2;
+  const lower = detectorId.toLowerCase();
+  const inner22 = facts[lower];
+  if (inner22 && typeof inner22 === "object" && !Array.isArray(inner22)) return inner22;
   const keys = Object.keys(facts);
   if (keys.length === 1 && typeof facts[keys[0]] === "object" && facts[keys[0]] !== null) {
     const v = facts[keys[0]];
@@ -11479,11 +11849,11 @@ __name(unwrapFact, "unwrapFact");
 function evalG1(byId) {
   const f = byId.get("SEC-02");
   if (!f || f.error) return { id: "G1", name: "Credential exposure", status: "unevaluable", source_rows: ["SEC-02"], note: "needs live secrets scan (no tree/history fact) \u2014 unevaluable: source row unknown" };
-  const inner = unwrapFact("SEC-02", f);
-  const verified = inner.verified_live ?? 0;
-  const tree = inner.tree_findings;
-  const historyFull = inner.history_scanned_full;
-  const historyOnly = inner.history_only_findings;
+  const inner2 = unwrapFact("SEC-02", f);
+  const verified = inner2.verified_live ?? 0;
+  const tree = inner2.tree_findings;
+  const historyFull = inner2.history_scanned_full;
+  const historyOnly = inner2.history_only_findings;
   if (verified > 0) return { id: "G1", name: "Credential exposure", status: "proven", source_rows: ["SEC-02"], note: "verified-live secret found" };
   if (Array.isArray(tree) && tree.length > 0) return { id: "G1", name: "Credential exposure", status: "proven", source_rows: ["SEC-02"], note: `current-tree finding: ${tree.length} rule(s)` };
   if (historyFull === true && Array.isArray(tree) && tree.length === 0 && (historyOnly ?? 0) === 0) return { id: "G1", name: "Credential exposure", status: "not-proven", source_rows: ["SEC-02"], note: "clean tree + full history" };
@@ -11493,9 +11863,9 @@ __name(evalG1, "evalG1");
 function evalG2(byId) {
   const f = byId.get("SEC-01");
   if (!f || f.error) return { id: "G2", name: "Crit CVE > 14d", status: "unevaluable", source_rows: ["SEC-01"], note: "needs SCA + reachability (no lockfile fact) \u2014 unevaluable: source row unknown" };
-  const inner = unwrapFact("SEC-01", f);
-  const over = inner.critical_open_over_14d ?? 0;
-  const findings = inner.findings;
+  const inner2 = unwrapFact("SEC-01", f);
+  const over = inner2.critical_open_over_14d ?? 0;
+  const findings = inner2.findings;
   const hasReachable = Array.isArray(findings) && findings.some((r) => r.in_core_import_closure === true);
   if (over > 0 && hasReachable) return { id: "G2", name: "Crit CVE > 14d", status: "proven", source_rows: ["SEC-01"], note: `critical_open_over_14d=${over} reachable-from-core` };
   if (over === 0) return { id: "G2", name: "Crit CVE > 14d", status: "not-proven", source_rows: ["SEC-01"], note: "no critical >14d" };
@@ -11505,9 +11875,9 @@ __name(evalG2, "evalG2");
 function evalG3(byId) {
   const f = byId.get("ECOS-01");
   if (!f || f.error) return { id: "G3", name: "Runtime EOL", status: "unevaluable", source_rows: ["ECOS-01"], note: "needs endoflife lookup (no runtime fact) \u2014 unevaluable: source row unknown" };
-  const inner = unwrapFact("ECOS-01", f);
-  const runtimes = inner.runtimes;
-  const lookupOk = inner.lookup_ok;
+  const inner2 = unwrapFact("ECOS-01", f);
+  const runtimes = inner2.runtimes;
+  const lookupOk = inner2.lookup_ok;
   if (lookupOk === false) return { id: "G3", name: "Runtime EOL", status: "needs-verification", source_rows: ["ECOS-01"], note: "endoflife lookup failed \u2014 estimated" };
   if (Array.isArray(runtimes)) {
     const past = runtimes.filter((r) => r.is_past_eol === true);
@@ -11520,9 +11890,9 @@ __name(evalG3, "evalG3");
 function evalG8(byId) {
   const f = byId.get("ECOS-05");
   if (!f || f.error) return { id: "G8", name: "Copyleft in core", status: "unevaluable", source_rows: ["ECOS-05"], note: "needs SBOM (no license fact) \u2014 unevaluable: source row unknown" };
-  const inner = unwrapFact("ECOS-05", f);
-  const strong = inner.copyleft_strong;
-  const closed = inner.closed_source_distribution_likely;
+  const inner2 = unwrapFact("ECOS-05", f);
+  const strong = inner2.copyleft_strong;
+  const closed = inner2.closed_source_distribution_likely;
   if (Array.isArray(strong) && strong.length > 0 && closed === true) return { id: "G8", name: "Copyleft in core", status: "proven", source_rows: ["ECOS-05"], note: `copyleft_strong ${strong.length} with closed distribution` };
   if (Array.isArray(strong) && strong.length === 0) return { id: "G8", name: "Copyleft in core", status: "not-proven", source_rows: ["ECOS-05"], note: "no strong copyleft" };
   return { id: "G8", name: "Copyleft in core", status: "needs-verification", source_rows: ["ECOS-05"], note: "copyleft present but distribution posture ambiguous" };
@@ -11531,8 +11901,8 @@ __name(evalG8, "evalG8");
 function evalG6(byId) {
   const f08 = byId.get("VEL-08");
   if (!f08 || f08.error) return { id: "G6", name: "Delivery is on fire", status: "unevaluable", source_rows: ["VEL-03", "VEL-08"], note: "needs deploy data (no VEL-08 fact) \u2014 unevaluable: source row unknown" };
-  const inner = unwrapFact("VEL-08", f08);
-  const manual = inner.manual_steps ?? (inner.cd_chain ? 1 : 0);
+  const inner2 = unwrapFact("VEL-08", f08);
+  const manual = inner2.manual_steps ?? (inner2.cd_chain ? 1 : 0);
   return { id: "G6", name: "Delivery is on fire", status: "needs-verification", source_rows: ["VEL-03", "VEL-08"], note: `VEL-08 manual_steps=${manual}; CFR unknown \u2014 needs deploy data` };
 }
 __name(evalG6, "evalG6");
@@ -11555,11 +11925,11 @@ __name(evaluateGates, "evaluateGates");
 init_applicability();
 function flattenFacts2(facts, detectorId) {
   const normalized = detectorId.toLowerCase().replace("-", "");
-  const inner = facts[normalized];
-  if (inner && typeof inner === "object" && !Array.isArray(inner)) return inner;
-  const lower = detectorId.toLowerCase();
-  const inner2 = facts[lower];
+  const inner2 = facts[normalized];
   if (inner2 && typeof inner2 === "object" && !Array.isArray(inner2)) return inner2;
+  const lower = detectorId.toLowerCase();
+  const inner22 = facts[lower];
+  if (inner22 && typeof inner22 === "object" && !Array.isArray(inner22)) return inner22;
   const keys = Object.keys(facts);
   if (keys.length === 1 && typeof facts[keys[0]] === "object" && facts[keys[0]] !== null) {
     const v = facts[keys[0]];
@@ -12511,6 +12881,244 @@ function deriveNextBandPath(input2) {
 }
 __name(deriveNextBandPath, "deriveNextBandPath");
 
+// ../../src/scan/scoring/pqc.ts
+init_rubric();
+var CONFIG = rubric_default.pqc;
+var ZERO = /* @__PURE__ */ __name(() => ({ kex: 0, sig: 0, unclassified: 0 }), "ZERO");
+var sumUse = /* @__PURE__ */ __name((u) => u.kex + u.sig + u.unclassified, "sumUse");
+var add = /* @__PURE__ */ __name((a, b) => ({ kex: a.kex + b.kex, sig: a.sig + b.sig, unclassified: a.unclassified + b.unclassified }), "add");
+function isPqcProfile(v) {
+  return PQC_PROFILES.includes(v);
+}
+__name(isPqcProfile, "isPqcProfile");
+function exposureCap() {
+  return BAND_FLOORS.high - 1;
+}
+__name(exposureCap, "exposureCap");
+function inner(rec, key) {
+  const f = rec?.facts;
+  return f && typeof f === "object" ? f[key] : void 0;
+}
+__name(inner, "inner");
+function exposureGrade(f) {
+  const counted = Number(f.vulnerable_counted ?? 0);
+  const core = Number(f.vulnerable_core ?? 0);
+  const adoption = (f.pqc_adoption ?? []).length > 0;
+  const hybrid = f.hybrid_kex ?? false;
+  if (counted === 0) return f.truncated_counted ? 2 : 3;
+  if (core === 0) return 2;
+  return adoption || hybrid ? 1 : 0;
+}
+__name(exposureGrade, "exposureGrade");
+var HYBRID = /^(?:X25519|SecP\d+r1)MLKEM/i;
+function pqcStatusKey(e) {
+  if (e.std_class !== "fips") return "non-standard";
+  if (HYBRID.test(e.algorithm)) return "hybrid";
+  return e.algorithm;
+}
+__name(pqcStatusKey, "pqcStatusKey");
+function classicalKey(algorithm) {
+  return /^ECDSA-/.test(algorithm) ? "ECDSA" : /^RSA-\d+$/.test(algorithm) ? "RSA" : algorithm;
+}
+__name(classicalKey, "classicalKey");
+function pqcUse(algorithm) {
+  return /ML-KEM|MLKEM|X-Wing|sntrup|kyber/i.test(algorithm) ? "kex" : "sig";
+}
+__name(pqcUse, "pqcUse");
+function statusFor(profile, key) {
+  const row = CONFIG.status[profile]?.[key];
+  if (row) return row;
+  const src = CONFIG.profiles.find((p) => p.id === profile)?.source ?? profile;
+  return { status: "no status recorded for this algorithm under the profile", reference: src };
+}
+__name(statusFor, "statusFor");
+function standardUnder(profile, e) {
+  if (e.std_class !== "fips") return false;
+  if (profile === "cnsa2") return isCategory5(e.param_set);
+  return true;
+}
+__name(standardUnder, "standardUnder");
+function roundHalfUp(x) {
+  return Math.floor(x + 0.5 + 1e-9);
+}
+__name(roundHalfUp, "roundHalfUp");
+var ZERO_EFFORT = {
+  classical_core: { kex: 0, sig: 0, unclassified: 0, total: 0 },
+  classical_counted: 0,
+  call_site_files: 0,
+  call_site_files_core: 0,
+  libraries: { ready: 0, upgrade_required: 0, none: 0, unknown: 0 },
+  non_standard_pqc_uses: 0,
+  wrapper_modules: 0,
+  config_selected_algorithms: false,
+  cbom_present: false
+};
+function derivePqc(input2) {
+  const profile = input2.profile ?? DEFAULT_PQC_PROFILE;
+  const profileDef = CONFIG.profiles.find((p) => p.id === profile);
+  const rec = /* @__PURE__ */ __name((id) => input2.facts.find((f) => f.detectorId === id), "rec");
+  const row = /* @__PURE__ */ __name((id) => input2.rows.find((r) => r.id === id), "row");
+  const s11 = inner(rec("SEC-11"), "sec11") ?? {};
+  const s12 = inner(rec("SEC-12"), "sec12") ?? {};
+  const s13 = inner(rec("SEC-13"), "sec13") ?? {};
+  const graded = /* @__PURE__ */ __name((id) => ["measured", "estimated"].includes(row(id)?.status ?? "") && inner(rec(id), id.replace("-", "").toLowerCase()) != null, "graded");
+  const useStrength = profileDef.grades.includes("strength");
+  const byUse = s11.by_algorithm_use ?? {};
+  const pqcClasses = s11.pqc_by_class ?? [];
+  const cnsa = s12.cnsa_strength ?? {};
+  const notes = [];
+  const inventory = [];
+  let classicalCore = ZERO();
+  let classicalCounted = 0;
+  for (const [algorithm, pc] of Object.entries(byUse)) {
+    const counted = add(pc.core, pc.non_core);
+    classicalCore = add(classicalCore, pc.core);
+    classicalCounted += sumUse(counted);
+    const st = statusFor(profile, classicalKey(algorithm));
+    inventory.push({ algorithm, family: "classical", std_class: null, param_set: null, standard: null, uses: counted, core: sumUse(pc.core), counted: sumUse(counted), discounted: sumUse(pc.discounted), status: st.status, reference: st.reference });
+  }
+  inventory.sort((a, b) => b.counted - a.counted || b.discounted - a.discounted || a.algorithm.localeCompare(b.algorithm));
+  let nonStandardPqc = 0;
+  let pqcBelowCat5Core = 0;
+  let pqcBelowCat5 = 0;
+  const pqcEntries = [];
+  for (const e of pqcClasses) {
+    const standard = standardUnder(profile, e);
+    const st = statusFor(profile, pqcStatusKey(e));
+    const uses = ZERO();
+    uses[pqcUse(e.algorithm)] = e.counted;
+    if (e.std_class !== "fips") nonStandardPqc += e.counted + e.discounted;
+    if (useStrength && e.std_class === "fips" && !standard) {
+      pqcBelowCat5 += e.counted;
+      pqcBelowCat5Core += e.core ?? 0;
+      notes.push(e.param_set ? `${e.algorithm} ${e.param_set} is below Category 5, which CNSA 2.0 requires` : `${e.algorithm}: no parameter set is visible in source, so Category 5 could not be confirmed`);
+    }
+    pqcEntries.push({ algorithm: e.algorithm, family: "pqc", std_class: e.std_class, param_set: e.param_set, standard, uses, core: e.core ?? 0, counted: e.counted, discounted: e.discounted, status: st.status, reference: st.reference });
+  }
+  pqcEntries.sort((a, b) => b.counted - a.counted || a.algorithm.localeCompare(b.algorithm) || String(a.param_set).localeCompare(String(b.param_set)));
+  inventory.push(...pqcEntries);
+  let strengthCore = 0;
+  let strengthCounted = 0;
+  if (useStrength) {
+    for (const [algorithm, c] of Object.entries(cnsa)) {
+      const st = statusFor(profile, algorithm);
+      strengthCore += c.core;
+      strengthCounted += c.core + c.non_core;
+      inventory.push({ algorithm, family: "symmetric", std_class: null, param_set: null, standard: null, uses: { kex: 0, sig: 0, unclassified: c.core + c.non_core }, core: c.core, counted: c.core + c.non_core, discounted: c.discounted, status: st.status, reference: st.reference });
+    }
+  }
+  const strengthDiscounted = useStrength ? Object.values(cnsa).reduce((n, c) => n + c.discounted, 0) : 0;
+  const libs = s13.libraries ?? [];
+  const libTally = { ready: 0, upgrade_required: 0, none: 0, unknown: 0 };
+  for (const l of libs) {
+    if (l.pqc_path === "ready") libTally.ready++;
+    else if (l.pqc_path === "upgrade-required") libTally.upgrade_required++;
+    else if (l.pqc_path === "none") libTally.none++;
+    else libTally.unknown++;
+  }
+  const effort = rec("SEC-11") || rec("SEC-13") ? {
+    classical_core: { ...classicalCore, total: sumUse(classicalCore) },
+    classical_counted: classicalCounted,
+    call_site_files: Number(s13.direct_call_files ?? 0),
+    call_site_files_core: Number(s13.direct_call_files_core ?? 0),
+    libraries: libTally,
+    non_standard_pqc_uses: nonStandardPqc,
+    wrapper_modules: Number(s13.wrapper_modules_total ?? (s13.wrapper_modules ?? []).length),
+    config_selected_algorithms: s13.config_selected_algorithms ?? false,
+    cbom_present: s13.cbom_present ?? false
+  } : { ...ZERO_EFFORT };
+  const detected = s12.ecosystems_detected ?? [];
+  const uncovered = s12.ecosystems_uncovered ?? [];
+  const notExamined = (s11.not_examined ?? []).slice();
+  const scopeLimited = [s11, s13, ...useStrength ? [s12] : []].some((f) => f.truncated_counted === true);
+  const measConf = /* @__PURE__ */ __name((id) => rec(id)?.measurement?.confidence ?? "low", "measConf");
+  const confidence = [measConf("SEC-11"), measConf("SEC-13"), ...useStrength ? [measConf("SEC-12")] : []].includes("low") ? "low" : "medium";
+  const base = {
+    profile,
+    profile_source: profileDef.source,
+    confidence,
+    scope_limited: scopeLimited,
+    inventory,
+    effort,
+    not_examined: notExamined,
+    uncovered_ecosystems: uncovered,
+    notes: [...new Set(notes)]
+  };
+  const unscored = /* @__PURE__ */ __name((verdict, grades2 = {}) => ({ ...base, score: null, uncapped_score: null, capped: false, cap_reason: null, verdict, grades: grades2 }), "unscored");
+  const coverageGap = detected.length > 0 && detected.every((e) => uncovered.includes(e));
+  if (!graded("SEC-11") || !graded("SEC-13") || coverageGap) {
+    const grades2 = {};
+    if (graded("SEC-11")) grades2.exposure = exposureGrade(s11);
+    if (graded("SEC-13")) grades2.agility = row("SEC-13").score;
+    return unscored("insufficient-data", grades2);
+  }
+  const exposure = exposureGrade(s11);
+  const agility = row("SEC-13").score;
+  const grades = { exposure, agility };
+  let strength;
+  if (useStrength) {
+    const core = strengthCore + pqcBelowCat5Core;
+    const counted = strengthCounted + pqcBelowCat5;
+    const any = counted + strengthDiscounted;
+    strength = core > 0 ? 1 : any > 0 ? 2 : 3;
+    grades.strength = strength;
+  }
+  const adoption = (s11.pqc_adoption ?? []).length > 0;
+  const noClassical = Number(s11.vulnerable_counted ?? 0) === 0;
+  const allStandard = pqcClasses.every((e) => standardUnder(profile, e));
+  const gradeOf = /* @__PURE__ */ __name((g2) => g2 === "exposure" ? exposure : g2 === "agility" ? agility : strength ?? 3, "gradeOf");
+  const totalWeight = profileDef.grades.reduce((n, g2) => n + (CONFIG.weights[g2] ?? 0), 0);
+  const weighted = profileDef.grades.reduce((n, g2) => n + (CONFIG.weights[g2] ?? 0) * gradeOf(g2), 0);
+  const uncapped = roundHalfUp(100 * weighted / (3 * totalWeight));
+  const cap = exposureCap();
+  const capped = exposure === 0 && uncapped > cap;
+  const score = capped ? cap : uncapped;
+  const scored = /* @__PURE__ */ __name((verdict) => ({
+    ...base,
+    score,
+    uncapped_score: uncapped,
+    capped,
+    grades,
+    verdict,
+    cap_reason: capped ? "classical-only asymmetric cryptography on core paths with no post-quantum use anywhere; agility cannot lift the score above the High band floor" : null
+  }), "scored");
+  if (!adoption && noClassical) {
+    if (useStrength && strength !== void 0 && strength < 3) return scored("migration-owed");
+    return unscored("no-crypto-in-source", grades);
+  }
+  if (adoption) {
+    const safe = exposure === 3 && allStandard && (!useStrength || strength === 3);
+    return scored(safe ? "quantum-safe" : "in-transition");
+  }
+  return scored(exposure === 0 && agility <= 1 ? "not-started" : "migration-owed");
+}
+__name(derivePqc, "derivePqc");
+function evaluatePqcGate(pqc, opts) {
+  if (!opts.minVerdict) return { tripped: false, state: "" };
+  const min = opts.minVerdict;
+  if (isPqcRankedVerdict(pqc.verdict)) {
+    const tripped = PQC_VERDICT_RANK[pqc.verdict] < PQC_VERDICT_RANK[min];
+    return {
+      tripped,
+      state: ` gate:${tripped ? "trip" : "pass"}(pqc-min-verdict ${min})`,
+      ...tripped ? { message: `pqc gate trip: verdict ${pqc.verdict} ranks below --pqc-min-verdict ${min}` } : {}
+    };
+  }
+  if (opts.strict) {
+    return {
+      tripped: true,
+      state: ` gate:trip(pqc-min-verdict ${min}, ${pqc.verdict} unranked, --pqc-strict)`,
+      message: `pqc gate trip: verdict ${pqc.verdict} is unranked and --pqc-strict is set (--pqc-min-verdict ${min})`
+    };
+  }
+  return {
+    tripped: false,
+    state: ` gate:pass(pqc-min-verdict ${min}, ${pqc.verdict} unranked)`,
+    warning: `pqc gate: verdict ${pqc.verdict} is unranked, so --pqc-min-verdict ${min} cannot be compared and the gate passes; add --pqc-strict to fail on an unranked verdict`
+  };
+}
+__name(evaluatePqcGate, "evaluatePqcGate");
+
 // ../../src/scan/scoring/seal.ts
 init_rubric();
 var ARCH_ALLOW = /* @__PURE__ */ new Set(["library", "service", "cli", "infra", "docs", "agent-skills", "mixed", "unknown"]);
@@ -12626,6 +13234,7 @@ function sealScan(input2) {
     rows: mvp.rows,
     registry: bandPathRegistryFromRubric(rubric_default)
   });
+  const pqc = derivePqc({ facts: input2.facts, rows: mvp.rows, profile: input2.pqcProfile });
   const report = {
     id: input2.scanId ?? `ls_${Date.now().toString(36)}`,
     snapshot: {
@@ -12670,6 +13279,8 @@ function sealScan(input2) {
     // Target identity (report-identity): presentation-only, excluded from the
     // fingerprint, present only when the identity pass actually ran.
     ...input2.identity ? { identity: input2.identity } : {},
+    // PQC readiness: derived and excluded from the fingerprint (pqc-readiness D6).
+    pqc,
     report_schema: "1"
   };
   const trace = [...input2.trace];
@@ -12794,6 +13405,45 @@ function renderPathMarkdown(path, tier, score) {
   return lines;
 }
 __name(renderPathMarkdown, "renderPathMarkdown");
+function renderPqcHtml(pqc) {
+  const v = pqcView(pqc);
+  const rows = v.inventory.map((i) => `<tr><td>${esc(i.algorithm)}${i.detail ? ` <em>(${esc(i.detail)})</em>` : ""}</td><td>${esc(i.status)} <span class="meta">${esc(i.reference)}</span></td><td>${i.kex}</td><td>${i.sig}</td><td>${i.unclassified}</td></tr>`).join("\n");
+  return `<section class="pqc">
+<h2>${esc(v.heading)}</h2>
+<p><strong>${esc(v.headline)}</strong> \xB7 ${esc(v.profile)}${v.grades ? ` \xB7 ${esc(v.grades)}` : ""} \xB7 ${esc(v.confidence)}</p>
+${v.cap ? `<p class="pqccap">${esc(v.cap)}</p>
+` : ""}${v.statement ? `<p>${esc(v.statement)}</p>
+` : ""}${v.scope ? `<p>${esc(v.scope)}</p>
+` : ""}${rows ? `<table class="pqctable"><thead><tr><th>Algorithm</th><th>Status under ${esc(v.profile)}</th><th>Key exchange</th><th>Signature</th><th>Unclassified</th></tr></thead><tbody>
+${rows}
+</tbody></table>
+` : ""}<ul>
+${v.effort.map((l) => `<li>${esc(l)}</li>`).join("\n")}
+</ul>
+${v.notes.map((n) => `<p>${esc(n)}</p>
+`).join("")}${v.uncovered ? `<p>${esc(v.uncovered)}</p>
+` : ""}${v.notExamined ? `<p class="meta">${esc(v.notExamined)}</p>
+` : ""}</section>`;
+}
+__name(renderPqcHtml, "renderPqcHtml");
+function renderPqcMarkdown(pqc) {
+  const v = pqcView(pqc);
+  const lines = [`## ${v.heading}`, ``, `**${v.headline}** \xB7 ${v.profile}${v.grades ? ` \xB7 ${v.grades}` : ""} \xB7 ${v.confidence}`];
+  if (v.cap) lines.push(``, `> ${v.cap}`);
+  if (v.statement) lines.push(``, v.statement);
+  if (v.scope) lines.push(``, v.scope);
+  if (v.inventory.length) {
+    lines.push(``, `| Algorithm | Status under ${v.profile} | Key exchange | Signature | Unclassified |`, `|---|---|---|---|---|`);
+    for (const i of v.inventory) lines.push(`| ${i.algorithm}${i.detail ? ` (${i.detail})` : ""} | ${i.status} (${i.reference}) | ${i.kex} | ${i.sig} | ${i.unclassified} |`);
+  }
+  lines.push(``);
+  for (const l of v.effort) lines.push(`- ${l}`);
+  for (const n of v.notes) lines.push(``, n);
+  if (v.uncovered) lines.push(``, v.uncovered);
+  if (v.notExamined) lines.push(``, `_${v.notExamined}_`);
+  return lines;
+}
+__name(renderPqcMarkdown, "renderPqcMarkdown");
 function renderHtml(r) {
   const nextStep = assessmentNextStep({
     tier: r.tier,
@@ -12823,6 +13473,7 @@ function renderHtml(r) {
 <style>
 body{font-family:system-ui,-apple-system,sans-serif;max-width:760px;margin:2rem auto;padding:0 1rem;color:#111;line-height:1.5}
 .score{font-size:2.5rem;font-weight:700}.band{display:inline-block;padding:.2rem .6rem;border-radius:999px;background:#111;color:#fff;font-weight:600}
+.pqctable{border-collapse:collapse;width:100%;font-size:.9rem}.pqctable th,.pqctable td{border-bottom:1px solid #ddd;padding:.25rem .4rem;text-align:left}.pqccap{border-left:3px solid #111;padding-left:.6rem}
 .meta{color:#555;font-size:.9rem}.cta{border:1px solid #111;padding:1rem;border-radius:.5rem;margin:1.5rem 0}
 .identity{color:#333;font-size:.95rem;font-family:ui-monospace,monospace;margin:0 0 .5rem}
 h2{margin-top:2rem}ul{padding-left:1.2rem}
@@ -12831,7 +13482,8 @@ h2{margin-top:2rem}ul{padding-left:1.2rem}
 <body>
 ${identityLine}${headline}
 <p class="meta">${esc(r.repo)} \xB7 commit ${esc(commitShort)} \xB7 ${esc(r.scannedAt)} \xB7 ${esc(r.runId)} \xB7 ${esc(r.status)} \xB7 coverage ${r.coverage.measured}m/${r.coverage.estimated}e/${r.coverage.unknown}u${r.fingerprint ? ` \xB7 fingerprint ${esc(r.fingerprint.slice(0, 12))}` : ""}</p>
-${capNotice}<h2>Top risks</h2>
+${capNotice}${r.pqc ? `${renderPqcHtml(r.pqc)}
+` : ""}<h2>Top risks</h2>
 <ul>${risks || "<li>No deductions \u2014 clean scan.</li>"}</ul>
 ${r.nextBandPath ? `${renderPathHtml(r.nextBandPath, r.tier, r.score)}
 ` : ""}<h2>Detail</h2>
@@ -12865,6 +13517,10 @@ function renderMarkdown(r) {
   lines.push(``);
   if (r.gateCapped && r.uncappedTier) {
     lines.push(`> **Verdict capped at ${r.tier}.** ${gateCapStatement(r.cappedByGates ?? [], r.uncappedTier)}`);
+    lines.push(``);
+  }
+  if (r.pqc) {
+    lines.push(...renderPqcMarkdown(r.pqc));
     lines.push(``);
   }
   lines.push(`## Top 5 risks`);
@@ -13559,7 +14215,7 @@ function ratchetOutcome(delta, tolerance) {
 __name(ratchetOutcome, "ratchetOutcome");
 
 // ../../bin/scan.ts
-var USAGE = `leapscore-scan [scan] [<path> | --repo <owner/repo>] --out <dir> [--strict] [--fail-under <0-100> | --fail-under-band <critical|high|moderate|low>] [--baseline <report.json> [--ratchet[=<tolerance-pp>]]] [--badge <path>] [--sha <sha>] [--engine-ref <sha>] [--score-policy frozen|legacy] [--limits relaxed|bounded] [--limit <name>=<value>]...
+var USAGE = `leapscore-scan [scan] [<path> | --repo <owner/repo>] --out <dir> [--strict] [--fail-under <0-100> | --fail-under-band <critical|high|moderate|low>] [--baseline <report.json> [--ratchet[=<tolerance-pp>]]] [--badge <path>] [--sha <sha>] [--engine-ref <sha>] [--score-policy frozen|legacy] [--pqc-profile nist|cnsa2] [--pqc-min-verdict <verdict> [--pqc-strict]] [--limits relaxed|bounded] [--limit <name>=<value>]...
 
   scan <path>             Local directory scan (default entry): no clone, no GH-API, 28 local detectors
   --repo <owner/repo>     Remote scan subject as owner/repo (no https:// prefix, no .git suffix)
@@ -13582,6 +14238,12 @@ var USAGE = `leapscore-scan [scan] [<path> | --repo <owner/repo>] --out <dir> [-
                           report trio or the score fingerprint. Refuses fixtures and delta documents.
   --engine-ref <sha>      Pinned engine ref for meta.engineSha7 identity (else LEAPSCORE_SHA/git/unknown)
   --score-policy <p>      Headline policy: frozen (default; unknowns disclosed as unscored) or legacy (renormalized reference as headline, one-release escape hatch)
+  --pqc-profile <p>       PQC readiness standard: nist (default; NIST IR 8547) or cnsa2 (CNSA 2.0). Changes only the PQC
+                          block: the headline, rows and score fingerprint are identical under either profile.
+  --pqc-min-verdict <v>   Exit 3 when the sealed PQC verdict ranks below <v> (quantum-safe|in-transition|migration-owed|
+                          not-started). An unranked verdict (no-crypto-in-source, insufficient-data) passes with a warning.
+  --pqc-strict            Make an unranked PQC verdict trip --pqc-min-verdict too. Requires --pqc-min-verdict. Not the
+                          offline --strict flag: allowed with --repo and not part of the fingerprint.
   --limits <profile>      Coverage limits: relaxed (default; no aggregate read/count budgets, 30 min killer) or
                           bounded (the fixed budgets, 240s killer). Env: LEAPSCORE_LIMITS=<profile>[,<name>=<value>...].
                           A non-bounded profile is recorded in meta.limits and joins the score fingerprint.
@@ -13591,10 +14253,11 @@ var USAGE = `leapscore-scan [scan] [<path> | --repo <owner/repo>] --out <dir> [-
                           lifts a size or count. Per-file safety caps and path filters are not overridable.
   --help                  Print this usage
 
-  Exits: 0 pass \xB7 1 crash \xB7 2 usage-or-refused \xB7 3 threshold trip (--fail-under / --fail-under-band) or ratchet trip (--ratchet)
+  Exits: 0 pass \xB7 1 crash \xB7 2 usage-or-refused \xB7 3 threshold trip (--fail-under / --fail-under-band / --pqc-min-verdict) or ratchet trip (--ratchet)
   Stdout: one line \u2014 score/band, gates, coverage, threshold state, compact next-band path clause when the
   sealed report carries a path, then the band-specific next step with the tracked assessment URL once (final token).
-  With --baseline, one additional delta summary line follows the sealed-run line.
+  With --baseline, one additional delta summary line follows the sealed-run line. A PQC line follows them:
+  "PQC: <verdict> (<score>/100 | unscored, <standard>)", plus the gate state when --pqc-min-verdict is set.
 
   Issue surfacing moved to the standalone app: use \`surface --from <dir>/report.json --repo <owner/repo>\`
   (apps/surface) instead of the removed --surface / --surface-from flags.`;
@@ -13629,6 +14292,9 @@ function parseArgs(argv) {
     } else if (a.startsWith("--ratchet=")) out.ratchet = a.slice("--ratchet=".length);
     else if (a === "--badge") out.badge = argv[++i] ?? "";
     else if (a === "--score-policy") out.scorePolicy = argv[++i];
+    else if (a === "--pqc-profile") out.pqcProfile = argv[++i] ?? "";
+    else if (a === "--pqc-min-verdict") out.pqcMinVerdict = argv[++i] ?? "";
+    else if (a === "--pqc-strict") out.pqcStrict = true;
     else if (a === "--limits") out.limits = argv[++i] ?? "";
     else if (a === "--limit") (out.limitOverrides ??= []).push(argv[++i] ?? "");
     else if (a.startsWith("--limits=")) out.limits = a.slice("--limits=".length);
@@ -13645,6 +14311,8 @@ function parseArgs(argv) {
     else if (a.startsWith("--baseline=")) out.baseline = a.slice("--baseline=".length);
     else if (a.startsWith("--badge=")) out.badge = a.slice("--badge=".length);
     else if (a.startsWith("--score-policy=")) out.scorePolicy = a.slice("--score-policy=".length);
+    else if (a.startsWith("--pqc-profile=")) out.pqcProfile = a.slice("--pqc-profile=".length);
+    else if (a.startsWith("--pqc-min-verdict=")) out.pqcMinVerdict = a.slice("--pqc-min-verdict=".length);
     else if (a.startsWith("--surface-from=")) out.surfaceFrom = a.slice("--surface-from=".length);
     else if (a.startsWith("--repo-a=")) out.repoA = a.slice("--repo-a=".length);
     else if (a.startsWith("--run-url=")) out.runUrl = a.slice("--run-url=".length);
@@ -13681,6 +14349,20 @@ ${USAGE}`);
   return name;
 }
 __name(parseFailUnderBand, "parseFailUnderBand");
+function parsePqcProfile(raw) {
+  if (raw == null) return DEFAULT_PQC_PROFILE;
+  if (isPqcProfile(raw)) return raw;
+  throw new Error(`invalid --pqc-profile ${JSON.stringify(raw)}: expected ${PQC_PROFILES.join("|")}
+${USAGE}`);
+}
+__name(parsePqcProfile, "parsePqcProfile");
+function parsePqcMinVerdict(raw) {
+  if (raw == null) return void 0;
+  if (isPqcRankedVerdict(raw)) return raw;
+  throw new Error(`invalid --pqc-min-verdict ${JSON.stringify(raw)}: expected ${Object.keys(PQC_VERDICT_RANK).join("|")}
+${USAGE}`);
+}
+__name(parsePqcMinVerdict, "parsePqcMinVerdict");
 function parseScorePolicy(raw) {
   if (raw == null || raw === "") return "frozen";
   if (raw === "frozen" || raw === "legacy") return raw;
@@ -13875,6 +14557,20 @@ ${USAGE}`);
     stderr(e instanceof Error ? e.message : String(e));
     return EXIT_USAGE;
   }
+  let pqcProfile;
+  let pqcMinVerdict;
+  try {
+    pqcProfile = parsePqcProfile(args.pqcProfile);
+    pqcMinVerdict = parsePqcMinVerdict(args.pqcMinVerdict);
+  } catch (e) {
+    stderr(e instanceof Error ? e.message : String(e));
+    return EXIT_USAGE;
+  }
+  if (args.pqcStrict && pqcMinVerdict == null) {
+    stderr(`--pqc-strict requires --pqc-min-verdict <verdict>: there is no PQC gate to make strict
+${USAGE}`);
+    return EXIT_USAGE;
+  }
   let limits;
   try {
     limits = resolveScanLimits({ flag: args.limits, overrides: args.limitOverrides, env, entryPoint: "cli" });
@@ -13926,11 +14622,11 @@ ${USAGE}`);
   const startMs = Date.now();
   const trace = [];
   if (useLocal) {
-    return await runLocalMain(args.path, { env, stdout, stderr, outDir, startMs, trace, failUnder, failUnderBand, scorePolicy, limits, strict: !!args.strict, engineRef: args.engineRef, baseline, ratchet, badge: badgePath });
+    return await runLocalMain(args.path, { env, stdout, stderr, outDir, startMs, trace, failUnder, failUnderBand, scorePolicy, pqcProfile, pqcMinVerdict, pqcStrict: !!args.pqcStrict, limits, strict: !!args.strict, engineRef: args.engineRef, baseline, ratchet, badge: badgePath });
   }
   const repo = validateRepoSafe(args.repo, stderr);
   if (!repo) return EXIT_USAGE;
-  return await runRemoteMain(repo, { env, stdout, stderr, outDir, startMs, trace, failUnder, failUnderBand, scorePolicy, limits, engineRef: args.engineRef, baseline, ratchet, badge: badgePath });
+  return await runRemoteMain(repo, { env, stdout, stderr, outDir, startMs, trace, failUnder, failUnderBand, scorePolicy, pqcProfile, pqcMinVerdict, pqcStrict: !!args.pqcStrict, limits, engineRef: args.engineRef, baseline, ratchet, badge: badgePath });
 }
 __name(main, "main");
 function validateRepoSafe(raw, stderr) {
@@ -14025,6 +14721,7 @@ async function runLocalMain(targetPath, o) {
     repoUrl: `file://${basename2(absPath)}`,
     strict: o.strict,
     scorePolicy: o.scorePolicy,
+    pqcProfile: o.pqcProfile,
     limits: o.limits
   });
   return await writeReportsAndExit(sealed, o);
@@ -14101,6 +14798,7 @@ async function runRemoteMain(repo, o) {
     repo,
     strict: false,
     scorePolicy: o.scorePolicy,
+    pqcProfile: o.pqcProfile,
     limits: o.limits
   });
   return await writeReportsAndExit(sealed, o);
@@ -14126,6 +14824,7 @@ async function writeReportsAndExit(sealed, o) {
     topBlockers: report.top_blockers ?? [],
     nextBandPath: report.next_band_path,
     identity: report.identity,
+    pqc: report.pqc,
     gateCapped: report.headline.gate_capped === true,
     uncappedTier: report.headline.uncapped_tier,
     cappedByGates: report.headline.capped_by_gates,
@@ -14159,6 +14858,10 @@ async function writeReportsAndExit(sealed, o) {
   });
   o.stdout(formatStdout(report, { thresholdState }));
   if (delta) o.stdout(formatDeltaLine(delta, ratchet ? { ratchetState: ratchet.state } : {}));
+  const pqcGate = report.pqc ? evaluatePqcGate(report.pqc, { minVerdict: o.pqcMinVerdict, strict: o.pqcStrict }) : { tripped: false, state: "" };
+  if (report.pqc) o.stdout(`${pqcSummaryLine(report.pqc)}${pqcGate.state}`);
+  if (pqcGate.warning) o.stderr(pqcGate.warning);
+  if (pqcGate.tripped && pqcGate.message) o.stderr(pqcGate.message);
   if (tripped) {
     if (bandName != null) {
       const bandFloor = bandThresholdFor(bandName);
@@ -14168,6 +14871,7 @@ async function writeReportsAndExit(sealed, o) {
     }
     return EXIT_THRESHOLD;
   }
+  if (pqcGate.tripped) return EXIT_THRESHOLD;
   if (ratchet) {
     if (ratchet.refused) {
       o.stderr(ratchet.message);
@@ -14215,6 +14919,8 @@ export {
   parseBadgePath,
   parseFailUnder,
   parseFailUnderBand,
+  parsePqcMinVerdict,
+  parsePqcProfile,
   parseRatchetTolerance,
   parseScorePolicy,
   refusalHint,

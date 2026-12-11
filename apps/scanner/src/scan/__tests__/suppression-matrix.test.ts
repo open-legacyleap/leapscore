@@ -39,7 +39,7 @@ async function scan(target: string) {
   });
   expect(err).toEqual([]);
   expect(code).toBe(0);
-  expect(out).toHaveLength(1);
+  expect(out).toHaveLength(2);
   return {
     line: out[0],
     html: readFileSync(join(outDir, 'report.html'), 'utf8'),

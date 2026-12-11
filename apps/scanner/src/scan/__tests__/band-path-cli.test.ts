@@ -391,7 +391,7 @@ describe('5.1 thin CLI contract usage text', () => {
     const help = r.out.join('\n');
     expect(help).toContain('--fail-under <0-100> | --fail-under-band <critical|high|moderate|low>');
     expect(help).toContain('Mutually exclusive with --fail-under');
-    expect(help).toContain('3 threshold trip (--fail-under / --fail-under-band)');
+    expect(help).toContain('3 threshold trip (--fail-under / --fail-under-band / --pqc-min-verdict)');
   });
 });
 

@@ -4,6 +4,7 @@ import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as core from '@actions/core';
 import * as exec from '@actions/exec';
+import { bandThresholdFor, isPqcRankedVerdict, pqcGateTripped, pqcSummaryLine } from '@leapscore/contracts';
 
 export const EXIT_OK = 0;
 export const EXIT_CRASH = 1;
@@ -27,6 +28,10 @@ export type ActionInputs = {
   /** Coverage limits (scan-limits): `<profile>[,<name>=<value>...]`, same grammar
    * as LEAPSCORE_LIMITS; unset = the CLI default (relaxed). */
   limits?: string;
+  /** PQC readiness (pqc-readiness): standard profile, opt-in verdict gate and its strict mode. */
+  pqcProfile?: string;
+  pqcMinVerdict?: string;
+  pqcStrict?: boolean;
 };
 
 export function readInputs(getInput: (name: string) => string = core.getInput): ActionInputs {
@@ -41,6 +46,9 @@ export function readInputs(getInput: (name: string) => string = core.getInput): 
     ratchet: getInput('ratchet') || undefined,
     badge: getInput('badge') || undefined,
     limits: getInput('limits') || undefined,
+    pqcProfile: getInput('pqc_profile') || undefined,
+    pqcMinVerdict: getInput('pqc_min_verdict') || undefined,
+    pqcStrict: (getInput('pqc_strict') || 'false').toLowerCase() === 'true',
   };
 }
 
@@ -116,6 +124,10 @@ export function buildScanArgs(inputs: ActionInputs, scanBin: string): { cmd: str
   const ratchet = ratchetFlag(inputs.ratchet);
   if (ratchet) args.push(ratchet);
   if (inputs.badge) args.push('--badge', inputs.badge);
+  // PQC flags pass through unchanged; validation (unknown profile, strict without a threshold) stays in the CLI, exit 2.
+  if (inputs.pqcProfile) args.push('--pqc-profile', inputs.pqcProfile);
+  if (inputs.pqcMinVerdict) args.push('--pqc-min-verdict', inputs.pqcMinVerdict);
+  if (inputs.pqcStrict) args.push('--pqc-strict');
   args.push(...limitsFlags(inputs.limits));
   // The committed artifact runs on the runner's own node: no npx, no tsx, no registry.
   return { cmd: process.execPath, args };
@@ -160,6 +172,19 @@ export function readScore(outDir: string): { score?: number; tier?: string } {
   }
 }
 
+/** The sealed PQC block's verdict, score and summary line, for outputs and the job summary. */
+export function readPqc(outDir: string): { verdict?: string; score?: number | null; line?: string } {
+  try {
+    const p = reportJsonPath(outDir);
+    if (!existsSync(p)) return {};
+    const pqc = JSON.parse(readFileSync(p, 'utf8'))?.report?.pqc;
+    if (!pqc || typeof pqc.verdict !== 'string') return {};
+    return { verdict: pqc.verdict, score: pqc.score ?? null, line: pqcSummaryLine(pqc) };
+  } catch {
+    return {};
+  }
+}
+
 /** Map the scanner exit code to Action messaging. Threshold trips and refusals fail the step; crashes fail louder.
  *  With a ratchet gate set, exit 3 is read from the delta as a ratchet trip (or
  *  falls back to the threshold message) and exit 2 names the blocking cause so
@@ -179,7 +204,15 @@ export function handleExitCode(
   if (score != null) deps.setOutput('score', String(score));
   if (tier != null) deps.setOutput('tier', String(tier));
   if (inputs.badge) deps.setOutput('badge-path', inputs.badge);
+  const pqc = readPqc(inputs.outDir);
+  if (pqc.verdict != null) {
+    deps.setOutput('pqc-verdict', pqc.verdict);
+    if (pqc.score != null) deps.setOutput('pqc-score', String(pqc.score));
+    // One PQC line in the job summary, composed from the sealed block (pqc-readiness).
+    if (pqc.line) deps.summary?.(`**${pqc.line}**\n`);
+  }
   if (code === EXIT_OK) return;
+  const pqcTripped = pqc.verdict != null && pqcGateTripped(pqc.verdict, inputs.pqcMinVerdict, inputs.pqcStrict);
   const delta = inputs.baseline != null || inputs.ratchet != null ? readDelta(inputs.outDir) : undefined;
   if (code === EXIT_THRESHOLD) {
     const tolerance = ratchetTolerance(inputs.ratchet);
@@ -192,6 +225,20 @@ export function handleExitCode(
     ) {
       deps.setFailed(`LeapScore ratchet trip: code-attributable movement ${delta.codeAttributable}pp is beyond the ${tolerance}pp tolerance${deps.stdoutLine ? ` — ${deps.stdoutLine}` : ''}`);
       deps.summary?.(`## LeapScore ratchet trip\nCode-attributable movement **${delta.codeAttributable}pp** is beyond the **${tolerance}pp** tolerance. The step fails; the report artifacts are kept.\n`);
+      return;
+    }
+    if (pqcTripped) {
+      const scoreTripped = score != null && (
+        (inputs.failUnder != null && score < Number(inputs.failUnder)) ||
+        (inputs.failUnderBand != null && score < (bandThresholdFor(inputs.failUnderBand) ?? Number.POSITIVE_INFINITY))
+      );
+      const unranked = pqc.verdict != null && !isPqcRankedVerdict(pqc.verdict);
+      deps.setFailed(
+        `LeapScore PQC gate trip: verdict ${pqc.verdict} ${unranked ? 'is unranked and pqc_strict is set' : `ranks below pqc_min_verdict ${inputs.pqcMinVerdict}`}`
+        + `${unranked ? ` (pqc_min_verdict ${inputs.pqcMinVerdict})` : ''}`
+        + `${scoreTripped ? ` — the score gate also tripped (score ${score}, tier ${tier ?? '?'})` : ''}`
+        + `${deps.stdoutLine ? ` — ${deps.stdoutLine}` : ''}`,
+      );
       return;
     }
     const gate = inputs.failUnderBand != null ? `fail_under_band ${inputs.failUnderBand}` : `fail_under ${inputs.failUnder}`;

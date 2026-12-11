@@ -6,7 +6,10 @@ import {
   identityValueLabel,
   METHODOLOGY_URL,
   POSITIONING_LINE,
+  pqcView,
   type NextBandPath,
+  type PqcReadiness,
+  type PqcView,
   type ReportIdentity,
 } from '@leapscore/contracts';
 
@@ -39,6 +42,9 @@ export type RenderInput = {
   gateCapped?: boolean;
   uncappedTier?: string;
   cappedByGates?: string[];
+  /** Sealed PQC readiness block (pqc-readiness): rendered as one section after the headline and before the top risks;
+   * absent → no section and no fabricated verdict. */
+  pqc?: PqcReadiness;
   categories: Array<{ id: string; name: string; category_score: number | null; weight: number; applicable: number }>;
 };
 
@@ -112,6 +118,40 @@ function renderPathMarkdown(path: NextBandPath, tier: string, score: number): st
   return lines;
 }
 
+/** PQC section, HTML: score or verdict, standard, cap, grades, inventory table, effort lines, not-examined. */
+function renderPqcHtml(pqc: PqcReadiness): string {
+  const v: PqcView = pqcView(pqc);
+  const rows = v.inventory.map((i) => `<tr><td>${esc(i.algorithm)}${i.detail ? ` <em>(${esc(i.detail)})</em>` : ''}</td><td>${esc(i.status)} <span class="meta">${esc(i.reference)}</span></td><td>${i.kex}</td><td>${i.sig}</td><td>${i.unclassified}</td></tr>`).join('\n');
+  return `<section class="pqc">
+<h2>${esc(v.heading)}</h2>
+<p><strong>${esc(v.headline)}</strong> · ${esc(v.profile)}${v.grades ? ` · ${esc(v.grades)}` : ''} · ${esc(v.confidence)}</p>
+${v.cap ? `<p class="pqccap">${esc(v.cap)}</p>\n` : ''}${v.statement ? `<p>${esc(v.statement)}</p>\n` : ''}${v.scope ? `<p>${esc(v.scope)}</p>\n` : ''}${rows ? `<table class="pqctable"><thead><tr><th>Algorithm</th><th>Status under ${esc(v.profile)}</th><th>Key exchange</th><th>Signature</th><th>Unclassified</th></tr></thead><tbody>
+${rows}
+</tbody></table>\n` : ''}<ul>
+${v.effort.map((l) => `<li>${esc(l)}</li>`).join('\n')}
+</ul>
+${v.notes.map((n) => `<p>${esc(n)}</p>\n`).join('')}${v.uncovered ? `<p>${esc(v.uncovered)}</p>\n` : ''}${v.notExamined ? `<p class="meta">${esc(v.notExamined)}</p>\n` : ''}</section>`;
+}
+
+/** PQC section, Markdown — same view, same wording. */
+function renderPqcMarkdown(pqc: PqcReadiness): string[] {
+  const v: PqcView = pqcView(pqc);
+  const lines: string[] = [`## ${v.heading}`, ``, `**${v.headline}** · ${v.profile}${v.grades ? ` · ${v.grades}` : ''} · ${v.confidence}`];
+  if (v.cap) lines.push(``, `> ${v.cap}`);
+  if (v.statement) lines.push(``, v.statement);
+  if (v.scope) lines.push(``, v.scope);
+  if (v.inventory.length) {
+    lines.push(``, `| Algorithm | Status under ${v.profile} | Key exchange | Signature | Unclassified |`, `|---|---|---|---|---|`);
+    for (const i of v.inventory) lines.push(`| ${i.algorithm}${i.detail ? ` (${i.detail})` : ''} | ${i.status} (${i.reference}) | ${i.kex} | ${i.sig} | ${i.unclassified} |`);
+  }
+  lines.push(``);
+  for (const l of v.effort) lines.push(`- ${l}`);
+  for (const n of v.notes) lines.push(``, n);
+  if (v.uncovered) lines.push(``, v.uncovered);
+  if (v.notExamined) lines.push(``, `_${v.notExamined}_`);
+  return lines;
+}
+
 /** Self-contained HTML: inline CSS only, no external assets, no CDN, no scripts. */
 export function renderHtml(r: RenderInput): string {
   const nextStep = assessmentNextStep({
@@ -145,6 +185,7 @@ export function renderHtml(r: RenderInput): string {
 <style>
 body{font-family:system-ui,-apple-system,sans-serif;max-width:760px;margin:2rem auto;padding:0 1rem;color:#111;line-height:1.5}
 .score{font-size:2.5rem;font-weight:700}.band{display:inline-block;padding:.2rem .6rem;border-radius:999px;background:#111;color:#fff;font-weight:600}
+.pqctable{border-collapse:collapse;width:100%;font-size:.9rem}.pqctable th,.pqctable td{border-bottom:1px solid #ddd;padding:.25rem .4rem;text-align:left}.pqccap{border-left:3px solid #111;padding-left:.6rem}
 .meta{color:#555;font-size:.9rem}.cta{border:1px solid #111;padding:1rem;border-radius:.5rem;margin:1.5rem 0}
 .identity{color:#333;font-size:.95rem;font-family:ui-monospace,monospace;margin:0 0 .5rem}
 h2{margin-top:2rem}ul{padding-left:1.2rem}
@@ -153,7 +194,7 @@ h2{margin-top:2rem}ul{padding-left:1.2rem}
 <body>
 ${identityLine}${headline}
 <p class="meta">${esc(r.repo)} · commit ${esc(commitShort)} · ${esc(r.scannedAt)} · ${esc(r.runId)} · ${esc(r.status)} · coverage ${r.coverage.measured}m/${r.coverage.estimated}e/${r.coverage.unknown}u${r.fingerprint ? ` · fingerprint ${esc(r.fingerprint.slice(0, 12))}` : ''}</p>
-${capNotice}<h2>Top risks</h2>
+${capNotice}${r.pqc ? `${renderPqcHtml(r.pqc)}\n` : ''}<h2>Top risks</h2>
 <ul>${risks || '<li>No deductions — clean scan.</li>'}</ul>
 ${r.nextBandPath ? `${renderPathHtml(r.nextBandPath, r.tier, r.score)}\n` : ''}<h2>Detail</h2>
 <h3>Gates</h3>
@@ -187,6 +228,10 @@ export function renderMarkdown(r: RenderInput): string {
   lines.push(``);
   if (r.gateCapped && r.uncappedTier) {
     lines.push(`> **Verdict capped at ${r.tier}.** ${gateCapStatement(r.cappedByGates ?? [], r.uncappedTier)}`);
+    lines.push(``);
+  }
+  if (r.pqc) {
+    lines.push(...renderPqcMarkdown(r.pqc));
     lines.push(``);
   }
   lines.push(`## Top 5 risks`);

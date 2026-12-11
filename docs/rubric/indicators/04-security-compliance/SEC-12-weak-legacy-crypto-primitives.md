@@ -71,11 +71,12 @@ The verify-effort tag is defined once in §1 and applies to this remediation pat
   "red_core": 1,
   "red_counted": 2,
   "yellow_counted": 3,
+  "cnsa_strength": {"AES-128": {"core": 1, "non_core": 1, "discounted": 0}},
   "discounted": 4,
   "suppressed": 6,
   "ecosystems_detected": ["py"],
   "ecosystems_uncovered": [],
-  "rule_pack_version": "1.1",
+  "rule_pack_version": "1.2",
   "files_scanned": 212}}
 ```
 

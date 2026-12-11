@@ -132,3 +132,78 @@ Weights, tier thresholds, and per-indicator Yellow/Red thresholds are **asserted
 | 2026-10-17 | `dotnetfx` | EOL snapshot lifecycle framing (drives `is_past_eol` / ECOS-01) | absent from the vendored EOL dataset (resolve → `unknown`) | OS-bound component lifecycle encoded per cycle: 4.5/4.5.1/4.6/4.6.1 lineages past (2016-01-12 · 2022-04-26), 4.6.2–4.8.1 in support with `eol: null` (no date claim) | legacy-stacks design D4 — .NET Framework ships as a Windows component; a blanket EOL would be a false claim. Vendor lifecycle records curated in `tooling/scripts/snapshot-data.ts`; framing asserted in `apps/scanner/src/scan/__tests__/legacy-stacks.test.ts` (3.1/3.3) |
 | 2026-10-17 | `vb6` | EOL snapshot lifecycle framing (drives `is_past_eol` / ECOS-01) | absent from the vendored EOL dataset (resolve → `unknown`) | single cycle `6.0`, `eol: 2008-04-08` — *toolchain* end-of-life with an OS-bound runtime; the dataset source note says exactly that | design D4 — the claim is the toolchain, not the deployed runtime. Date = VB6 mainstream-support end; `EOL_SNAPSHOT_SOURCE` carries the framing and is asserted in the 3.3 tests |
 | 2026-10-17 | `delphi` | EOL snapshot lifecycle framing (drives `is_past_eol` / ECOS-01) | absent from the vendored EOL dataset (resolve → `unknown`) | version-graded Embarcadero release cycles (6 → 12, current `eol: null`) with **exact-cycle matching only** — an unmappable project version resolves to `null` → `unknown`, never to a lower cycle | design D4 — Delphi release lineages are not semver-ordered (XE2/XE8/10.2/…); nearest-lower fallback would imply dead. `exact_cycles` honored in `snapshots.ts`; tested with 99.0/XE10 → `null`; the 4.1 `.dproj` ProjectVersion table maps onto these labels |
+
+---
+
+## 6 — PQC readiness
+
+> The PQC readiness block is **derived and excluded**: it reads sealed SEC-11/12/13 facts, never feeds the headline, and joins no gate or fingerprint. Behavior is specified in `openspec/specs/pqc-readiness`; the numbers and status strings below are its only canonical home.
+
+### Profiles (one per run; the default is `nist`)
+
+| Profile | Source | Grades | Standard rule |
+|---------|--------|--------|---------------|
+| nist | NIST IR 8547 (2026-10) | exposure, agility | FIPS 203, FIPS 204, FIPS 205 and SP 800-208 families, including hybrids with an ML-KEM input; drafts and unapproved schemes are non-standard |
+| cnsa2 | CNSA 2.0 | exposure, agility, strength | as `nist`, and a Category 5 parameter set (ML-KEM-1024, ML-DSA-87, 256-bit LMS/XMSS) must be visible in source |
+
+### Grade weights and combination
+
+| Grade | Weight |
+|-------|--------|
+| exposure | 1 |
+| agility | 1 |
+| strength | 1 |
+
+Score = `round_half_up(100 × Σ(weight × grade) ÷ (3 × Σ weight))` over the profile's grades. **Exposure cap:** when the exposure grade is 0 the score is capped at one below the High band floor of §3 (resolved from the public band vocabulary, not restated here); the sealed block records `capped`, `uncapped_score` and the reason.
+
+### Verdict ranks
+
+| Verdict | Rank |
+|---------|------|
+| quantum-safe | 3 |
+| in-transition | 2 |
+| migration-owed | 1 |
+| not-started | 0 |
+
+Unranked verdicts: `no-crypto-in-source`, `insufficient-data`.
+
+### Algorithm status strings
+
+Rows are keyed by profile and normalized algorithm. `hybrid` covers `X25519MLKEM768`, `SecP256r1MLKEM768` and `SecP384r1MLKEM1024`; `non-standard` covers any PQC use classified non-standard by the rule pack.
+
+| Profile | Algorithm | Status | Reference |
+|---------|-----------|--------|-----------|
+| nist | RSA | deprecated after 2030, disallowed after 2035 | IR 8547 Tables 2, 4 |
+| nist | ECDSA | deprecated after 2030, disallowed after 2035 | IR 8547 Table 2 |
+| nist | EC | deprecated after 2030, disallowed after 2035 | IR 8547 Tables 2, 4 |
+| nist | ECDH | deprecated after 2030, disallowed after 2035 | IR 8547 Table 4 |
+| nist | DH | deprecated after 2030, disallowed after 2035 | IR 8547 Table 4 |
+| nist | DSA | not approved for signature generation; quantum-vulnerable | FIPS 186-5 |
+| nist | Ed25519 | deprecated after 2030, disallowed after 2035 | IR 8547 Table 2 |
+| nist | Ed448 | deprecated after 2030, disallowed after 2035 | IR 8547 Table 2 |
+| nist | X25519 | deprecated after 2030, disallowed after 2035 | IR 8547 Table 4 |
+| nist | X448 | deprecated after 2030, disallowed after 2035 | IR 8547 Table 4 |
+| nist | ML-KEM | approved (ML-KEM-768 is the stated default) | FIPS 203; IR 8547 Table 5 |
+| nist | ML-DSA | approved | FIPS 204; IR 8547 Table 3 |
+| nist | SLH-DSA | approved | FIPS 205; IR 8547 Table 3 |
+| nist | LMS/XMSS | approved | SP 800-208; IR 8547 Table 3 |
+| nist | hybrid | approved when one input is an approved scheme | IR 8547 §3.2.1, §4.1.2 |
+| nist | non-standard | not a NIST-approved standard (draft or approval pending) | IR 8547 §2, §4.1.2 |
+| cnsa2 | RSA | not CNSA 2.0; replace with ML-KEM-1024 or ML-DSA-87 | CNSA 2.0 |
+| cnsa2 | ECDSA | not CNSA 2.0; replace with ML-DSA-87 | CNSA 2.0 |
+| cnsa2 | EC | not CNSA 2.0; replace with ML-KEM-1024 or ML-DSA-87 | CNSA 2.0 |
+| cnsa2 | ECDH | not CNSA 2.0; replace with ML-KEM-1024 | CNSA 2.0 |
+| cnsa2 | DH | not CNSA 2.0; replace with ML-KEM-1024 | CNSA 2.0 |
+| cnsa2 | DSA | not CNSA 2.0; replace with ML-DSA-87 | CNSA 2.0 |
+| cnsa2 | Ed25519 | not CNSA 2.0; replace with ML-DSA-87 | CNSA 2.0 |
+| cnsa2 | Ed448 | not CNSA 2.0; replace with ML-DSA-87 | CNSA 2.0 |
+| cnsa2 | X25519 | not CNSA 2.0; replace with ML-KEM-1024 | CNSA 2.0 |
+| cnsa2 | X448 | not CNSA 2.0; replace with ML-KEM-1024 | CNSA 2.0 |
+| cnsa2 | ML-KEM | approved at ML-KEM-1024 only | CNSA 2.0 |
+| cnsa2 | ML-DSA | approved at ML-DSA-87 only | CNSA 2.0 |
+| cnsa2 | SLH-DSA | not listed in CNSA 2.0 | CNSA 2.0 |
+| cnsa2 | LMS/XMSS | approved at the 256-bit variants | CNSA 2.0 |
+| cnsa2 | hybrid | approved only with a Category 5 ML-KEM input | CNSA 2.0 |
+| cnsa2 | non-standard | not a CNSA 2.0 algorithm | CNSA 2.0 |
+| cnsa2 | AES-128 | CNSA 2.0 requires AES-256 | CNSA 2.0 |
+| cnsa2 | SHA-256 | CNSA 2.0 requires SHA-384 or SHA-512 | CNSA 2.0 |

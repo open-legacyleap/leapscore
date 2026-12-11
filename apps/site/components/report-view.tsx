@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { useMemo } from "react";
 import { BandPath } from "@/components/band-path";
+import { PqcSection } from "@/components/pqc-section";
 import { gateCapStatement } from "@leapscore/contracts";
 import { DeepDiveScope, TopBlockers } from "@/components/blockers";
 import { CategorySection } from "@/components/category-section";
@@ -238,6 +239,7 @@ export function ReportView({
           </div>
         </div>
         <div className={`space-y-6 ${report.identity ? "lg:col-start-2 lg:row-start-2" : ""}`}>
+          <PqcSection pqc={report.pqc} />
           <TopBlockers blockers={report.top_blockers ?? []} />
           {suppressed ? (
             <SuppressedMeasurePaths report={report} />

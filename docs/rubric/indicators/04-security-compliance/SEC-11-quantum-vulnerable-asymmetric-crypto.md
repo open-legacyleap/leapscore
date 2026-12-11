@@ -67,18 +67,25 @@ Preconditions: tree enumerated. No target code is executed.
 
 ```json
 {"sec11": {
-  "findings": [{"algorithm": "RSA", "kind": "call-site", "file": "src/auth/jwt.ts", "line": 22, "path_class": "core", "ecosystem": "js"}],
+  "findings": [{"algorithm": "RSA", "kind": "call-site", "file": "src/auth/jwt.ts", "line": 22, "path_class": "core", "ecosystem": "js", "use": "sig"}],
   "vulnerable_total": 17,
   "vulnerable_counted": 15,
   "vulnerable_core": 9,
   "by_algorithm": {"RSA": 14, "ECDH": 3},
-  "pqc_adoption": [{"algorithm": "X25519MLKEM768", "kind": "tls-config", "file": "deploy/nginx.conf", "line": 12, "path_class": "non-core"}],
+  "by_algorithm_use": {"RSA": {"core": {"kex": 0, "sig": 6, "unclassified": 3}, "non_core": {"kex": 0, "sig": 2, "unclassified": 3}, "discounted": {"kex": 0, "sig": 0, "unclassified": 0}}},
+  "pqc_by_class": [{"algorithm": "X25519MLKEM768", "std_class": "fips", "param_set": "ML-KEM-768", "core": 0, "counted": 1, "discounted": 0}],
+  "pqc_adoption": [{"algorithm": "X25519MLKEM768", "kind": "tls-config", "file": "deploy/nginx.conf", "line": 12, "path_class": "non-core", "token": "X25519MLKEM768", "std_class": "fips", "param_set": "ML-KEM-768"}],
   "hybrid_kex": true,
   "hybrid_components": 2,
-  "rule_pack_version": "1.1",
+  "rule_pack_version": "1.2",
   "files_scanned": 412,
   "not_examined": ["runtime TLS negotiation", "CDN/HSM-terminated crypto", "compiled binaries"]}}
 ```
+
+**Rule pack 1.2 fields (facts only; no grade reads them).**
+- `use` (`kex` | `sig` | `unclassified`) on a classical finding is declared by the matched rule only where its API is unambiguous (`Signature`, JWT algorithm, `KeyAgreement`, TLS groups, SSH `KexAlgorithms` vs host-key lists); every other rule yields `unclassified`. It is never inferred from nearby identifiers.
+- `token`, `std_class` (`fips` | `non-standard`) and `param_set` (named set or `null`, never defaulted) on a PQC finding come from the matched token. Draft Kyber/Dilithium, SPHINCS+, X-Wing, sntrup761, FN-DSA, HQC and the bare `PQC-library` fallback are `non-standard`; they still count as `pqc_adoption`, so this row's grade is unchanged.
+- `by_algorithm_use` and `pqc_by_class` are uncapped aggregates over every finding, because the listed `findings` and `pqc_adoption` are capped. `hybrid-component` findings are classical halves of a hybrid and are not counted in `pqc_by_class`.
 
 ## 8. Status and score mapping
 

@@ -204,3 +204,21 @@ Headings show the base and FE-active weights; use the FE-active column when the 
 | FE-06 | Design System / UI Consistency Drift 🔶 | standard | 2–3 implementations of primitives, some tokens, ad hoc styles in places. | No design system, 5+ ways to render a button, zero tokens — every feature re-invents the UI. |
 | FE-07 | Internationalization / Localization Debt 🔷 | standard | i18n framework exists, some locales work, but plurals/RTL/formatting are shims and token coverage is partial. | No i18n at all (or English-only hardcode) and the market reality is multilingual; or claimed markets ship with broken RTL/plural/formatting. |
 | FE-08 | Mobile / Responsive Adaptation & Offline Support 🔷 | deep-dive | Some offline/progressive features exist, mobile perf over budget, occasional data-loss on network blips. | No offline capability for a product users depend on in real connectivity, data loss on common navigation/refresh, mobile experience broken/unweighted. |
+
+## Part D — PQC readiness (derived block)
+
+Derived from the sealed SEC-11/12/13 facts; never feeds the headline. Canonical in [`model/config.md`](../model/config.md) §6.
+
+| Profile | Source | Grades |
+|---------|--------|--------|
+| nist | NIST IR 8547 (2026-10) | exposure, agility (weights 1:1) |
+| cnsa2 | CNSA 2.0 | exposure, agility, strength (weights 1:1:1) |
+
+| Verdict | Rank |
+|---------|------|
+| quantum-safe | 3 |
+| in-transition | 2 |
+| migration-owed | 1 |
+| not-started | 0 |
+
+Unranked: `no-crypto-in-source`, `insufficient-data`.

@@ -10,23 +10,31 @@ import { runUnifiedScan } from '../src/scan/orchestrator';
 import { runLocalScan } from '../src/scan/local';
 import { resolveScanLimits, type ScanLimits } from '../src/scan/limits';
 import { sealScan, CONTRACT_VERSION, localSlugFromPath, formatStdout } from '../src/scan/scoring/seal';
+import { isPqcProfile, evaluatePqcGate, pqcSummaryLine } from '../src/scan/scoring/pqc';
 import { renderHtml, renderMarkdown } from '../src/scan/render';
 import { renderBadgeSvg, renderBadgeSnippet } from '../src/scan/badge';
 import { computeDelta, formatDeltaLine, ratchetOutcome, type RatchetOutcome } from '../src/scan/diff';
 import {
   assertContractVersion,
   BAND_FLOORS,
+  DEFAULT_PQC_PROFILE,
+  PQC_PROFILES,
+  PQC_VERDICT_RANK,
+  isPqcRankedVerdict,
   bandThresholdFor,
   badgeViewModel,
   isDeltaDocument,
   type BadgeViewModel,
   type DeltaDocument,
   type NextBandPath,
+  type PqcProfile,
+  type PqcRankedVerdict,
+  type PqcReadiness,
   type ReportEnvelope,
   type ReportIdentity,
 } from '@leapscore/contracts';
 
-export const USAGE = `leapscore-scan [scan] [<path> | --repo <owner/repo>] --out <dir> [--strict] [--fail-under <0-100> | --fail-under-band <critical|high|moderate|low>] [--baseline <report.json> [--ratchet[=<tolerance-pp>]]] [--badge <path>] [--sha <sha>] [--engine-ref <sha>] [--score-policy frozen|legacy] [--limits relaxed|bounded] [--limit <name>=<value>]...
+export const USAGE = `leapscore-scan [scan] [<path> | --repo <owner/repo>] --out <dir> [--strict] [--fail-under <0-100> | --fail-under-band <critical|high|moderate|low>] [--baseline <report.json> [--ratchet[=<tolerance-pp>]]] [--badge <path>] [--sha <sha>] [--engine-ref <sha>] [--score-policy frozen|legacy] [--pqc-profile nist|cnsa2] [--pqc-min-verdict <verdict> [--pqc-strict]] [--limits relaxed|bounded] [--limit <name>=<value>]...
 
   scan <path>             Local directory scan (default entry): no clone, no GH-API, 28 local detectors
   --repo <owner/repo>     Remote scan subject as owner/repo (no https:// prefix, no .git suffix)
@@ -49,6 +57,12 @@ export const USAGE = `leapscore-scan [scan] [<path> | --repo <owner/repo>] --out
                           report trio or the score fingerprint. Refuses fixtures and delta documents.
   --engine-ref <sha>      Pinned engine ref for meta.engineSha7 identity (else LEAPSCORE_SHA/git/unknown)
   --score-policy <p>      Headline policy: frozen (default; unknowns disclosed as unscored) or legacy (renormalized reference as headline, one-release escape hatch)
+  --pqc-profile <p>       PQC readiness standard: nist (default; NIST IR 8547) or cnsa2 (CNSA 2.0). Changes only the PQC
+                          block: the headline, rows and score fingerprint are identical under either profile.
+  --pqc-min-verdict <v>   Exit 3 when the sealed PQC verdict ranks below <v> (quantum-safe|in-transition|migration-owed|
+                          not-started). An unranked verdict (no-crypto-in-source, insufficient-data) passes with a warning.
+  --pqc-strict            Make an unranked PQC verdict trip --pqc-min-verdict too. Requires --pqc-min-verdict. Not the
+                          offline --strict flag: allowed with --repo and not part of the fingerprint.
   --limits <profile>      Coverage limits: relaxed (default; no aggregate read/count budgets, 30 min killer) or
                           bounded (the fixed budgets, 240s killer). Env: LEAPSCORE_LIMITS=<profile>[,<name>=<value>...].
                           A non-bounded profile is recorded in meta.limits and joins the score fingerprint.
@@ -58,10 +72,11 @@ export const USAGE = `leapscore-scan [scan] [<path> | --repo <owner/repo>] --out
                           lifts a size or count. Per-file safety caps and path filters are not overridable.
   --help                  Print this usage
 
-  Exits: 0 pass · 1 crash · 2 usage-or-refused · 3 threshold trip (--fail-under / --fail-under-band) or ratchet trip (--ratchet)
+  Exits: 0 pass · 1 crash · 2 usage-or-refused · 3 threshold trip (--fail-under / --fail-under-band / --pqc-min-verdict) or ratchet trip (--ratchet)
   Stdout: one line — score/band, gates, coverage, threshold state, compact next-band path clause when the
   sealed report carries a path, then the band-specific next step with the tracked assessment URL once (final token).
-  With --baseline, one additional delta summary line follows the sealed-run line.
+  With --baseline, one additional delta summary line follows the sealed-run line. A PQC line follows them:
+  "PQC: <verdict> (<score>/100 | unscored, <standard>)", plus the gate state when --pqc-min-verdict is set.
 
   Issue surfacing moved to the standalone app: use \`surface --from <dir>/report.json --repo <owner/repo>\`
   (apps/surface) instead of the removed --surface / --surface-from flags.`;
@@ -88,6 +103,10 @@ export type ParsedArgs = {
   /** Output path for the score badge SVG; unset = no badge written. */
   badge?: string;
   scorePolicy?: string;
+  /** `--pqc-profile`, `--pqc-min-verdict`, `--pqc-strict` (pqc-readiness). */
+  pqcProfile?: string;
+  pqcMinVerdict?: string;
+  pqcStrict?: boolean;
   /** `--limits <profile>` (scan-limits). */
   limits?: string;
   /** Repeatable `--limit <name>=<value>` overrides, in order. */
@@ -127,6 +146,9 @@ export function parseArgs(argv: string[]): ParsedArgs {
     } else if (a.startsWith('--ratchet=')) out.ratchet = a.slice('--ratchet='.length);
     else if (a === '--badge') out.badge = argv[++i] ?? '';
     else if (a === '--score-policy') out.scorePolicy = argv[++i];
+    else if (a === '--pqc-profile') out.pqcProfile = argv[++i] ?? '';
+    else if (a === '--pqc-min-verdict') out.pqcMinVerdict = argv[++i] ?? '';
+    else if (a === '--pqc-strict') out.pqcStrict = true;
     else if (a === '--limits') out.limits = argv[++i] ?? '';
     else if (a === '--limit') (out.limitOverrides ??= []).push(argv[++i] ?? '');
     else if (a.startsWith('--limits=')) out.limits = a.slice('--limits='.length);
@@ -143,6 +165,8 @@ export function parseArgs(argv: string[]): ParsedArgs {
     else if (a.startsWith('--baseline=')) out.baseline = a.slice('--baseline='.length);
     else if (a.startsWith('--badge=')) out.badge = a.slice('--badge='.length);
     else if (a.startsWith('--score-policy=')) out.scorePolicy = a.slice('--score-policy='.length);
+    else if (a.startsWith('--pqc-profile=')) out.pqcProfile = a.slice('--pqc-profile='.length);
+    else if (a.startsWith('--pqc-min-verdict=')) out.pqcMinVerdict = a.slice('--pqc-min-verdict='.length);
     else if (a.startsWith('--surface-from=')) out.surfaceFrom = a.slice('--surface-from='.length);
     else if (a.startsWith('--repo-a=')) out.repoA = a.slice('--repo-a='.length);
     else if (a.startsWith('--run-url=')) out.runUrl = a.slice('--run-url='.length);
@@ -175,6 +199,20 @@ export function parseFailUnderBand(raw: string | undefined): string | undefined 
     throw new Error(`invalid --fail-under-band ${JSON.stringify(raw)}: expected critical|high|moderate|low\n${USAGE}`);
   }
   return name;
+}
+
+/** `--pqc-profile`: only the profiles the shared contract names (pqc-readiness). */
+export function parsePqcProfile(raw: string | undefined): PqcProfile {
+  if (raw == null) return DEFAULT_PQC_PROFILE;
+  if (isPqcProfile(raw)) return raw;
+  throw new Error(`invalid --pqc-profile ${JSON.stringify(raw)}: expected ${PQC_PROFILES.join('|')}\n${USAGE}`);
+}
+
+/** `--pqc-min-verdict`: a ranked verdict only — an unranked verdict has no rank to compare against. */
+export function parsePqcMinVerdict(raw: string | undefined): PqcRankedVerdict | undefined {
+  if (raw == null) return undefined;
+  if (isPqcRankedVerdict(raw)) return raw;
+  throw new Error(`invalid --pqc-min-verdict ${JSON.stringify(raw)}: expected ${Object.keys(PQC_VERDICT_RANK).join('|')}\n${USAGE}`);
 }
 
 export type ScorePolicy = 'frozen' | 'legacy';
@@ -419,6 +457,20 @@ export async function main(argv: string[], opts: MainOpts = {}): Promise<number>
     stderr(e instanceof Error ? e.message : String(e));
     return EXIT_USAGE;
   }
+  // PQC readiness flags (pqc-readiness): validated before any work, like every other flag.
+  let pqcProfile: PqcProfile;
+  let pqcMinVerdict: PqcRankedVerdict | undefined;
+  try {
+    pqcProfile = parsePqcProfile(args.pqcProfile);
+    pqcMinVerdict = parsePqcMinVerdict(args.pqcMinVerdict);
+  } catch (e) {
+    stderr(e instanceof Error ? e.message : String(e));
+    return EXIT_USAGE;
+  }
+  if (args.pqcStrict && pqcMinVerdict == null) {
+    stderr(`--pqc-strict requires --pqc-min-verdict <verdict>: there is no PQC gate to make strict\n${USAGE}`);
+    return EXIT_USAGE;
+  }
   // Coverage limits (scan-limits): resolved once, before any work; an unknown
   // profile, key, or value is a usage error that writes nothing.
   let limits: ScanLimits;
@@ -475,11 +527,11 @@ export async function main(argv: string[], opts: MainOpts = {}): Promise<number>
   const trace: Array<{ ts: number; elapsedMs: number; label: string; type?: string }> = [];
 
   if (useLocal) {
-    return await runLocalMain(args.path!, { env, stdout, stderr, outDir, startMs, trace, failUnder, failUnderBand, scorePolicy, limits, strict: !!args.strict, engineRef: args.engineRef, baseline, ratchet, badge: badgePath });
+    return await runLocalMain(args.path!, { env, stdout, stderr, outDir, startMs, trace, failUnder, failUnderBand, scorePolicy, pqcProfile, pqcMinVerdict, pqcStrict: !!args.pqcStrict, limits, strict: !!args.strict, engineRef: args.engineRef, baseline, ratchet, badge: badgePath });
   }
   const repo = validateRepoSafe(args.repo, stderr);
   if (!repo) return EXIT_USAGE;
-  return await runRemoteMain(repo, { env, stdout, stderr, outDir, startMs, trace, failUnder, failUnderBand, scorePolicy, limits, engineRef: args.engineRef, baseline, ratchet, badge: badgePath });
+  return await runRemoteMain(repo, { env, stdout, stderr, outDir, startMs, trace, failUnder, failUnderBand, scorePolicy, pqcProfile, pqcMinVerdict, pqcStrict: !!args.pqcStrict, limits, engineRef: args.engineRef, baseline, ratchet, badge: badgePath });
 }
 
 function validateRepoSafe(raw: string | undefined, stderr: (s: string) => void): string | null {
@@ -502,6 +554,10 @@ type RunOpts = {
   /** Public band name (critical|high|moderate|low); mutex with failUnder. */
   failUnderBand: string | undefined;
   scorePolicy: ScorePolicy;
+  /** PQC readiness profile and opt-in verdict gate (pqc-readiness). */
+  pqcProfile?: PqcProfile;
+  pqcMinVerdict?: PqcRankedVerdict;
+  pqcStrict?: boolean;
   /** Effective coverage limits (scan-limits), resolved by `main` before any
    * work. Absent (direct callers) means plain `bounded`. */
   limits?: ScanLimits;
@@ -603,6 +659,7 @@ async function runLocalMain(
     repoUrl: `file://${basename(absPath)}`,
     strict: o.strict,
     scorePolicy: o.scorePolicy,
+    pqcProfile: o.pqcProfile,
     limits: o.limits,
   });
 
@@ -683,6 +740,7 @@ async function runRemoteMain(repo: string, o: RunOpts): Promise<number> {
     repo,
     strict: false,
     scorePolicy: o.scorePolicy,
+    pqcProfile: o.pqcProfile,
     limits: o.limits,
   });
 
@@ -705,6 +763,7 @@ export async function writeReportsAndExit(
     top_blockers: Array<{ row: string; name: string; points_lost: number; weight_pp: string; summary: string; evidence_file?: string; rule?: string }>;
     next_band_path?: NextBandPath;
     identity?: ReportIdentity;
+    pqc?: PqcReadiness;
     categories: Array<{ id: string; name: string; category_score: number | null; weight: number; applicable: number }>;
     snapshot: { repo?: string; scanned_commit?: string; scanned_at?: string };
     status: string;
@@ -727,6 +786,7 @@ export async function writeReportsAndExit(
     topBlockers: (report.top_blockers ?? []) as RenderInput['topBlockers'],
     nextBandPath: report.next_band_path,
     identity: report.identity,
+    pqc: report.pqc,
     gateCapped: report.headline.gate_capped === true,
     uncappedTier: report.headline.uncapped_tier,
     cappedByGates: report.headline.capped_by_gates,
@@ -778,6 +838,12 @@ export async function writeReportsAndExit(
   // summary line follows it without touching that line's composition.
   o.stdout(formatStdout(report, { thresholdState }));
   if (delta) o.stdout(formatDeltaLine(delta, ratchet ? { ratchetState: ratchet.state } : {}));
+  // PQC line + opt-in verdict gate (pqc-readiness): read from the sealed block, evaluated after seal. The report
+  // files above are already written, so a trip never costs the artifacts.
+  const pqcGate = report.pqc ? evaluatePqcGate(report.pqc, { minVerdict: o.pqcMinVerdict, strict: o.pqcStrict }) : { tripped: false, state: '' };
+  if (report.pqc) o.stdout(`${pqcSummaryLine(report.pqc)}${pqcGate.state}`);
+  if (pqcGate.warning) o.stderr(pqcGate.warning);
+  if (pqcGate.tripped && pqcGate.message) o.stderr(pqcGate.message);
   if (tripped) {
     if (bandName != null) {
       const bandFloor = bandThresholdFor(bandName);
@@ -793,6 +859,7 @@ export async function writeReportsAndExit(
   // regression beyond tolerance; an incomparable comparison refuses with a
   // usage-or-refused exit naming the cause rather than passing. The threshold
   // gate above keeps an unbaselined-parity exit when it already tripped.
+  if (pqcGate.tripped) return EXIT_THRESHOLD;
   if (ratchet) {
     if (ratchet.refused) {
       o.stderr(ratchet.message);

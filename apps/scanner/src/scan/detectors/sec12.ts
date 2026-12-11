@@ -14,6 +14,16 @@ const MAX_LISTED = 200;
  * covered every detected ecosystem; otherwise `unknown` naming the gap. Findings
  * carry kind/file/line/algorithm only — never IV, key, or digest literals.
  */
+export type CnsaStrengthCounts = Record<string, { core: number; non_core: number; discounted: number }>;
+export function cnsaStrength(fs: Array<{ algorithm: string; path_class: string }>): CnsaStrengthCounts {
+  const out: CnsaStrengthCounts = {};
+  for (const f of fs) {
+    const e = (out[f.algorithm] ??= { core: 0, non_core: 0, discounted: 0 });
+    if (f.path_class === 'core') e.core++; else if (DISCOUNTED.has(f.path_class as never)) e.discounted++; else e.non_core++;
+  }
+  return Object.fromEntries(Object.entries(out).sort((a, b) => a[0].localeCompare(b[0])));
+}
+
 export async function detectSec12(ctx: ScanContext, signal: AbortSignal): Promise<RawFact> {
   const started = Date.now();
   const scanP = scanCrypto(ctx, signal);
@@ -36,6 +46,8 @@ export async function detectSec12(ctx: ScanContext, signal: AbortSignal): Promis
         red_core: redCore.length,
         red_counted: red.length,
         yellow_counted: yellow.length,
+        // Uncapped CNSA-strength tally for the PQC strength grade (add-pqc-readiness-score D2/D7); P-256 is graded as exposure, not here.
+        cnsa_strength: cnsaStrength(weak.filter((f) => f.severity === 'yellow' && f.weak === 'cnsa-strength' && f.algorithm !== 'P-256')),
         discounted: weak.length - counted.length,
         suppressed: scan.suppressed,
         ecosystems_detected: scan.languages_detected,

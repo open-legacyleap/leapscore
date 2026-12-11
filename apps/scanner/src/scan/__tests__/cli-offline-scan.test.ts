@@ -115,13 +115,13 @@ describe('1.3 + 5.3 single stdout line with tracked link', () => {
    * fields and the band sentence when the sealed report carries a path. */
   const PATH_CLAUSE = String.raw`( next:((none \(at [A-Za-z]+\))|([A-Za-z]+ \+\d+(\.\d+)?pp (via [a-z+]+|unreachable))))?`;
 
-  it('prints one line: status prefix, then the band sentence with the tracked URL once as the final token', async () => {
+  it('prints the sealed line first, then the PQC line: status prefix, then the band sentence with the tracked URL once as the final token', async () => {
     const dir = makeFixture();
     const outDir = mkdtempSync(join(tmpdir(), 'leapscore-out-'));
     try {
       const r = await runCli(['scan', dir, '--out', outDir]);
       expect(r.code).toBe(0);
-      expect(r.out).toHaveLength(1);
+      expect(r.out).toHaveLength(2);
       const line = r.out[0];
       // status fields keep their order (score/band, gates [unevaluable], coverage) and stay first
       expect(line).toMatch(new RegExp(String.raw`^\d+(\.\d+)?\/(Low|Moderate|High|Critical) gates:\d+\/\d+( unevaluable:\d+\/\d+)? coverage:\d+m\/\d+e\/\d+u${PATH_CLAUSE} — `));
@@ -150,7 +150,7 @@ describe('1.3 + 5.3 single stdout line with tracked link', () => {
     try {
       const r = await runCli(['scan', dir, '--out', outDir, '--fail-under', '100']);
       expect(r.code).toBe(3);
-      expect(r.out).toHaveLength(1);
+      expect(r.out).toHaveLength(2);
       expect(r.out[0]).toMatch(new RegExp(String.raw`coverage:\d+m\/\d+e\/\d+u threshold:trip\(fail-under 100\)${PATH_CLAUSE} — `));
       expect(r.out[0].match(/utm_campaign=cli-scan-v1/g)).toHaveLength(1);
       expect(r.out[0].endsWith(assessmentNextStep({ tier: /Low|Moderate|High|Critical/.exec(r.out[0])![0] }).url)).toBe(true);

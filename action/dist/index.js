@@ -20483,6 +20483,50 @@ var exec = __toESM(require_exec(), 1);
 import { existsSync, readFileSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+
+// ../../../../packages/contracts/src/index.ts
+var PQC_VERDICT_RANK = {
+  "quantum-safe": 3,
+  "in-transition": 2,
+  "migration-owed": 1,
+  "not-started": 0
+};
+function isPqcRankedVerdict(v) {
+  return Object.prototype.hasOwnProperty.call(PQC_VERDICT_RANK, v);
+}
+__name(isPqcRankedVerdict, "isPqcRankedVerdict");
+function pqcProfileLabel(profile) {
+  return profile === "nist" ? "NIST" : profile === "cnsa2" ? "CNSA 2.0" : profile.toUpperCase();
+}
+__name(pqcProfileLabel, "pqcProfileLabel");
+function pqcSummaryLine(pqc) {
+  const num = pqc.score == null ? "unscored" : `${pqc.score}/100`;
+  return `PQC: ${pqc.verdict} (${num}, ${pqcProfileLabel(pqc.profile)})`;
+}
+__name(pqcSummaryLine, "pqcSummaryLine");
+function pqcGateTripped(verdict, minVerdict, strict = false) {
+  if (!minVerdict || !isPqcRankedVerdict(minVerdict)) return false;
+  if (isPqcRankedVerdict(verdict)) return PQC_VERDICT_RANK[verdict] < PQC_VERDICT_RANK[minVerdict];
+  return strict;
+}
+__name(pqcGateTripped, "pqcGateTripped");
+var TIER_THRESHOLDS = { low: 80, moderate: 53, high: 27 };
+var BAND_FLOORS = {
+  critical: 0,
+  high: TIER_THRESHOLDS.high,
+  moderate: TIER_THRESHOLDS.moderate,
+  low: TIER_THRESHOLDS.low
+};
+function bandThresholdFor(name) {
+  const key = String(name ?? "").trim().toLowerCase();
+  return Object.prototype.hasOwnProperty.call(BAND_FLOORS, key) ? BAND_FLOORS[key] : void 0;
+}
+__name(bandThresholdFor, "bandThresholdFor");
+var SITE_BASE_URL = "https://leapscore.dev";
+var METHODOLOGY_PATH = "/methodology";
+var METHODOLOGY_URL = `${SITE_BASE_URL}${METHODOLOGY_PATH}`;
+
+// ../../../../action/src/main.ts
 var EXIT_OK = 0;
 var EXIT_CRASH = 1;
 var EXIT_USAGE = 2;
@@ -20498,7 +20542,10 @@ function readInputs(getInput2 = core.getInput) {
     baseline: getInput2("baseline") || void 0,
     ratchet: getInput2("ratchet") || void 0,
     badge: getInput2("badge") || void 0,
-    limits: getInput2("limits") || void 0
+    limits: getInput2("limits") || void 0,
+    pqcProfile: getInput2("pqc_profile") || void 0,
+    pqcMinVerdict: getInput2("pqc_min_verdict") || void 0,
+    pqcStrict: (getInput2("pqc_strict") || "false").toLowerCase() === "true"
   };
 }
 __name(readInputs, "readInputs");
@@ -20556,6 +20603,9 @@ function buildScanArgs(inputs, scanBin) {
   const ratchet = ratchetFlag(inputs.ratchet);
   if (ratchet) args.push(ratchet);
   if (inputs.badge) args.push("--badge", inputs.badge);
+  if (inputs.pqcProfile) args.push("--pqc-profile", inputs.pqcProfile);
+  if (inputs.pqcMinVerdict) args.push("--pqc-min-verdict", inputs.pqcMinVerdict);
+  if (inputs.pqcStrict) args.push("--pqc-strict");
   args.push(...limitsFlags(inputs.limits));
   return { cmd: process.execPath, args };
 }
@@ -20591,13 +20641,33 @@ function readScore(outDir) {
   }
 }
 __name(readScore, "readScore");
+function readPqc(outDir) {
+  try {
+    const p = reportJsonPath(outDir);
+    if (!existsSync(p)) return {};
+    const pqc = JSON.parse(readFileSync(p, "utf8"))?.report?.pqc;
+    if (!pqc || typeof pqc.verdict !== "string") return {};
+    return { verdict: pqc.verdict, score: pqc.score ?? null, line: pqcSummaryLine(pqc) };
+  } catch {
+    return {};
+  }
+}
+__name(readPqc, "readPqc");
 function handleExitCode(code, inputs, deps = { setFailed: core.setFailed, setOutput: core.setOutput }) {
   const { score, tier } = readScore(inputs.outDir);
   deps.setOutput("exit-code", String(code));
   if (score != null) deps.setOutput("score", String(score));
   if (tier != null) deps.setOutput("tier", String(tier));
   if (inputs.badge) deps.setOutput("badge-path", inputs.badge);
+  const pqc = readPqc(inputs.outDir);
+  if (pqc.verdict != null) {
+    deps.setOutput("pqc-verdict", pqc.verdict);
+    if (pqc.score != null) deps.setOutput("pqc-score", String(pqc.score));
+    if (pqc.line) deps.summary?.(`**${pqc.line}**
+`);
+  }
   if (code === EXIT_OK) return;
+  const pqcTripped = pqc.verdict != null && pqcGateTripped(pqc.verdict, inputs.pqcMinVerdict, inputs.pqcStrict);
   const delta = inputs.baseline != null || inputs.ratchet != null ? readDelta(inputs.outDir) : void 0;
   if (code === EXIT_THRESHOLD) {
     const tolerance = ratchetTolerance(inputs.ratchet);
@@ -20606,6 +20676,14 @@ function handleExitCode(code, inputs, deps = { setFailed: core.setFailed, setOut
       deps.summary?.(`## LeapScore ratchet trip
 Code-attributable movement **${delta.codeAttributable}pp** is beyond the **${tolerance}pp** tolerance. The step fails; the report artifacts are kept.
 `);
+      return;
+    }
+    if (pqcTripped) {
+      const scoreTripped = score != null && (inputs.failUnder != null && score < Number(inputs.failUnder) || inputs.failUnderBand != null && score < (bandThresholdFor(inputs.failUnderBand) ?? Number.POSITIVE_INFINITY));
+      const unranked = pqc.verdict != null && !isPqcRankedVerdict(pqc.verdict);
+      deps.setFailed(
+        `LeapScore PQC gate trip: verdict ${pqc.verdict} ${unranked ? "is unranked and pqc_strict is set" : `ranks below pqc_min_verdict ${inputs.pqcMinVerdict}`}${unranked ? ` (pqc_min_verdict ${inputs.pqcMinVerdict})` : ""}${scoreTripped ? ` \u2014 the score gate also tripped (score ${score}, tier ${tier ?? "?"})` : ""}${deps.stdoutLine ? ` \u2014 ${deps.stdoutLine}` : ""}`
+      );
       return;
     }
     const gate = inputs.failUnderBand != null ? `fail_under_band ${inputs.failUnderBand}` : `fail_under ${inputs.failUnder}`;
@@ -20681,6 +20759,7 @@ export {
   ratchetTolerance,
   readDelta,
   readInputs,
+  readPqc,
   readScore,
   reportJsonPath,
   resolveScannerCli,
