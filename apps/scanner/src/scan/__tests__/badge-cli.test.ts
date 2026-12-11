@@ -4,7 +4,7 @@ import { describe, it, expect } from 'vitest';
 import { mkdtempSync, writeFileSync, existsSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { main, parseArgs, parseBadgePath, writeBadgeArtifacts, writeReportsAndExit } from '../../../bin/scan';
+import { main, parseArgs, parseBadgePath, writeBadgeArtifacts, writePqcBadgeArtifacts, writeReportsAndExit } from '../../../bin/scan';
 import { badgeCoverage } from '@leapscore/contracts';
 
 function makeFixture(): string {
@@ -189,4 +189,46 @@ describe('4.4 --badge leaves the sealed trio and the fingerprint untouched', () 
       rmSync(outB, { recursive: true, force: true });
     }
   }, 180_000);
+});
+
+describe('--pqc-badge (pqc-badge)', () => {
+  it('writes the PQC badge and snippet beside the trio, agreeing with report.pqc', async () => {
+    const dir = makeFixture();
+    const outDir = mkdtempSync(join(tmpdir(), 'leapscore-pqc-badge-out-'));
+    try {
+      const r = await runCli(['scan', dir, '--out', outDir, '--strict', '--pqc-badge', join(outDir, 'pqc-badge.svg')]);
+      expect(r.code).toBe(0);
+      const env = JSON.parse(readFileSync(join(outDir, 'report.json'), 'utf8'));
+      const svg = readFileSync(join(outDir, 'pqc-badge.svg'), 'utf8');
+      expect(svg).toContain('>PQC readiness</text>');
+      expect(svg).toContain(env.report.pqc.verdict.replace(/-/g, env.report.pqc.score == null ? ' ' : '-'));
+      expect(existsSync(join(outDir, 'pqc-badge.snippet.md'))).toBe(true);
+      expect(existsSync(join(outDir, 'badge.svg'))).toBe(false);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+      rmSync(outDir, { recursive: true, force: true });
+    }
+  });
+
+  it('an empty value is a usage error', async () => {
+    const r = await runCli(['scan', '.', '--out', join(tmpdir(), 'never-out'), '--pqc-badge', '']);
+    expect(r.code).toBe(2);
+    expect(r.err.join('\n')).toMatch(/missing value for --pqc-badge/);
+  });
+
+  it('refuses an envelope with no PQC block or a sample, writing no file', async () => {
+    const outDir = mkdtempSync(join(tmpdir(), 'leapscore-pqc-refuse-'));
+    try {
+      const base = { contractVersion: '1', meta: { runId: 'a__b__c__d' }, report: { status: 'complete', snapshot: { scanned_at: '2026-12-03T10:00:00Z' } } };
+      const none = await writePqcBadgeArtifacts(base, join(outDir, 'a.svg'));
+      expect(none).toMatchObject({ ok: false });
+      expect((none as { detail: string }).detail).toMatch(/no report\.pqc/);
+      const sample = await writePqcBadgeArtifacts({ ...base, report: { ...base.report, sample: true, pqc: {} } }, join(outDir, 'b.svg'));
+      expect((sample as { detail: string }).detail).toMatch(/sample/);
+      expect(existsSync(join(outDir, 'a.svg'))).toBe(false);
+      expect(existsSync(join(outDir, 'b.svg'))).toBe(false);
+    } finally {
+      rmSync(outDir, { recursive: true, force: true });
+    }
+  });
 });

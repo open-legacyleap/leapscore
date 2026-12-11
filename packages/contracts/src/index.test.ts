@@ -44,6 +44,8 @@ import {
   badgeCoverage,
   badgeMonth,
   badgeViewModel,
+  pqcBadgeViewModel,
+  PQC_VERDICT_TINT,
   reportPermalinkFor,
   REPORT_BASE_URL,
   BadgeRefusalError,
@@ -749,5 +751,61 @@ describe("PQC vocabulary (pqc-readiness)", () => {
   });
   it("the exposure cap resolves from the public band vocabulary", () => {
     expect(BAND_FLOORS.high - 1).toBe(26);
+  });
+});
+
+describe("pqcBadgeViewModel (pqc-badge)", () => {
+  const pqc = (o: Record<string, unknown> = {}) => ({
+    profile: "nist", profile_source: "NIST IR 8547 (2026-10)", score: 67, verdict: "in-transition", ...o,
+  });
+  const env = (o: { pqc?: unknown; status?: string; sample?: boolean } = {}) => ({
+    contractVersion: CONTRACT_VERSION,
+    meta: { runId: "acme__api__a3f9c1__20261203T100000Z" },
+    report: {
+      status: o.status ?? "complete",
+      sample: o.sample,
+      snapshot: { scanned_at: "2026-12-03T10:00:00Z" },
+      pqc: "pqc" in o ? o.pqc : pqc(),
+    },
+  });
+
+  it("scored: verdict, score, profile, UTC month", () => {
+    const vm = pqcBadgeViewModel(env());
+    expect(vm.state).toBe("scored");
+    expect(vm.value).toBe("in-transition 67 · NIST · 2026-12");
+    expect(vm.band).toBe("Moderate");
+    expect(vm.accessibleName).toBe("Post-quantum readiness: in-transition, 67 of 100, NIST IR 8547 (2026-10), measured December 2026.");
+  });
+  it("tints every ranked verdict from the band palette and leaves unranked untinted", () => {
+    for (const [verdict, band] of Object.entries(PQC_VERDICT_TINT)) {
+      expect(pqcBadgeViewModel(env({ pqc: pqc({ verdict }) })).band).toBe(band);
+      expect(BAND_PALETTE[band as keyof typeof BAND_PALETTE]).toBeTruthy();
+    }
+    expect(pqcBadgeViewModel(env({ pqc: pqc({ verdict: "not-started", score: 17 }) })).band).toBe("Critical");
+  });
+  it("unscored: words, no number", () => {
+    const vm = pqcBadgeViewModel(env({ pqc: pqc({ verdict: "no-crypto-in-source", score: null }) }));
+    expect(vm.state).toBe("unscored");
+    expect(vm.value).toBe("no crypto in source · NIST · 2026-12");
+    expect(vm.value).not.toMatch(/\d{2,3} /);
+    expect(vm.band).toBeNull();
+    expect(pqcBadgeViewModel(env({ pqc: pqc({ verdict: "insufficient-data", score: null }) })).claim).toBe("insufficient data");
+  });
+  it("incomplete appends the marker; cnsa2 renders CNSA 2.0", () => {
+    const vm = pqcBadgeViewModel(env({ status: "degraded", pqc: pqc({ profile: "cnsa2" }) }));
+    expect(vm.state).toBe("incomplete");
+    expect(vm.qualifier).toBe("CNSA 2.0 · 2026-12 · incomplete");
+    expect(vm.accessibleName).toContain("Scan incomplete.");
+  });
+  it("refuses a missing block, a sample, and a delta, naming the reason", () => {
+    expect(() => pqcBadgeViewModel(env({ pqc: undefined }))).toThrow(/no report\.pqc/);
+    expect(() => pqcBadgeViewModel(env({ sample: true }))).toThrow(/sample/);
+    expect(() => pqcBadgeViewModel({ meta: {}, report: undefined })).toThrow(/not a sealed report envelope/);
+  });
+  it("does not mutate the envelope", () => {
+    const e = env();
+    const before = JSON.stringify(e);
+    pqcBadgeViewModel(e);
+    expect(JSON.stringify(e)).toBe(before);
   });
 });

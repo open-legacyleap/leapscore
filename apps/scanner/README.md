@@ -103,6 +103,27 @@ the snippet; it then wraps the image in a provenance citation to the sealed
 report. That link carries no assessment campaign parameters. The `alt` is the
 full sentence, not "badge".
 
+## PQC readiness badge
+
+`--pqc-badge <path>` writes a second, separately labelled badge (`PQC readiness`) plus
+`<name>.snippet.md`, derived only from `report.pqc`:
+
+```sh
+leapscore-scan scan ./claims-core --out ./out --badge ./docs/leapscore-badge.svg --pqc-badge ./docs/pqc-badge.svg
+```
+
+It states the verdict (and the score when ranked), the profile and the scan month, e.g.
+`in-transition 67 · NIST · 2026-12`; unranked verdicts read `no crypto in source` or
+`insufficient data` with no number. The claim takes the band tint of the matching severity.
+Same rules as the score badge: it never changes the report or `score_fingerprint`, and the month
+is the scan month. A refusal (no `report.pqc`, a sample) is printed on stderr and does not change
+the exit code. The Action input is `pqc_badge`, the output `pqc-badge-path`. Both snippets fit on
+one line:
+
+```
+![LeapScore badge](docs/leapscore-badge.svg) ![PQC readiness](docs/pqc-badge.svg)
+```
+
 ## Generic CI (any pipeline, not just GitHub Actions)
 
 The bundle is the portable unit: copy `leapscore-scan.mjs` (or the container image) into

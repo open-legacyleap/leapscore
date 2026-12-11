@@ -247,6 +247,22 @@ describe('handleExitCode matrix', () => {
       assert.equal(h.outputs['badge-path'], 'out/badge.svg');
     } finally { rmSync(dir, { recursive: true, force: true }); }
   });
+  it('pqc badge: forwards --pqc-badge only when set; the output is set only when the file exists', () => {
+    const on = buildScanArgs({ path: '.', strict: false, outDir: 'out', pqcBadge: 'out/pqc.svg' }, 'scan.ts');
+    assert.equal(on.args[on.args.indexOf('--pqc-badge') + 1], 'out/pqc.svg');
+    assert.ok(!buildScanArgs({ path: '.', strict: false, outDir: 'out', pqcBadge: '' }, 'scan.ts').args.includes('--pqc-badge'));
+    const dir = tmpOut();
+    try {
+      const svg = join(dir, 'pqc.svg');
+      const refused = harness(dir, 62, 'Moderate');
+      handleExitCode(0, { path: '.', strict: false, outDir: dir, pqcBadge: svg }, refused.deps);
+      assert.equal(refused.outputs['pqc-badge-path'], undefined);
+      writeFileSync(svg, '<svg/>');
+      const written = harness(dir, 62, 'Moderate');
+      handleExitCode(0, { path: '.', strict: false, outDir: dir, pqcBadge: svg }, written.deps);
+      assert.equal(written.outputs['pqc-badge-path'], svg);
+    } finally { rmSync(dir, { recursive: true, force: true }); }
+  });
   it('threshold trip (3): setFailed names score vs threshold', () => {
     const dir = tmpOut();
     try {

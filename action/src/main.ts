@@ -25,6 +25,8 @@ export type ActionInputs = {
   ratchet?: string;
   /** Output path for the score badge SVG; unset = no badge written. */
   badge?: string;
+  /** Output path for the PQC readiness badge SVG; unset = none written. */
+  pqcBadge?: string;
   /** Coverage limits (scan-limits): `<profile>[,<name>=<value>...]`, same grammar
    * as LEAPSCORE_LIMITS; unset = the CLI default (relaxed). */
   limits?: string;
@@ -45,6 +47,7 @@ export function readInputs(getInput: (name: string) => string = core.getInput): 
     baseline: getInput('baseline') || undefined,
     ratchet: getInput('ratchet') || undefined,
     badge: getInput('badge') || undefined,
+    pqcBadge: getInput('pqc_badge') || undefined,
     limits: getInput('limits') || undefined,
     pqcProfile: getInput('pqc_profile') || undefined,
     pqcMinVerdict: getInput('pqc_min_verdict') || undefined,
@@ -124,6 +127,7 @@ export function buildScanArgs(inputs: ActionInputs, scanBin: string): { cmd: str
   const ratchet = ratchetFlag(inputs.ratchet);
   if (ratchet) args.push(ratchet);
   if (inputs.badge) args.push('--badge', inputs.badge);
+  if (inputs.pqcBadge) args.push('--pqc-badge', inputs.pqcBadge);
   // PQC flags pass through unchanged; validation (unknown profile, strict without a threshold) stays in the CLI, exit 2.
   if (inputs.pqcProfile) args.push('--pqc-profile', inputs.pqcProfile);
   if (inputs.pqcMinVerdict) args.push('--pqc-min-verdict', inputs.pqcMinVerdict);
@@ -204,6 +208,8 @@ export function handleExitCode(
   if (score != null) deps.setOutput('score', String(score));
   if (tier != null) deps.setOutput('tier', String(tier));
   if (inputs.badge) deps.setOutput('badge-path', inputs.badge);
+  // A refused PQC badge writes no file, so the output is set only for a badge that exists.
+  if (inputs.pqcBadge && existsSync(inputs.pqcBadge)) deps.setOutput('pqc-badge-path', inputs.pqcBadge);
   const pqc = readPqc(inputs.outDir);
   if (pqc.verdict != null) {
     deps.setOutput('pqc-verdict', pqc.verdict);

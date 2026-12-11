@@ -3977,6 +3977,62 @@ function badgeViewModel(envelope) {
   };
 }
 __name(badgeViewModel, "badgeViewModel");
+var PQC_BADGE_LABEL = "PQC readiness";
+var PQC_VERDICT_TINT = {
+  "quantum-safe": "Low",
+  "in-transition": "Moderate",
+  "migration-owed": "High",
+  "not-started": "Critical"
+};
+function pqcBadgeViewModel(envelope) {
+  if (isDeltaDocument(envelope)) {
+    throw new BadgeRefusalError(
+      "refusing to mint a PQC badge from a run-diff delta document: pass the report.json envelope it was derived from"
+    );
+  }
+  const env = envelope;
+  const report = env?.report;
+  const meta = env?.meta;
+  if (!report || typeof report !== "object" || !meta || typeof meta !== "object") {
+    throw new BadgeRefusalError("refusing to mint a PQC badge: not a sealed report envelope (missing meta or report)");
+  }
+  if (report.sample === true) {
+    throw new BadgeRefusalError(
+      "refusing to mint a PQC badge from a sample fixture (report.sample is true): an authored fixture has no measured run to cite"
+    );
+  }
+  const pqc = report.pqc;
+  if (!pqc || typeof pqc !== "object") {
+    throw new BadgeRefusalError(
+      "refusing to mint a PQC badge: the envelope has no report.pqc block (sealed before PQC readiness existed) \u2014 rescan to produce one"
+    );
+  }
+  const runId = typeof meta.runId === "string" ? meta.runId.trim() : "";
+  if (!runId) {
+    throw new BadgeRefusalError("refusing to mint a PQC badge: sealed envelope has no meta.runId to cite");
+  }
+  const month = badgeMonth(String(report.snapshot?.scanned_at ?? ""));
+  const incomplete = isIncompleteScanStatus(report.status);
+  const ranked = isPqcRankedVerdict(pqc.verdict) && pqc.score != null;
+  const verdictWords = isPqcRankedVerdict(pqc.verdict) ? pqc.verdict : String(pqc.verdict).replace(/-/g, " ");
+  const claim = ranked ? `${verdictWords} ${pqc.score}` : verdictWords;
+  const profile = pqcProfileLabel(pqc.profile);
+  const qualifier = `${profile} \xB7 ${month}${incomplete ? " \xB7 incomplete" : ""}`;
+  const band = isPqcRankedVerdict(pqc.verdict) ? PQC_VERDICT_TINT[pqc.verdict] : null;
+  const stated = ranked ? `${pqc.verdict}, ${pqc.score} of 100` : `${verdictWords}, unscored`;
+  const accessibleName = `Post-quantum readiness: ${stated}, ${pqc.profile_source}, measured ${monthName(month)}.${incomplete ? " Scan incomplete." : ""}`;
+  return {
+    state: incomplete ? "incomplete" : ranked ? "scored" : "unscored",
+    label: PQC_BADGE_LABEL,
+    value: `${claim} \xB7 ${qualifier}`,
+    claim,
+    qualifier,
+    accessibleName,
+    permalink: reportPermalinkFor(runId),
+    band
+  };
+}
+__name(pqcBadgeViewModel, "pqcBadgeViewModel");
 var POSITIONING_LINE = "LeapScore sees the structure. The assessment understands what the code does.";
 var ASSESSMENT_BASE_URL = "https://www.legacyleap.ai/legacy-codebase-assessment";
 var ASSESSMENT_CAMPAIGN = "cli-scan-v1";
@@ -13650,6 +13706,14 @@ function rightCapPath(x, width) {
 }
 __name(rightCapPath, "rightCapPath");
 function renderBadgeSvg(viewModel) {
+  return renderPill(viewModel);
+}
+__name(renderBadgeSvg, "renderBadgeSvg");
+function renderPqcBadgeSvg(viewModel) {
+  return renderPill(viewModel);
+}
+__name(renderPqcBadgeSvg, "renderPqcBadgeSvg");
+function renderPill(viewModel) {
   const label = viewModel.label;
   const claim = viewModel.claim;
   const qualifier = viewModel.qualifier;
@@ -13674,7 +13738,7 @@ function renderBadgeSvg(viewModel) {
 </svg>
 `;
 }
-__name(renderBadgeSvg, "renderBadgeSvg");
+__name(renderPill, "renderPill");
 function escapeAttr(s) {
   return esc2(s);
 }
@@ -14215,7 +14279,7 @@ function ratchetOutcome(delta, tolerance) {
 __name(ratchetOutcome, "ratchetOutcome");
 
 // ../../bin/scan.ts
-var USAGE = `leapscore-scan [scan] [<path> | --repo <owner/repo>] --out <dir> [--strict] [--fail-under <0-100> | --fail-under-band <critical|high|moderate|low>] [--baseline <report.json> [--ratchet[=<tolerance-pp>]]] [--badge <path>] [--sha <sha>] [--engine-ref <sha>] [--score-policy frozen|legacy] [--pqc-profile nist|cnsa2] [--pqc-min-verdict <verdict> [--pqc-strict]] [--limits relaxed|bounded] [--limit <name>=<value>]...
+var USAGE = `leapscore-scan [scan] [<path> | --repo <owner/repo>] --out <dir> [--strict] [--fail-under <0-100> | --fail-under-band <critical|high|moderate|low>] [--baseline <report.json> [--ratchet[=<tolerance-pp>]]] [--badge <path>] [--pqc-badge <path>] [--sha <sha>] [--engine-ref <sha>] [--score-policy frozen|legacy] [--pqc-profile nist|cnsa2] [--pqc-min-verdict <verdict> [--pqc-strict]] [--limits relaxed|bounded] [--limit <name>=<value>]...
 
   scan <path>             Local directory scan (default entry): no clone, no GH-API, 28 local detectors
   --repo <owner/repo>     Remote scan subject as owner/repo (no https:// prefix, no .git suffix)
@@ -14236,6 +14300,9 @@ var USAGE = `leapscore-scan [scan] [<path> | --repo <owner/repo>] --out <dir> [-
   --badge <path>          Write a self-contained score badge SVG at <path> plus its embed snippet
                           (<name>.snippet.md) beside it. Derived from the sealed envelope only: no change to the
                           report trio or the score fingerprint. Refuses fixtures and delta documents.
+  --pqc-badge <path>      Write a self-contained PQC readiness badge SVG at <path> plus its embed snippet
+                          (<name>.snippet.md). Derived from report.pqc only. A refusal (no PQC block, sample) is
+                          reported on stderr and does not change the exit code.
   --engine-ref <sha>      Pinned engine ref for meta.engineSha7 identity (else LEAPSCORE_SHA/git/unknown)
   --score-policy <p>      Headline policy: frozen (default; unknowns disclosed as unscored) or legacy (renormalized reference as headline, one-release escape hatch)
   --pqc-profile <p>       PQC readiness standard: nist (default; NIST IR 8547) or cnsa2 (CNSA 2.0). Changes only the PQC
@@ -14291,6 +14358,7 @@ function parseArgs(argv) {
       }
     } else if (a.startsWith("--ratchet=")) out.ratchet = a.slice("--ratchet=".length);
     else if (a === "--badge") out.badge = argv[++i] ?? "";
+    else if (a === "--pqc-badge") out.pqcBadge = argv[++i] ?? "";
     else if (a === "--score-policy") out.scorePolicy = argv[++i];
     else if (a === "--pqc-profile") out.pqcProfile = argv[++i] ?? "";
     else if (a === "--pqc-min-verdict") out.pqcMinVerdict = argv[++i] ?? "";
@@ -14310,6 +14378,7 @@ function parseArgs(argv) {
     else if (a.startsWith("--fail-under-band=")) out.failUnderBand = a.slice("--fail-under-band=".length);
     else if (a.startsWith("--baseline=")) out.baseline = a.slice("--baseline=".length);
     else if (a.startsWith("--badge=")) out.badge = a.slice("--badge=".length);
+    else if (a.startsWith("--pqc-badge=")) out.pqcBadge = a.slice("--pqc-badge=".length);
     else if (a.startsWith("--score-policy=")) out.scorePolicy = a.slice("--score-policy=".length);
     else if (a.startsWith("--pqc-profile=")) out.pqcProfile = a.slice("--pqc-profile=".length);
     else if (a.startsWith("--pqc-min-verdict=")) out.pqcMinVerdict = a.slice("--pqc-min-verdict=".length);
@@ -14383,6 +14452,25 @@ function badgeSnippetPath(badgePath) {
   return `${badgePath.replace(/\.svg$/i, "")}.snippet.md`;
 }
 __name(badgeSnippetPath, "badgeSnippetPath");
+async function writePqcBadgeArtifacts(envelope, badgePath) {
+  let viewModel;
+  try {
+    viewModel = pqcBadgeViewModel(envelope);
+  } catch (e) {
+    return { ok: false, detail: e instanceof Error ? e.message : String(e) };
+  }
+  const svg = renderPqcBadgeSvg(viewModel);
+  const snippet = renderBadgeSnippet(viewModel, { svgPath: badgePath });
+  await mkdir(dirname(resolve2(badgePath)), { recursive: true });
+  await writeFile(badgePath, svg, "utf8");
+  const snippetPath = badgeSnippetPath(badgePath);
+  await writeFile(snippetPath, `${snippet.markdown}
+
+${snippet.html}
+`, "utf8");
+  return { ok: true, svgPath: badgePath, snippetPath, viewModel };
+}
+__name(writePqcBadgeArtifacts, "writePqcBadgeArtifacts");
 async function writeBadgeArtifacts(envelope, badgePath) {
   let viewModel;
   try {
@@ -14580,8 +14668,14 @@ ${USAGE}`);
     return EXIT_USAGE;
   }
   let badgePath;
+  let pqcBadgePath;
   try {
     badgePath = parseBadgePath(args.badge);
+    if (args.pqcBadge != null && args.pqcBadge.trim() === "") {
+      throw new Error(`missing value for --pqc-badge <path>: expected an output path for the PQC badge SVG
+${USAGE}`);
+    }
+    pqcBadgePath = args.pqcBadge;
   } catch (e) {
     stderr(e instanceof Error ? e.message : String(e));
     return EXIT_USAGE;
@@ -14622,11 +14716,11 @@ ${USAGE}`);
   const startMs = Date.now();
   const trace = [];
   if (useLocal) {
-    return await runLocalMain(args.path, { env, stdout, stderr, outDir, startMs, trace, failUnder, failUnderBand, scorePolicy, pqcProfile, pqcMinVerdict, pqcStrict: !!args.pqcStrict, limits, strict: !!args.strict, engineRef: args.engineRef, baseline, ratchet, badge: badgePath });
+    return await runLocalMain(args.path, { env, stdout, stderr, outDir, startMs, trace, failUnder, failUnderBand, scorePolicy, pqcProfile, pqcMinVerdict, pqcStrict: !!args.pqcStrict, limits, strict: !!args.strict, engineRef: args.engineRef, baseline, ratchet, badge: badgePath, pqcBadge: pqcBadgePath });
   }
   const repo = validateRepoSafe(args.repo, stderr);
   if (!repo) return EXIT_USAGE;
-  return await runRemoteMain(repo, { env, stdout, stderr, outDir, startMs, trace, failUnder, failUnderBand, scorePolicy, pqcProfile, pqcMinVerdict, pqcStrict: !!args.pqcStrict, limits, engineRef: args.engineRef, baseline, ratchet, badge: badgePath });
+  return await runRemoteMain(repo, { env, stdout, stderr, outDir, startMs, trace, failUnder, failUnderBand, scorePolicy, pqcProfile, pqcMinVerdict, pqcStrict: !!args.pqcStrict, limits, engineRef: args.engineRef, baseline, ratchet, badge: badgePath, pqcBadge: pqcBadgePath });
 }
 __name(main, "main");
 function validateRepoSafe(raw, stderr) {
@@ -14849,6 +14943,10 @@ async function writeReportsAndExit(sealed, o) {
       return EXIT_USAGE;
     }
   }
+  if (o.pqcBadge) {
+    const pqcBadge = await writePqcBadgeArtifacts(envelope, o.pqcBadge);
+    if (!pqcBadge.ok) o.stderr(`refused (pqc badge): ${pqcBadge.detail}`);
+  }
   const threshold = o.failUnder;
   const bandName = o.failUnderBand;
   const { tripped, thresholdState } = gateOutcome(report.headline.score, {
@@ -14927,5 +15025,6 @@ export {
   validateBaselineDocument,
   validateRepo,
   writeBadgeArtifacts,
+  writePqcBadgeArtifacts,
   writeReportsAndExit
 };

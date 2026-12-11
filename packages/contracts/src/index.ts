@@ -1172,6 +1172,95 @@ export function badgeViewModel(envelope: unknown): BadgeViewModel {
 }
 
 // ---------------------------------------------------------------------------
+// PQC readiness badge (add-pqc-badge) — a second, separately labelled view over
+// the sealed `report.pqc` block. Same pill, its own view-model: it states the
+// verdict, score, profile and scan month and never recomputes a graded quantity.
+// ---------------------------------------------------------------------------
+
+/** Constant label segment of the PQC badge. */
+export const PQC_BADGE_LABEL = "PQC readiness";
+
+/** Ranked verdict → the band whose severity it matches (reuses `BAND_PALETTE`;
+ * no second palette). Unranked verdicts are absent here and render untinted. */
+export const PQC_VERDICT_TINT: Record<PqcRankedVerdict, BandPaletteName> = {
+  "quantum-safe": "Low",
+  "in-transition": "Moderate",
+  "migration-owed": "High",
+  "not-started": "Critical",
+};
+
+/** Render-agnostic PQC badge model (same render fields as `BadgeViewModel`). */
+export interface PqcBadgeViewModel {
+  state: "scored" | "unscored" | "incomplete";
+  label: string;
+  /** Full value segment, e.g. `in-transition 67 · NIST · 2026-12`. */
+  value: string;
+  /** Tinted claim: `in-transition 67`, `no crypto in source`. */
+  claim: string;
+  /** Untinted qualifier: profile, month, and the `incomplete` marker. */
+  qualifier: string;
+  accessibleName: string;
+  permalink: string;
+  /** Band name for the claim tint; null for unranked verdicts. */
+  band: BandPaletteName | null;
+}
+
+/** Derive the PQC badge view model from a sealed envelope. Refuses (throws
+ * `BadgeRefusalError`) a sample, a delta document, and an envelope with no
+ * `report.pqc`, naming the reason. */
+export function pqcBadgeViewModel(envelope: unknown): PqcBadgeViewModel {
+  if (isDeltaDocument(envelope)) {
+    throw new BadgeRefusalError(
+      "refusing to mint a PQC badge from a run-diff delta document: pass the report.json envelope it was derived from",
+    );
+  }
+  const env = envelope as Partial<ReportEnvelope> | null | undefined;
+  const report = env?.report as Report | undefined;
+  const meta = env?.meta as EnvelopeMeta | undefined;
+  if (!report || typeof report !== "object" || !meta || typeof meta !== "object") {
+    throw new BadgeRefusalError("refusing to mint a PQC badge: not a sealed report envelope (missing meta or report)");
+  }
+  if (report.sample === true) {
+    throw new BadgeRefusalError(
+      "refusing to mint a PQC badge from a sample fixture (report.sample is true): an authored fixture has no measured run to cite",
+    );
+  }
+  const pqc = report.pqc;
+  if (!pqc || typeof pqc !== "object") {
+    throw new BadgeRefusalError(
+      "refusing to mint a PQC badge: the envelope has no report.pqc block (sealed before PQC readiness existed) — rescan to produce one",
+    );
+  }
+  const runId = typeof meta.runId === "string" ? meta.runId.trim() : "";
+  if (!runId) {
+    throw new BadgeRefusalError("refusing to mint a PQC badge: sealed envelope has no meta.runId to cite");
+  }
+
+  const month = badgeMonth(String(report.snapshot?.scanned_at ?? ""));
+  const incomplete = isIncompleteScanStatus(report.status);
+  const ranked = isPqcRankedVerdict(pqc.verdict) && pqc.score != null;
+  const verdictWords = isPqcRankedVerdict(pqc.verdict) ? pqc.verdict : String(pqc.verdict).replace(/-/g, " ");
+  const claim = ranked ? `${verdictWords} ${pqc.score}` : verdictWords;
+  const profile = pqcProfileLabel(pqc.profile);
+  const qualifier = `${profile} · ${month}${incomplete ? " · incomplete" : ""}`;
+  const band = isPqcRankedVerdict(pqc.verdict) ? PQC_VERDICT_TINT[pqc.verdict] : null;
+
+  const stated = ranked ? `${pqc.verdict}, ${pqc.score} of 100` : `${verdictWords}, unscored`;
+  const accessibleName = `Post-quantum readiness: ${stated}, ${pqc.profile_source}, measured ${monthName(month)}.${incomplete ? " Scan incomplete." : ""}`;
+
+  return {
+    state: incomplete ? "incomplete" : ranked ? "scored" : "unscored",
+    label: PQC_BADGE_LABEL,
+    value: `${claim} · ${qualifier}`,
+    claim,
+    qualifier,
+    accessibleName,
+    permalink: reportPermalinkFor(runId),
+    band,
+  };
+}
+
+// ---------------------------------------------------------------------------
 // Assessment funnel — the only telemetry is the click on this tracked link.
 // ---------------------------------------------------------------------------
 

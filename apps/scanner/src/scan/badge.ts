@@ -5,7 +5,7 @@
  * The badge is a derived view of an already-sealed envelope. It reads the
  * view-model in `@leapscore/contracts` and owns markup only — no threshold, no
  * band palette, no scored quantity is computed here. */
-import { bandColorFor, type BadgeViewModel } from '@leapscore/contracts';
+import { bandColorFor, type BadgeViewModel, type PqcBadgeViewModel } from '@leapscore/contracts';
 
 /** Flat-pill geometry, at the 11px shields convention. */
 export const BADGE_HEIGHT = 20;
@@ -99,6 +99,18 @@ function rightCapPath(x: number, width: number): string {
  * same bytes.
  */
 export function renderBadgeSvg(viewModel: BadgeViewModel): string {
+  return renderPill(viewModel);
+}
+
+/** The render fields both badges share; each view-model supplies them. */
+export type PillModel = Pick<BadgeViewModel, 'label' | 'claim' | 'qualifier' | 'accessibleName' | 'band'>;
+
+/** Render the PQC readiness badge through the same pill renderer. */
+export function renderPqcBadgeSvg(viewModel: PqcBadgeViewModel): string {
+  return renderPill(viewModel);
+}
+
+export function renderPill(viewModel: PillModel): string {
   const label = viewModel.label;
   const claim = viewModel.claim;
   const qualifier = viewModel.qualifier;
@@ -153,7 +165,7 @@ function escapeAttr(s: string): string {
  * parameters.
  */
 export function renderBadgeSnippet(
-  viewModel: BadgeViewModel,
+  viewModel: Pick<BadgeViewModel, 'accessibleName' | 'permalink'>,
   opts: { svgPath: string; linkReport?: boolean },
 ): BadgeSnippet {
   const alt = viewModel.accessibleName;
