@@ -1,12 +1,12 @@
 {
   "report": {
-    "id": "ls_mxbq0n31",
+    "id": "ls_mxjcgx88",
     "snapshot": {
       "repo": "digininja/DVWA",
-      "scanned_at": "2026-12-06T10:50:54.813Z",
-      "engine_version": "1.2.0",
+      "scanned_at": "2026-12-11T18:53:49.300Z",
+      "engine_version": "1.3.0",
       "rubric_version": "docs/rubric@tranche-a",
-      "scanned_commit": "502ac150ce37c20ca6e04cab7c5ca959f315f2d0",
+      "scanned_commit": "5c41a21910ff71d9aabfa356193c2fb9af035661",
       "archetype": "service",
       "archetype_confidence": "medium",
       "planeInventory": {
@@ -77,37 +77,37 @@
             "category_id": "VEL",
             "status": "measured",
             "score": 0,
-            "reason": "Bus factor 5 — single owner at 66% — per VEL-06 Red flag: bus factor 1, critical knowledge silo — score 0.",
+            "reason": "Bus factor 6 \u2014 single owner at 61% \u2014 per VEL-06 Red flag: bus factor 1, critical knowledge silo \u2014 score 0.",
             "evidence": {
               "tool": "gh-api",
               "tool_version": "1.0",
               "pointers": [
                 {
                   "endpoint": "/repos/digininja/DVWA/commits",
-                  "detail": "sampled 100 commits, 18 committers"
+                  "detail": "sampled 100 commits, 19 committers"
                 }
               ],
               "facts": {
-                "bus_factor_repo": 5,
-                "committers": 18,
+                "bus_factor_repo": 6,
+                "committers": 19,
                 "top_author": "digininja",
-                "top_author_share": 0.66,
+                "top_author_share": 0.61,
                 "worst_modules": [
                   {
                     "path": "repo",
-                    "bus_factor": 5,
-                    "top_author_share": 0.66
+                    "bus_factor": 6,
+                    "top_author_share": 0.61
                   }
                 ],
                 "window_days": 365
               }
             },
-            "effort": "⚡ ≤30 min",
+            "effort": "\u26a1 \u226430 min",
             "remediation": {
               "quick_win": "pair-and-document the top exclusive modules (forced bus-factor increase), get a second reviewer on every critical file from here on.",
               "structural": "architecture that doesn't need a walking encyclopedia (simplify, DOCS), quarterly rotation of module owners, an \"unlearnable-list\" audit (which files can no one explain without the author).",
               "gold_standard": "No module with single-author > 50%; anyone can explain/deploy any critical service within a day; a leaving engineer is a 1-day disruption, not an event.",
-              "effort": "⚡ ≤30 min"
+              "effort": "\u26a1 \u226430 min"
             }
           },
           {
@@ -116,19 +116,19 @@
             "category_id": "VEL",
             "status": "measured",
             "score": 0,
-            "reason": "Review coverage 32% — per VEL-09 Red: most changes merge unreviewed — score 0.",
+            "reason": "Review coverage 33% \u2014 per VEL-09 Red: most changes merge unreviewed \u2014 score 0.",
             "evidence": {
               "tool": "gh-api",
               "tool_version": "1.0",
               "pointers": [
                 {
                   "endpoint": "/repos/digininja/DVWA/pulls",
-                  "detail": "prs_sampled=100, coverage=0.32"
+                  "detail": "prs_sampled=100, coverage=0.33"
                 }
               ],
               "facts": {
                 "prs_sampled": 100,
-                "review_coverage_pct": 0.32,
+                "review_coverage_pct": 0.33,
                 "pr_size_median_loc": 0,
                 "p95": 0,
                 "time_to_first_approval_median_h": 9.5,
@@ -136,12 +136,12 @@
                 "direct_pushes_default_branch": 0
               }
             },
-            "effort": "⚡ ≤30 min",
+            "effort": "\u26a1 \u226430 min",
             "remediation": {
               "quick_win": "enforce branch protection with required reviews on core paths, ban direct pushes, add a PR-size lint (split > 400-LOC PRs), publish review-coverage metrics.",
               "structural": "review as a first-class metric (coverage, size, latency tracked), pairing/small-PR culture, a second reviewer on security-adjacent paths, \"no unreviewed merge\" as an org rule.",
               "gold_standard": "100% coverage on core paths, median PR < 400 LOC, reviews substantive (comments, not emoji), zero bypasses, review latency < 1 day.",
-              "effort": "🔶 ~2–4 h"
+              "effort": "\ud83d\udd36 ~2\u20134 h"
             }
           },
           {
@@ -150,7 +150,7 @@
             "category_id": "VEL",
             "status": "measured",
             "score": 0,
-            "reason": "No build or deploy chain — per VEL-08 Red: delivery by hand, high friction — score 0.",
+            "reason": "No build or deploy chain \u2014 per VEL-08 Red: delivery by hand, high friction \u2014 score 0.",
             "evidence": {
               "tool": "gh-api",
               "tool_version": "1.0",
@@ -190,12 +190,12 @@
                 "prod_direct_edit_smells": []
               }
             },
-            "effort": "🔶 ~2–4 h",
+            "effort": "\ud83d\udd36 ~2\u20134 h",
             "remediation": {
-              "quick_win": "capture the manual steps as a CI/CD job (artifact → deploy), remove direct prod SSH, add an audit log of every deployment.",
-              "structural": "full automated promotion (CI build artifact → envs), IaC-managed infra (PERF-06), deploy from immutable artifacts (never from a checkout on a server), prod access by deploy pipeline only.",
+              "quick_win": "capture the manual steps as a CI/CD job (artifact \u2192 deploy), remove direct prod SSH, add an audit log of every deployment.",
+              "structural": "full automated promotion (CI build artifact \u2192 envs), IaC-managed infra (PERF-06), deploy from immutable artifacts (never from a checkout on a server), prod access by deploy pipeline only.",
               "gold_standard": "Zero manual steps; deploys are CI pipeline promotions with audit; prod editability removed; an audience of \"the pipeline did it\" for every release.",
-              "effort": "🔶 ~2–4 h"
+              "effort": "\ud83d\udd36 ~2\u20134 h"
             }
           },
           {
@@ -204,7 +204,7 @@
             "category_id": "VEL",
             "status": "measured",
             "score": 2,
-            "reason": "Trunk-based branching with 3 branches — per VEL-10 Green: short-lived branches, low divergence — score 3.",
+            "reason": "Trunk-based branching with 3 branches \u2014 per VEL-10 Green: short-lived branches, low divergence \u2014 score 3.",
             "evidence": {
               "tool": "gh-api",
               "tool_version": "1.0",
@@ -223,12 +223,12 @@
                 "trunk_green_rate_30d": null
               }
             },
-            "effort": "⚡ ≤30 min",
+            "effort": "\u26a1 \u226430 min",
             "remediation": {
-              "quick_win": "trunk-based basics — short-lived branches < 3 days, protect main + require green CI, delete the oldest release branch with a manual backport policy.",
+              "quick_win": "trunk-based basics \u2014 short-lived branches < 3 days, protect main + require green CI, delete the oldest release branch with a manual backport policy.",
               "structural": "move to trunk-based development with feature flags (ties ARCH-10), shrink multi-repo coordination via a platform or monorepo_tools strategy, enforce main-always-green with a CI gate.",
               "gold_standard": "Branches live < 3 days, main is always mergeable and green, merges are small and continuous, no merge windows, one logical change fits in one repo/PR.",
-              "effort": "⚡ ≤30 min"
+              "effort": "\u26a1 \u226430 min"
             }
           },
           {
@@ -237,8 +237,8 @@
             "category_id": "VEL",
             "status": "not_implemented",
             "reason": "detector not implemented in this slice",
-            "unknown_measure_path": "Not implemented — VEL-01 requires a detector (see rubric)",
-            "effort": "⚡ ≤30 min",
+            "unknown_measure_path": "Not implemented \u2014 VEL-01 requires a detector (see rubric)",
+            "effort": "\u26a1 \u226430 min",
             "not_applicable": false
           },
           {
@@ -247,8 +247,8 @@
             "category_id": "VEL",
             "status": "not_implemented",
             "reason": "detector not implemented in this slice",
-            "unknown_measure_path": "Not implemented — VEL-02 requires a detector (see rubric)",
-            "effort": "🔶 ~2–4 h",
+            "unknown_measure_path": "Not implemented \u2014 VEL-02 requires a detector (see rubric)",
+            "effort": "\ud83d\udd36 ~2\u20134 h",
             "not_applicable": false
           },
           {
@@ -257,8 +257,8 @@
             "category_id": "VEL",
             "status": "not_implemented",
             "reason": "detector not implemented in this slice",
-            "unknown_measure_path": "Not implemented — VEL-03 requires a detector (see rubric)",
-            "effort": "🔶 ~2–4 h",
+            "unknown_measure_path": "Not implemented \u2014 VEL-03 requires a detector (see rubric)",
+            "effort": "\ud83d\udd36 ~2\u20134 h",
             "not_applicable": false
           },
           {
@@ -267,8 +267,8 @@
             "category_id": "VEL",
             "status": "not_implemented",
             "reason": "detector not implemented in this slice",
-            "unknown_measure_path": "Not implemented — VEL-04 requires a detector (see rubric)",
-            "effort": "🔶 ~2–4 h",
+            "unknown_measure_path": "Not implemented \u2014 VEL-04 requires a detector (see rubric)",
+            "effort": "\ud83d\udd36 ~2\u20134 h",
             "not_applicable": false
           },
           {
@@ -277,8 +277,8 @@
             "category_id": "VEL",
             "status": "not_implemented",
             "reason": "detector not implemented in this slice",
-            "unknown_measure_path": "Not implemented — VEL-05 requires a detector (see rubric)",
-            "effort": "🔶 ~2–4 h",
+            "unknown_measure_path": "Not implemented \u2014 VEL-05 requires a detector (see rubric)",
+            "effort": "\ud83d\udd36 ~2\u20134 h",
             "not_applicable": false
           },
           {
@@ -287,8 +287,8 @@
             "category_id": "VEL",
             "status": "not_implemented",
             "reason": "detector not implemented in this slice",
-            "unknown_measure_path": "Not implemented — VEL-07 requires a detector (see rubric)",
-            "effort": "🔶 ~2–4 h",
+            "unknown_measure_path": "Not implemented \u2014 VEL-07 requires a detector (see rubric)",
+            "effort": "\ud83d\udd36 ~2\u20134 h",
             "not_applicable": false
           },
           {
@@ -297,8 +297,8 @@
             "category_id": "VEL",
             "status": "not_implemented",
             "reason": "detector not implemented in this slice",
-            "unknown_measure_path": "Not implemented — VEL-11 requires a detector (see rubric)",
-            "effort": "🔷 ~1–2 days",
+            "unknown_measure_path": "Not implemented \u2014 VEL-11 requires a detector (see rubric)",
+            "effort": "\ud83d\udd37 ~1\u20132 days",
             "not_applicable": false
           },
           {
@@ -307,8 +307,8 @@
             "category_id": "VEL",
             "status": "not_implemented",
             "reason": "detector not implemented in this slice",
-            "unknown_measure_path": "Not implemented — VEL-12 requires a detector (see rubric)",
-            "effort": "🔷 ~1–2 days",
+            "unknown_measure_path": "Not implemented \u2014 VEL-12 requires a detector (see rubric)",
+            "effort": "\ud83d\udd37 ~1\u20132 days",
             "not_applicable": false
           }
         ]
@@ -337,8 +337,8 @@
             "name": "Patch cadence & update workflow",
             "category_id": "SEC",
             "status": "unknown",
-            "unknown_measure_path": "no manifests — na_when",
-            "effort": "⚡ ≤30 min"
+            "unknown_measure_path": "rate-limited \u2014 retry",
+            "effort": "\u26a1 \u226430 min"
           },
           {
             "id": "SEC-01",
@@ -346,15 +346,15 @@
             "category_id": "SEC",
             "status": "unknown",
             "unknown_measure_path": "resolve locked dependency versions and join them to a known-vulnerability source (the vendored advisory snapshot covers a curated subset; an uncovered ecosystem needs advisory data the snapshot lacks); no dependency manifest found (na_when clause-b)",
-            "effort": "🔶 ~2–4 h"
+            "effort": "\ud83d\udd36 ~2\u20134 h"
           },
           {
             "id": "SEC-06",
             "name": "Insecure Transitive Chains",
             "category_id": "SEC",
             "status": "unknown",
-            "unknown_measure_path": "resolve depth≥2 transitive chains out of the lockfile against an advisory source with import-closure reachability — the offline release ships no transitive-chain resolver (depth≤1 vulns are SEC-01)",
-            "effort": "🔶 ~2–4 h"
+            "unknown_measure_path": "resolve depth\u22652 transitive chains out of the lockfile against an advisory source with import-closure reachability \u2014 the offline release ships no transitive-chain resolver (depth\u22641 vulns are SEC-01)",
+            "effort": "\ud83d\udd36 ~2\u20134 h"
           },
           {
             "id": "SEC-02",
@@ -362,7 +362,7 @@
             "category_id": "SEC",
             "status": "measured",
             "score": 1,
-            "reason": "6 unverified finding(s) in isolated paths: generic-secret-assignment@vulnerabilities/captcha/source/high.php, generic-secret-assignment@vulnerabilities/captcha/source/low.php, generic-secret-assignment@vulnerabilities/captcha/source/medium.php, generic-secret-assignment@vulnerabilities/csrf/source/low.php — per SEC-02 Yellow flag: isolated unverified secret — score 1.",
+            "reason": "6 unverified finding(s) in isolated paths: generic-secret-assignment@vulnerabilities/captcha/source/high.php, generic-secret-assignment@vulnerabilities/captcha/source/low.php, generic-secret-assignment@vulnerabilities/captcha/source/medium.php, generic-secret-assignment@vulnerabilities/csrf/source/low.php \u2014 per SEC-02 Yellow flag: isolated unverified secret \u2014 score 1.",
             "evidence": {
               "tool": "secret-rules",
               "tool_version": "1.0",
@@ -453,15 +453,15 @@
                 ],
                 "wider_scanners_run": [],
                 "wider_scanners_declared": [],
-                "files_scanned": 230
+                "files_scanned": 237
               }
             },
-            "effort": "⚡ ≤30 min",
+            "effort": "\u26a1 \u226430 min",
             "remediation": {
               "quick_win": "rotate EVERY leaked credential immediately (the exposure window starts at commit time, not discovery time), remove from current tree, switch to env vars.",
               "structural": "adopt a secret manager + injection (Vault, Secrets Manager), ban secrets in code via CI scanners on every commit *and* a history scrub, least-privilege per environment, kill the \"secrets in docs\" habit.",
               "gold_standard": "Zero secrets in the tree or history; secrets injected at runtime from a manager; CI blocks secret commits; rotation drill run annually.",
-              "effort": "⚡ ≤30 min"
+              "effort": "\u26a1 \u226430 min"
             }
           },
           {
@@ -470,7 +470,7 @@
             "category_id": "SEC",
             "status": "measured",
             "score": 0,
-            "reason": "Parsing surface unknown surface; zero harnesses; no sanitizers — per SEC-09 Red: input robustness untested — score 0 (presence-only caveat).",
+            "reason": "Parsing surface unknown surface; zero harnesses; no sanitizers \u2014 per SEC-09 Red: input robustness untested \u2014 score 0 (presence-only caveat).",
             "evidence": {
               "tool": "fuzz-inventory",
               "tool_version": "1.1",
@@ -489,12 +489,12 @@
                 "parser_surface_detected": []
               }
             },
-            "effort": "🔷 ~1–2 days",
+            "effort": "\ud83d\udd37 ~1\u20132 days",
             "remediation": {
               "quick_win": "stand up fuzz harnesses for the top 3 untrusted parsers, run sanitizer builds, harden validation at those boundaries (limits, types, structure).",
               "structural": "fuzz-in-CI for parser-adjacent code, migrate memory-unsafe parsers, input-validation as a platform concern, adversarial corpus maintenance.",
               "gold_standard": "Every untrusted parser fuzzed in CI with sanitizers, zero standing crashes, validation layers reject early and clearly.",
-              "effort": "🔷 ~1–2 days"
+              "effort": "\ud83d\udd37 ~1\u20132 days"
             }
           },
           {
@@ -503,7 +503,7 @@
             "category_id": "SEC",
             "status": "measured",
             "score": 1,
-            "reason": "Single class sast — per SEC-10 Yellow: advisory-only gate — score 1.",
+            "reason": "Single class sast \u2014 per SEC-10 Yellow: advisory-only gate \u2014 score 1.",
             "evidence": {
               "tool": "sec-ci-inventory",
               "tool_version": "1.1",
@@ -530,12 +530,12 @@
                 "workflow_permissions_hardened": false
               }
             },
-            "effort": "🔷 ~1–2 days",
+            "effort": "\ud83d\udd37 ~1\u20132 days",
             "remediation": {
-              "quick_win": "add Semgrep/CodeQL failing gates, secret scan on history + CI, TRIVY on images — this week.",
+              "quick_win": "add Semgrep/CodeQL failing gates, secret scan on history + CI, TRIVY on images \u2014 this week.",
               "structural": "a security-as-quality pipeline (SAST, deps, secrets, container, DAST on staging, threat modelling for new features), a findings tracking loop (owner, SLA, retest), and a hard \"no gate-less merge\" rule.",
               "gold_standard": "Five scan categories failing in CI, findings tracked to closure within SLA, DAST regularly scheduled, threat modelling on all new boundaries.",
-              "effort": "🔷 ~1–2 days"
+              "effort": "\ud83d\udd37 ~1\u20132 days"
             }
           },
           {
@@ -544,14 +544,14 @@
             "category_id": "SEC",
             "status": "measured",
             "score": 3,
-            "reason": "No classical-only asymmetric use counted — per SEC-11 Green: none found in source (not proof of quantum safety) — score 3.",
+            "reason": "No classical-only asymmetric use counted \u2014 per SEC-11 Green: none found in source (not proof of quantum safety) \u2014 score 3.",
             "evidence": {
               "tool": "crypto-rules",
               "tool_version": "1.0",
               "pointers": [
                 {
                   "endpoint": "crypto-rules",
-                  "detail": "crypto-rules v1.1: no classical asymmetric use found in source; hybrid KEX none; not examined: runtime TLS, HSM/CDN, binaries — 189/189 candidate files read"
+                  "detail": "crypto-rules v1.2: no classical asymmetric use found in source; hybrid KEX none; not examined: runtime TLS, HSM/CDN, binaries \u2014 196/196 candidate files read"
                 }
               ],
               "facts": {
@@ -561,13 +561,15 @@
                 "vulnerable_counted": 0,
                 "vulnerable_core": 0,
                 "by_algorithm": {},
+                "by_algorithm_use": {},
+                "pqc_by_class": [],
                 "pqc_adoption": [],
                 "hybrid_kex": false,
                 "hybrid_components": 0,
                 "key_material_opaque": 0,
-                "rule_pack_version": "1.1",
-                "files_scanned": 189,
-                "files_total": 189,
+                "rule_pack_version": "1.2",
+                "files_scanned": 196,
+                "files_total": 196,
                 "truncated": false,
                 "truncated_counted": false,
                 "not_examined": [
@@ -577,12 +579,12 @@
                 ]
               }
             },
-            "effort": "🔶 ~2–4 h",
+            "effort": "\ud83d\udd36 ~2\u20134 h",
             "remediation": {
               "quick_win": "inventory every finding this row lists, enable a hybrid key-exchange group (`X25519MLKEM768`) wherever the TLS stack already supports it, and stop committing key and certificate material.",
               "structural": "route key exchange and signing through one wrapper so the algorithm is a configuration value, move key exchange to ML-KEM (hybrid first), move signatures to ML-DSA or LMS/XMSS for firmware and code signing, and reissue certificates from a PQC-capable CA.",
               "gold_standard": "Every key-exchange path negotiates ML-KEM (hybrid or pure); long-lived signatures use ML-DSA-87 or LMS/XMSS; a cryptographic bill of materials (CBOM) lists every asymmetric use and is kept current in CI.",
-              "effort": "🔶 ~2–4 h"
+              "effort": "\ud83d\udd36 ~2\u20134 h"
             }
           },
           {
@@ -591,7 +593,7 @@
             "category_id": "SEC",
             "status": "estimated",
             "score": 0,
-            "reason": "red 24 (core 5), yellow 2, discounted 0; worst broken-hash at login.php:27 — per SEC-12 Red: broken primitive on a core path — score 0 (estimated).",
+            "reason": "red 24 (core 5), yellow 2, discounted 0; worst broken-hash at login.php:27 \u2014 per SEC-12 Red: broken primitive on a core path \u2014 score 0 (estimated).",
             "evidence": {
               "tool": "crypto-rules",
               "tool_version": "1.0",
@@ -624,11 +626,11 @@
                 {
                   "file": "dvwa/includes/dvwaPage.inc.php",
                   "detail": "broken-hash MD5 (red, non-core)",
-                  "line": 650
+                  "line": 651
                 },
                 {
                   "endpoint": "crypto-rules",
-                  "detail": "crypto-rules v1.1: red=24 (core 5) yellow=2 suppressed=0; worst broken-hash@login.php:27; not examined: runtime TLS, HSM/CDN, binaries — 189/189 candidate files read"
+                  "detail": "crypto-rules v1.2: red=24 (core 5) yellow=2 suppressed=0; worst broken-hash@login.php:27; not examined: runtime TLS, HSM/CDN, binaries \u2014 196/196 candidate files read"
                 }
               ],
               "facts": {
@@ -683,7 +685,7 @@
                     "severity": "red",
                     "algorithm": "MD5",
                     "file": "dvwa/includes/dvwaPage.inc.php",
-                    "line": 650,
+                    "line": 651,
                     "path_class": "non-core",
                     "source_kind": "call-site"
                   },
@@ -872,6 +874,13 @@
                 "red_core": 5,
                 "red_counted": 24,
                 "yellow_counted": 2,
+                "cnsa_strength": {
+                  "AES-128": {
+                    "core": 2,
+                    "non_core": 0,
+                    "discounted": 0
+                  }
+                },
                 "discounted": 0,
                 "suppressed": 0,
                 "ecosystems_detected": [
@@ -880,9 +889,9 @@
                   "py"
                 ],
                 "ecosystems_uncovered": [],
-                "rule_pack_version": "1.1",
-                "files_scanned": 189,
-                "files_total": 189,
+                "rule_pack_version": "1.2",
+                "files_scanned": 196,
+                "files_total": 196,
                 "truncated": false,
                 "truncated_counted": false,
                 "not_examined": [
@@ -892,12 +901,12 @@
                 ]
               }
             },
-            "effort": "⚡ ≤30 min",
+            "effort": "\u26a1 \u226430 min",
             "remediation": {
               "quick_win": "replace MD5/SHA-1 password hashing with Argon2id/scrypt/bcrypt, replace DES/3DES/RC4/ECB with AES-256-GCM, and generate IVs with a CSPRNG per message.",
               "structural": "route all hashing and encryption through one vetted wrapper, ban the broken set with a lint rule in CI, and move remaining symmetric and hash choices to AES-256 and SHA-384/512.",
               "gold_standard": "No broken primitive anywhere; AES-256 and SHA-384/512 by default; a CI rule rejects new uses of the broken set; non-security digests are explicitly marked (for example `usedforsecurity=False`).",
-              "effort": "⚡ ≤30 min"
+              "effort": "\u26a1 \u226430 min"
             }
           },
           {
@@ -906,7 +915,7 @@
             "category_id": "SEC",
             "status": "estimated",
             "score": 1,
-            "reason": "24 direct-call files (7 core); config-selected=false; libraries no crypto libraries; CBOM=false; snapshot pqc-2026.12-c1cf1a73acc8 — per SEC-13 Yellow: limited agility — score 1 (estimated).",
+            "reason": "24 direct-call files (7 core); config-selected=false; libraries no crypto libraries; CBOM=false; snapshot pqc-2026.12-c1cf1a73acc8 \u2014 per SEC-13 Yellow: limited agility \u2014 score 1 (estimated).",
             "evidence": {
               "tool": "crypto-rules",
               "tool_version": "1.0",
@@ -929,7 +938,7 @@
                 },
                 {
                   "endpoint": "pqc-snapshot",
-                  "detail": "crypto-rules v1.1+pqc-snapshot pqc-2026.12-c1cf1a73acc8: 24 direct-call files (7 core); libraries none resolved; config-selected=false; CBOM=false; not examined: runtime TLS, HSM/CDN, binaries — 189/189 candidate files read"
+                  "detail": "crypto-rules v1.2+pqc-snapshot pqc-2026.12-c1cf1a73acc8: 24 direct-call files (7 core); libraries none resolved; config-selected=false; CBOM=false; not examined: runtime TLS, HSM/CDN, binaries \u2014 196/196 candidate files read"
                 }
               ],
               "facts": {
@@ -964,17 +973,18 @@
                   "vulnerabilities/cryptography/source/token_library_high.php",
                   "vulnerabilities/cryptography/source/token_library_impossible.php"
                 ],
+                "wrapper_modules_total": 4,
                 "config_selected_algorithms": false,
                 "config_selected_files": [],
                 "cbom_present": false,
                 "cbom_path": null,
                 "snapshot_version": "pqc-2026.12-c1cf1a73acc8",
-                "rule_pack_version": "1.1",
+                "rule_pack_version": "1.2",
                 "centralized_max_files": 3,
                 "scattered_min_files": 6,
                 "manifest_read_budget_exhausted": false,
-                "files_scanned": 189,
-                "files_total": 189,
+                "files_scanned": 196,
+                "files_total": 196,
                 "truncated": false,
                 "truncated_counted": false,
                 "not_examined": [
@@ -984,12 +994,12 @@
                 ]
               }
             },
-            "effort": "🔷 ~1–2 days",
+            "effort": "\ud83d\udd37 ~1\u20132 days",
             "remediation": {
               "quick_win": "generate a CycloneDX CBOM and upgrade every crypto library the snapshot marks `upgrade-required` to its PQC-capable version.",
               "structural": "introduce a single crypto wrapper module per service, move algorithm identifiers into configuration, replace libraries with no PQC path, and keep the CBOM current in CI.",
               "gold_standard": "One wrapper per service, algorithms selected by configuration, every crypto library on a PQC-capable version, and a CBOM regenerated on every release.",
-              "effort": "🔷 ~1–2 days"
+              "effort": "\ud83d\udd37 ~1\u20132 days"
             }
           },
           {
@@ -998,8 +1008,8 @@
             "category_id": "SEC",
             "status": "not_implemented",
             "reason": "detector not implemented in this slice",
-            "unknown_measure_path": "Not implemented — SEC-03 requires a detector (see rubric)",
-            "effort": "🔶 ~2–4 h",
+            "unknown_measure_path": "Not implemented \u2014 SEC-03 requires a detector (see rubric)",
+            "effort": "\ud83d\udd36 ~2\u20134 h",
             "not_applicable": false
           },
           {
@@ -1008,8 +1018,8 @@
             "category_id": "SEC",
             "status": "not_implemented",
             "reason": "detector not implemented in this slice",
-            "unknown_measure_path": "Not implemented — SEC-04 requires a detector (see rubric)",
-            "effort": "🔶 ~2–4 h",
+            "unknown_measure_path": "Not implemented \u2014 SEC-04 requires a detector (see rubric)",
+            "effort": "\ud83d\udd36 ~2\u20134 h",
             "not_applicable": false
           },
           {
@@ -1018,8 +1028,8 @@
             "category_id": "SEC",
             "status": "not_implemented",
             "reason": "detector not implemented in this slice",
-            "unknown_measure_path": "Not implemented — SEC-05 requires a detector (see rubric)",
-            "effort": "🔶 ~2–4 h",
+            "unknown_measure_path": "Not implemented \u2014 SEC-05 requires a detector (see rubric)",
+            "effort": "\ud83d\udd36 ~2\u20134 h",
             "not_applicable": false
           },
           {
@@ -1028,8 +1038,8 @@
             "category_id": "SEC",
             "status": "not_implemented",
             "reason": "detector not implemented in this slice",
-            "unknown_measure_path": "Not implemented — SEC-08 requires a detector (see rubric)",
-            "effort": "🔶 ~2–4 h",
+            "unknown_measure_path": "Not implemented \u2014 SEC-08 requires a detector (see rubric)",
+            "effort": "\ud83d\udd36 ~2\u20134 h",
             "not_applicable": false
           }
         ]
@@ -1059,7 +1069,7 @@
             "category_id": "TEST",
             "status": "measured",
             "score": 0,
-            "reason": "Only 1/3 gates present — per TEST-08 Yellow: gates minimal — score 1.",
+            "reason": "Only 1/3 gates present \u2014 per TEST-08 Yellow: gates minimal \u2014 score 1.",
             "evidence": {
               "tool": "gh-api",
               "tool_version": "1.0",
@@ -1071,10 +1081,6 @@
                 {
                   "endpoint": "/repos/digininja/DVWA/contents/.github/workflows/docker-image.yml",
                   "detail": "docker-image.yml"
-                },
-                {
-                  "endpoint": "/repos/digininja/DVWA/contents/.github/workflows/pytest.yml",
-                  "detail": "pytest.yml"
                 },
                 {
                   "endpoint": "/repos/digininja/DVWA/contents/.github/workflows/shiftleft-analysis.yml",
@@ -1113,12 +1119,12 @@
                 "branch_protection_known": false
               }
             },
-            "effort": "⚡ ≤30 min",
+            "effort": "\u26a1 \u226430 min",
             "remediation": {
               "quick_win": "add lint + SAST (Semgrep/CodeQL/SonarQube) as failing stages, add a coverage gate on core, block admin bypass (require justification audit).",
               "structural": "define the quality bar in code (lint rules, complexity budgets, coverage thresholds, security checks) and let CI enforce it; tie all gates to the same config the team reviews.",
               "gold_standard": "CI fails on lint, SAST, coverage, complexity, and security findings; bypasses are impossible or audited; the gates' config is itself reviewed.",
-              "effort": "⚡ ≤30 min"
+              "effort": "\u26a1 \u226430 min"
             }
           },
           {
@@ -1126,8 +1132,8 @@
             "name": "Test Pyramid Inversion",
             "category_id": "TEST",
             "status": "unknown",
-            "unknown_measure_path": "only 0% of 2 test files could be tier-classified (<60%) — enumerate test files and classify each by path/framework markers — needs an enumerable tree with test files (per-file tier assignment is a heuristic, so this row is `estimated`, never `measured`)",
-            "effort": "🔶 ~2–4 h"
+            "unknown_measure_path": "only 0% of 2 test files could be tier-classified (<60%) \u2014 enumerate test files and classify each by path/framework markers \u2014 needs an enumerable tree with test files (per-file tier assignment is a heuristic, so this row is `estimated`, never `measured`)",
+            "effort": "\ud83d\udd36 ~2\u20134 h"
           },
           {
             "id": "TEST-05",
@@ -1135,7 +1141,7 @@
             "category_id": "TEST",
             "status": "measured",
             "score": 3,
-            "reason": "0/1 skipped (0%) — per TEST-05 Green: <2% skipped — score 3.",
+            "reason": "0/1 skipped (0%) \u2014 per TEST-05 Green: <2% skipped \u2014 score 3.",
             "evidence": {
               "tool": "test-scan",
               "tool_version": "1.1",
@@ -1153,12 +1159,12 @@
                 "ci_exclusions": []
               }
             },
-            "effort": "⚡ ≤30 min",
+            "effort": "\u26a1 \u226430 min",
             "remediation": {
               "quick_win": "re-enable or delete each skip deliberately (delete-with-justification or fix-with-test); no skips without a linked ticket and owner.",
               "structural": "CI gate that fails on new skips without a ticket; a monthly \"skip inventory\" review; fix the top skipped module's root cause.",
               "gold_standard": "< 2% skipped, all with tickets + owners, none older than a sprint; new skips auto-blocked.",
-              "effort": "⚡ ≤30 min"
+              "effort": "\u26a1 \u226430 min"
             }
           },
           {
@@ -1167,8 +1173,8 @@
             "category_id": "TEST",
             "status": "not_implemented",
             "reason": "detector not implemented in this slice",
-            "unknown_measure_path": "Not implemented — TEST-01 requires a detector (see rubric)",
-            "effort": "⚡ ≤30 min",
+            "unknown_measure_path": "Not implemented \u2014 TEST-01 requires a detector (see rubric)",
+            "effort": "\u26a1 \u226430 min",
             "not_applicable": false
           },
           {
@@ -1177,8 +1183,8 @@
             "category_id": "TEST",
             "status": "not_implemented",
             "reason": "detector not implemented in this slice",
-            "unknown_measure_path": "Not implemented — TEST-02 requires a detector (see rubric)",
-            "effort": "🔶 ~2–4 h",
+            "unknown_measure_path": "Not implemented \u2014 TEST-02 requires a detector (see rubric)",
+            "effort": "\ud83d\udd36 ~2\u20134 h",
             "not_applicable": false
           },
           {
@@ -1187,8 +1193,8 @@
             "category_id": "TEST",
             "status": "not_implemented",
             "reason": "detector not implemented in this slice",
-            "unknown_measure_path": "Not implemented — TEST-04 requires a detector (see rubric)",
-            "effort": "⚡ ≤30 min",
+            "unknown_measure_path": "Not implemented \u2014 TEST-04 requires a detector (see rubric)",
+            "effort": "\u26a1 \u226430 min",
             "not_applicable": false
           },
           {
@@ -1197,8 +1203,8 @@
             "category_id": "TEST",
             "status": "not_implemented",
             "reason": "detector not implemented in this slice",
-            "unknown_measure_path": "Not implemented — TEST-06 requires a detector (see rubric)",
-            "effort": "🔶 ~2–4 h",
+            "unknown_measure_path": "Not implemented \u2014 TEST-06 requires a detector (see rubric)",
+            "effort": "\ud83d\udd36 ~2\u20134 h",
             "not_applicable": false
           },
           {
@@ -1207,8 +1213,8 @@
             "category_id": "TEST",
             "status": "not_implemented",
             "reason": "detector not implemented in this slice",
-            "unknown_measure_path": "Not implemented — TEST-07 requires a detector (see rubric)",
-            "effort": "🔶 ~2–4 h",
+            "unknown_measure_path": "Not implemented \u2014 TEST-07 requires a detector (see rubric)",
+            "effort": "\ud83d\udd36 ~2\u20134 h",
             "not_applicable": false
           },
           {
@@ -1217,8 +1223,8 @@
             "category_id": "TEST",
             "status": "not_implemented",
             "reason": "detector not implemented in this slice",
-            "unknown_measure_path": "Not implemented — TEST-09 requires a detector (see rubric)",
-            "effort": "🔷 ~1–2 days",
+            "unknown_measure_path": "Not implemented \u2014 TEST-09 requires a detector (see rubric)",
+            "effort": "\ud83d\udd37 ~1\u20132 days",
             "not_applicable": false
           },
           {
@@ -1227,8 +1233,8 @@
             "category_id": "TEST",
             "status": "not_implemented",
             "reason": "detector not implemented in this slice",
-            "unknown_measure_path": "Not implemented — TEST-10 requires a detector (see rubric)",
-            "effort": "🔷 ~1–2 days",
+            "unknown_measure_path": "Not implemented \u2014 TEST-10 requires a detector (see rubric)",
+            "effort": "\ud83d\udd37 ~1\u20132 days",
             "not_applicable": false
           }
         ]
@@ -1258,7 +1264,7 @@
             "category_id": "ECOS",
             "status": "unknown",
             "unknown_measure_path": "declare a runtime version pin (.nvmrc / .python-version / .tool-versions / package.json engines / pyproject requires-python / Dockerfile FROM / CI matrix / .NET TargetFramework(Version) or global.json SDK / .vbp / Delphi project version / build.gradle Java level) so the EOL snapshot can resolve it; no runtime pin was found in the tree",
-            "effort": "⚡ ≤30 min"
+            "effort": "\u26a1 \u226430 min"
           },
           {
             "id": "ECOS-02",
@@ -1266,7 +1272,7 @@
             "category_id": "ECOS",
             "status": "unknown",
             "unknown_measure_path": "parse dependency manifests + lockfiles so direct-dep versions resolve against the vendored package metadata (latest major); no dependency manifest was found in the tree (na_when clause-b)",
-            "effort": "⚡ ≤30 min"
+            "effort": "\u26a1 \u226430 min"
           },
           {
             "id": "ECOS-03",
@@ -1274,7 +1280,7 @@
             "category_id": "ECOS",
             "status": "unknown",
             "unknown_measure_path": "resolve each load-bearing dependency to its last-release date from a package-metadata source (the vendored snapshot ships last_release for a curated subset); no dependency manifest was found (na_when clause-b)",
-            "effort": "⚡ ≤30 min"
+            "effort": "\u26a1 \u226430 min"
           },
           {
             "id": "ECOS-05",
@@ -1282,15 +1288,15 @@
             "category_id": "ECOS",
             "status": "unknown",
             "unknown_measure_path": "resolve direct-dependency licenses from the vendored package-metadata table (transitive licenses need an SBOM scanner the offline release does not ship); no dependency manifest found (na_when clause-b)",
-            "effort": "🔶 ~2–4 h"
+            "effort": "\ud83d\udd36 ~2\u20134 h"
           },
           {
             "id": "ECOS-07",
             "name": "Build Reproducibility & Lockfile Integrity",
             "category_id": "ECOS",
             "status": "unknown",
-            "unknown_measure_path": "enumerate lockfiles and manifests so lockfile presence, pin ratio and CI install immutability are decidable — the release cannot decide a tree with no manifest at all; no manifest found (na_when clause-b)",
-            "effort": "⚡ ≤30 min"
+            "unknown_measure_path": "enumerate lockfiles and manifests so lockfile presence, pin ratio and CI install immutability are decidable \u2014 the release cannot decide a tree with no manifest at all; no manifest found (na_when clause-b)",
+            "effort": "\u26a1 \u226430 min"
           },
           {
             "id": "ECOS-06",
@@ -1298,7 +1304,7 @@
             "category_id": "ECOS",
             "status": "unknown",
             "unknown_measure_path": "parse the lockfile graph for transitive counts and duplicate versions (unused-direct detection needs a dead-dependency analyser this build does not run); no dependency manifest found (na_when clause-b)",
-            "effort": "⚡ ≤30 min"
+            "effort": "\u26a1 \u226430 min"
           },
           {
             "id": "ECOS-08",
@@ -1306,7 +1312,7 @@
             "category_id": "ECOS",
             "status": "unknown",
             "unknown_measure_path": "detect a framework-class dependency in the parsed manifests and resolve its lifecycle from the vendored framework/EOL snapshot (niche/vendor frameworks need a status source the snapshot lacks); no dependency manifest found",
-            "effort": "⚡ ≤30 min"
+            "effort": "\u26a1 \u226430 min"
           },
           {
             "id": "ECOS-04",
@@ -1314,8 +1320,8 @@
             "category_id": "ECOS",
             "status": "not_implemented",
             "reason": "detector not implemented in this slice",
-            "unknown_measure_path": "Not implemented — ECOS-04 requires a detector (see rubric)",
-            "effort": "⚡ ≤30 min",
+            "unknown_measure_path": "Not implemented \u2014 ECOS-04 requires a detector (see rubric)",
+            "effort": "\u26a1 \u226430 min",
             "not_applicable": false
           },
           {
@@ -1324,8 +1330,8 @@
             "category_id": "ECOS",
             "status": "not_implemented",
             "reason": "detector not implemented in this slice",
-            "unknown_measure_path": "Not implemented — ECOS-09 requires a detector (see rubric)",
-            "effort": "🔷 ~1–2 days",
+            "unknown_measure_path": "Not implemented \u2014 ECOS-09 requires a detector (see rubric)",
+            "effort": "\ud83d\udd37 ~1\u20132 days",
             "not_applicable": false
           },
           {
@@ -1334,8 +1340,8 @@
             "category_id": "ECOS",
             "status": "not_implemented",
             "reason": "detector not implemented in this slice",
-            "unknown_measure_path": "Not implemented — ECOS-10 requires a detector (see rubric)",
-            "effort": "🔷 ~1–2 days",
+            "unknown_measure_path": "Not implemented \u2014 ECOS-10 requires a detector (see rubric)",
+            "effort": "\ud83d\udd37 ~1\u20132 days",
             "not_applicable": false
           }
         ]
@@ -1364,24 +1370,24 @@
             "name": "Cognitive Complexity & God Classes",
             "category_id": "ARCH",
             "status": "unknown",
-            "unknown_measure_path": "run a complexity analyzer (cyclomatic complexity + LOC per method, e.g. lizard/radon) over non-vendored source and join offenders to the core-path set — the offline release ships no such analyzer",
-            "effort": "🔶 ~2–4 h"
+            "unknown_measure_path": "run a complexity analyzer (cyclomatic complexity + LOC per method, e.g. lizard/radon) over non-vendored source and join offenders to the core-path set \u2014 the offline release ships no such analyzer",
+            "effort": "\ud83d\udd36 ~2\u20134 h"
           },
           {
             "id": "ARCH-08",
             "name": "Duplication Debt",
             "category_id": "ARCH",
             "status": "unknown",
-            "unknown_measure_path": "run a token-based duplication analyzer (min-tokens 50, e.g. jscpd) over non-vendored source to compute duplication_pct and security-critical duplicate clusters — the offline release ships no such analyzer",
-            "effort": "🔶 ~2–4 h"
+            "unknown_measure_path": "run a token-based duplication analyzer (min-tokens 50, e.g. jscpd) over non-vendored source to compute duplication_pct and security-critical duplicate clusters \u2014 the offline release ships no such analyzer",
+            "effort": "\ud83d\udd36 ~2\u20134 h"
           },
           {
             "id": "ARCH-05",
             "name": "Code Churn vs. Defect Hot Spots",
             "category_id": "ARCH",
             "status": "unknown",
-            "unknown_measure_path": "history too thin: 1 commits / 19d (< 200 commits or < 180d) — run a git hot-spot analysis over ≥200 commits and ≥6 months of history (git log --name-only + bugfix subject correlation)",
-            "effort": "🔶 ~2–4 h"
+            "unknown_measure_path": "history too thin: 1 commits / 0d (< 200 commits or < 180d) \u2014 run a git hot-spot analysis over \u2265200 commits and \u22656 months of history (git log --name-only + bugfix subject correlation)",
+            "effort": "\ud83d\udd36 ~2\u20134 h"
           },
           {
             "id": "ARCH-02",
@@ -1389,8 +1395,8 @@
             "category_id": "ARCH",
             "status": "not_implemented",
             "reason": "detector not implemented in this slice",
-            "unknown_measure_path": "Not implemented — ARCH-02 requires a detector (see rubric)",
-            "effort": "🔶 ~2–4 h",
+            "unknown_measure_path": "Not implemented \u2014 ARCH-02 requires a detector (see rubric)",
+            "effort": "\ud83d\udd36 ~2\u20134 h",
             "not_applicable": false
           },
           {
@@ -1399,8 +1405,8 @@
             "category_id": "ARCH",
             "status": "not_implemented",
             "reason": "detector not implemented in this slice",
-            "unknown_measure_path": "Not implemented — ARCH-03 requires a detector (see rubric)",
-            "effort": "🔶 ~2–4 h",
+            "unknown_measure_path": "Not implemented \u2014 ARCH-03 requires a detector (see rubric)",
+            "effort": "\ud83d\udd36 ~2\u20134 h",
             "not_applicable": false
           },
           {
@@ -1409,8 +1415,8 @@
             "category_id": "ARCH",
             "status": "not_implemented",
             "reason": "detector not implemented in this slice",
-            "unknown_measure_path": "Not implemented — ARCH-04 requires a detector (see rubric)",
-            "effort": "⚡ ≤30 min",
+            "unknown_measure_path": "Not implemented \u2014 ARCH-04 requires a detector (see rubric)",
+            "effort": "\u26a1 \u226430 min",
             "not_applicable": false
           },
           {
@@ -1419,8 +1425,8 @@
             "category_id": "ARCH",
             "status": "not_implemented",
             "reason": "detector not implemented in this slice",
-            "unknown_measure_path": "Not implemented — ARCH-06 requires a detector (see rubric)",
-            "effort": "🔶 ~2–4 h",
+            "unknown_measure_path": "Not implemented \u2014 ARCH-06 requires a detector (see rubric)",
+            "effort": "\ud83d\udd36 ~2\u20134 h",
             "not_applicable": false
           },
           {
@@ -1429,8 +1435,8 @@
             "category_id": "ARCH",
             "status": "not_implemented",
             "reason": "detector not implemented in this slice",
-            "unknown_measure_path": "Not implemented — ARCH-07 requires a detector (see rubric)",
-            "effort": "🔶 ~2–4 h",
+            "unknown_measure_path": "Not implemented \u2014 ARCH-07 requires a detector (see rubric)",
+            "effort": "\ud83d\udd36 ~2\u20134 h",
             "not_applicable": false
           },
           {
@@ -1439,8 +1445,8 @@
             "category_id": "ARCH",
             "status": "not_implemented",
             "reason": "detector not implemented in this slice",
-            "unknown_measure_path": "Not implemented — ARCH-09 requires a detector (see rubric)",
-            "effort": "🔶 ~2–4 h",
+            "unknown_measure_path": "Not implemented \u2014 ARCH-09 requires a detector (see rubric)",
+            "effort": "\ud83d\udd36 ~2\u20134 h",
             "not_applicable": false
           },
           {
@@ -1449,8 +1455,8 @@
             "category_id": "ARCH",
             "status": "not_implemented",
             "reason": "detector not implemented in this slice",
-            "unknown_measure_path": "Not implemented — ARCH-10 requires a detector (see rubric)",
-            "effort": "⚡ ≤30 min",
+            "unknown_measure_path": "Not implemented \u2014 ARCH-10 requires a detector (see rubric)",
+            "effort": "\u26a1 \u226430 min",
             "not_applicable": false
           },
           {
@@ -1459,8 +1465,8 @@
             "category_id": "ARCH",
             "status": "not_implemented",
             "reason": "detector not implemented in this slice",
-            "unknown_measure_path": "Not implemented — ARCH-11 requires a detector (see rubric)",
-            "effort": "🔷 ~1–2 days",
+            "unknown_measure_path": "Not implemented \u2014 ARCH-11 requires a detector (see rubric)",
+            "effort": "\ud83d\udd37 ~1\u20132 days",
             "not_applicable": false
           },
           {
@@ -1469,8 +1475,8 @@
             "category_id": "ARCH",
             "status": "not_implemented",
             "reason": "detector not implemented in this slice",
-            "unknown_measure_path": "Not implemented — ARCH-12 requires a detector (see rubric)",
-            "effort": "🔷 ~1–2 days",
+            "unknown_measure_path": "Not implemented \u2014 ARCH-12 requires a detector (see rubric)",
+            "effort": "\ud83d\udd37 ~1\u20132 days",
             "not_applicable": false
           }
         ]
@@ -1500,7 +1506,7 @@
             "category_id": "DOCS",
             "status": "measured",
             "score": 0,
-            "reason": "No decision records — no ADR directory found; architecture changes are undocumented — per DOCS-01 Red flag: decisions live only in heads, onboarding requires a listening tour — score 0.",
+            "reason": "No decision records \u2014 no ADR directory found; architecture changes are undocumented \u2014 per DOCS-01 Red flag: decisions live only in heads, onboarding requires a listening tour \u2014 score 0.",
             "evidence": {
               "tool": "adr-inventory",
               "tool_version": "1.1",
@@ -1515,12 +1521,12 @@
                 "newest_adr_days": null
               }
             },
-            "effort": "🔶 ~2–4 h",
+            "effort": "\ud83d\udd36 ~2\u20134 h",
             "remediation": {
               "quick_win": "write ADRs for the top 10 load-bearing decisions (interview the oldest engineers, mine git/past docs), establish a template + PR requirement for consequential choices.",
               "structural": "ADR convention in the repo (ADR-NNN, status, decision, context, alternatives considered), decisions now documented at review time, an \"explain every load-bearing choice\" refactoring task.",
               "gold_standard": "Every consequential decision has an ADR with alternatives; new decisions document as standard practice; teams can revisit a decision on evidence, not memory.",
-              "effort": "🔶 ~2–4 h"
+              "effort": "\ud83d\udd36 ~2\u20134 h"
             }
           },
           {
@@ -1529,7 +1535,7 @@
             "category_id": "DOCS",
             "status": "measured",
             "score": 0,
-            "reason": "No runbooks — searched searched docs/runbooks, runbooks, docs/operations etc.; zero files found — per DOCS-03 Red flag: incidents recovered by heroics, every lesson repeated — score 0.",
+            "reason": "No runbooks \u2014 searched searched docs/runbooks, runbooks, docs/operations etc.; zero files found \u2014 per DOCS-03 Red flag: incidents recovered by heroics, every lesson repeated \u2014 score 0.",
             "evidence": {
               "tool": "runbook-inventory",
               "tool_version": "1.1",
@@ -1546,12 +1552,12 @@
                 "newest_days": null
               }
             },
-            "effort": "🔶 ~2–4 h",
+            "effort": "\ud83d\udd36 ~2\u20134 h",
             "remediation": {
               "quick_win": "write runbooks for the top 5 incident classes today (postmortem-driven), make them linkable from alert dashboards, add \"runme at the first sign\" steps.",
-              "structural": "runbook-as-product (owned, tested, games rehearsed), alert→runbook binding, postmortem = runbook update, drill the top runbook quarterly.",
+              "structural": "runbook-as-product (owned, tested, games rehearsed), alert\u2192runbook binding, postmortem = runbook update, drill the top runbook quarterly.",
               "gold_standard": "Every incident class has a current, tested runbook; on-call executes procedures not improv; incident time is dominated by execution, not discovery.",
-              "effort": "🔶 ~2–4 h"
+              "effort": "\ud83d\udd36 ~2\u20134 h"
             }
           },
           {
@@ -1560,14 +1566,14 @@
             "category_id": "DOCS",
             "status": "measured",
             "score": 2,
-            "reason": "Onboarding docs README.md#setup; stages covered setup; gaps deploy — per DOCS-04 Yellow flag: covers setup+run+test, contrib/deploy gaps remain — score 2.",
+            "reason": "Onboarding docs README.md#setup; stages covered setup; gaps deploy \u2014 per DOCS-04 Yellow flag: covers setup+run+test, contrib/deploy gaps remain \u2014 score 2.",
             "evidence": {
               "tool": "onboarding-inventory",
               "tool_version": "1.0",
               "pointers": [
                 {
                   "file": "README.md",
-                  "detail": "onboarding docs: README.md#setup; newest 19d"
+                  "detail": "onboarding docs: README.md#setup; newest 0d"
                 }
               ],
               "facts": {
@@ -1581,15 +1587,15 @@
                   "deploy"
                 ],
                 "undefined_commands": [],
-                "last_verified_days": 19
+                "last_verified_days": 0
               }
             },
-            "effort": "⚡ ≤30 min",
+            "effort": "\u26a1 \u226430 min",
             "remediation": {
-              "quick_win": "write the golden path (clone → setup → run → test → first PR) and verify every command executes, add CONTRIBUTING.md.",
-              "structural": "golden path CI-verified (fresh container proves it — DOCS-09), onboarding checklist wired into the ticket system, \"setup docs break\" = blame-the-repo not the human.",
+              "quick_win": "write the golden path (clone \u2192 setup \u2192 run \u2192 test \u2192 first PR) and verify every command executes, add CONTRIBUTING.md.",
+              "structural": "golden path CI-verified (fresh container proves it \u2014 DOCS-09), onboarding checklist wired into the ticket system, \"setup docs break\" = blame-the-repo not the human.",
               "gold_standard": "A new hire takes < 2 hours to a working local env entirely from docs; the setup guide is CI-tested and always current.",
-              "effort": "⚡ ≤30 min"
+              "effort": "\u26a1 \u226430 min"
             }
           },
           {
@@ -1598,7 +1604,7 @@
             "category_id": "DOCS",
             "status": "measured",
             "score": 1,
-            "reason": "Notes sporadic — changelog present, 0% releases with notes; breaking changes often undocumented — per DOCS-08 Yellow flag: release communication inconsistent — score 1.",
+            "reason": "Notes sporadic \u2014 changelog present, 0% releases with notes; breaking changes often undocumented \u2014 per DOCS-08 Yellow flag: release communication inconsistent \u2014 score 1.",
             "evidence": {
               "tool": "changelog-inventory",
               "tool_version": "1.0",
@@ -1620,12 +1626,12 @@
                 "release_tooling": null
               }
             },
-            "effort": "🔶 ~2–4 h",
+            "effort": "\ud83d\udd36 ~2\u20134 h",
             "remediation": {
               "quick_win": "adopt a CHANGELOG process (Keep-a-Changelog, auto-generated from commits/PRs), publish release notes for the top consumers, write migration guides for open breaking changes (backfill).",
               "structural": "semantic-release automation (version + changelog + notes automated), a release-communication channel (port status page + email), \"breaking = migration guide in same MR\" rule.",
               "gold_standard": "Every release has automated notes; every breaking change has a migration guide published with the change; consumers hear first, break never (silently).",
-              "effort": "🔶 ~2–4 h"
+              "effort": "\ud83d\udd36 ~2\u20134 h"
             }
           },
           {
@@ -1634,7 +1640,7 @@
             "category_id": "DOCS",
             "status": "measured",
             "score": 0,
-            "reason": "No docs-as-code automation — zero CI steps; no link-check; no API generation — per DOCS-09 Red flag: docs are wiki-only, drift unverified — score 0.",
+            "reason": "No docs-as-code automation \u2014 zero CI steps; no link-check; no API generation \u2014 per DOCS-09 Red flag: docs are wiki-only, drift unverified \u2014 score 0.",
             "evidence": {
               "tool": "docs-ci-inventory",
               "tool_version": "1.1",
@@ -1651,12 +1657,12 @@
                 "staleness_gate": false
               }
             },
-            "effort": "🔷 ~1–2 days",
+            "effort": "\ud83d\udd37 ~1\u20132 days",
             "remediation": {
-              "quick_win": "wire docs generation into CI (spec → reference), add links/lint checks for markdown, CI-verify the top setup commands (fresh container).",
-              "structural": "full docs-as-code — generate what's generatable, verify what's actionable, staleness gates (docs touch-required on code change), docs failures block merge like code failures.",
-              "gold_standard": "Docs build like code, generate from truth, verify their own commands, and fail CI on rot — the knowledge layer is as maintained as the code.",
-              "effort": "🔷 ~1–2 days"
+              "quick_win": "wire docs generation into CI (spec \u2192 reference), add links/lint checks for markdown, CI-verify the top setup commands (fresh container).",
+              "structural": "full docs-as-code \u2014 generate what's generatable, verify what's actionable, staleness gates (docs touch-required on code change), docs failures block merge like code failures.",
+              "gold_standard": "Docs build like code, generate from truth, verify their own commands, and fail CI on rot \u2014 the knowledge layer is as maintained as the code.",
+              "effort": "\ud83d\udd37 ~1\u20132 days"
             }
           },
           {
@@ -1665,8 +1671,8 @@
             "category_id": "DOCS",
             "status": "not_implemented",
             "reason": "detector not implemented in this slice",
-            "unknown_measure_path": "Not implemented — DOCS-02 requires a detector (see rubric)",
-            "effort": "⚡ ≤30 min",
+            "unknown_measure_path": "Not implemented \u2014 DOCS-02 requires a detector (see rubric)",
+            "effort": "\u26a1 \u226430 min",
             "not_applicable": false
           },
           {
@@ -1675,8 +1681,8 @@
             "category_id": "DOCS",
             "status": "not_implemented",
             "reason": "detector not implemented in this slice",
-            "unknown_measure_path": "Not implemented — DOCS-05 requires a detector (see rubric)",
-            "effort": "🔶 ~2–4 h",
+            "unknown_measure_path": "Not implemented \u2014 DOCS-05 requires a detector (see rubric)",
+            "effort": "\ud83d\udd36 ~2\u20134 h",
             "not_applicable": false
           },
           {
@@ -1685,8 +1691,8 @@
             "category_id": "DOCS",
             "status": "not_implemented",
             "reason": "detector not implemented in this slice",
-            "unknown_measure_path": "Not implemented — DOCS-06 requires a detector (see rubric)",
-            "effort": "🔶 ~2–4 h",
+            "unknown_measure_path": "Not implemented \u2014 DOCS-06 requires a detector (see rubric)",
+            "effort": "\ud83d\udd36 ~2\u20134 h",
             "not_applicable": false
           },
           {
@@ -1695,8 +1701,8 @@
             "category_id": "DOCS",
             "status": "not_implemented",
             "reason": "detector not implemented in this slice",
-            "unknown_measure_path": "Not implemented — DOCS-07 requires a detector (see rubric)",
-            "effort": "🔶 ~2–4 h",
+            "unknown_measure_path": "Not implemented \u2014 DOCS-07 requires a detector (see rubric)",
+            "effort": "\ud83d\udd36 ~2\u20134 h",
             "not_applicable": false
           },
           {
@@ -1705,8 +1711,8 @@
             "category_id": "DOCS",
             "status": "not_implemented",
             "reason": "detector not implemented in this slice",
-            "unknown_measure_path": "Not implemented — DOCS-10 requires a detector (see rubric)",
-            "effort": "🔷 ~1–2 days",
+            "unknown_measure_path": "Not implemented \u2014 DOCS-10 requires a detector (see rubric)",
+            "effort": "\ud83d\udd37 ~1\u20132 days",
             "not_applicable": false
           }
         ]
@@ -1736,7 +1742,7 @@
             "category_id": "PERF",
             "status": "measured",
             "score": 2,
-            "reason": "Containerized without orchestration (containerized); Dockerfile — per PERF-02 Yellow: containerized but not yet orchestrated — score 2.",
+            "reason": "Containerized without orchestration (containerized); Dockerfile \u2014 per PERF-02 Yellow: containerized but not yet orchestrated \u2014 score 2.",
             "evidence": {
               "tool": "deploy-inventory",
               "tool_version": "1.1",
@@ -1756,12 +1762,12 @@
                 "ci_builds_images": false
               }
             },
-            "effort": "🔶 ~2–4 h",
+            "effort": "\ud83d\udd36 ~2\u20134 h",
             "remediation": {
               "quick_win": "containerize the app (it's usually the smallest step), move VM provisioning to IaC (Terraform/cloud-init), codify the laptop script.",
               "structural": "immutable, containerized, orchestrated deployment (K8s/ECS) with IaC for everything, auto-scaling-ready, snowflakes eliminated by rebuild-from-code.",
               "gold_standard": "Everything containerized + IaC-managed, instances are cattle (rebuildable in minutes), scale is a config change, drift impossible by construction.",
-              "effort": "🔶 ~2–4 h"
+              "effort": "\ud83d\udd36 ~2\u20134 h"
             }
           },
           {
@@ -1770,7 +1776,7 @@
             "category_id": "PERF",
             "status": "measured",
             "score": 1,
-            "reason": "IaC no IaC framework; undeclared implied classes: compute — per PERF-06 estimated 1: IaC absent or major undeclared — score 1.",
+            "reason": "IaC no IaC framework; undeclared implied classes: compute \u2014 per PERF-06 estimated 1: IaC absent or major undeclared \u2014 score 1.",
             "evidence": {
               "tool": "iac-inventory",
               "tool_version": "1.1",
@@ -1793,12 +1799,12 @@
                 ]
               }
             },
-            "effort": "🔶 ~2–4 h",
+            "effort": "\ud83d\udd36 ~2\u20134 h",
             "remediation": {
               "quick_win": "adopt Terraform/Pulumi for the top resource types (VPC/DB/compute), add drift detection (initial run finds the gap), codify the \"documented console changes\" retroactively.",
               "structural": "full IaC coverage with state remote + plan-diffs in CI, admin access least-privilege, rebuild-from-code as a tested path, drift = CI failure.",
               "gold_standard": "Everything in code, changes flow through CI-plan-review, drift is zero or alerted, and rebuilding an env is an afternoon exercise.",
-              "effort": "🔶 ~2–4 h"
+              "effort": "\ud83d\udd36 ~2\u20134 h"
             }
           },
           {
@@ -1807,8 +1813,8 @@
             "category_id": "PERF",
             "status": "not_implemented",
             "reason": "detector not implemented in this slice",
-            "unknown_measure_path": "Not implemented — PERF-01 requires a detector (see rubric)",
-            "effort": "🔶 ~2–4 h",
+            "unknown_measure_path": "Not implemented \u2014 PERF-01 requires a detector (see rubric)",
+            "effort": "\ud83d\udd36 ~2\u20134 h",
             "not_applicable": false
           },
           {
@@ -1817,8 +1823,8 @@
             "category_id": "PERF",
             "status": "not_implemented",
             "reason": "detector not implemented in this slice",
-            "unknown_measure_path": "Not implemented — PERF-03 requires a detector (see rubric)",
-            "effort": "🔷 ~1–2 days",
+            "unknown_measure_path": "Not implemented \u2014 PERF-03 requires a detector (see rubric)",
+            "effort": "\ud83d\udd37 ~1\u20132 days",
             "not_applicable": false
           },
           {
@@ -1827,8 +1833,8 @@
             "category_id": "PERF",
             "status": "not_implemented",
             "reason": "detector not implemented in this slice",
-            "unknown_measure_path": "Not implemented — PERF-04 requires a detector (see rubric)",
-            "effort": "🔷 ~1–2 days",
+            "unknown_measure_path": "Not implemented \u2014 PERF-04 requires a detector (see rubric)",
+            "effort": "\ud83d\udd37 ~1\u20132 days",
             "not_applicable": false
           },
           {
@@ -1837,8 +1843,8 @@
             "category_id": "PERF",
             "status": "not_implemented",
             "reason": "detector not implemented in this slice",
-            "unknown_measure_path": "Not implemented — PERF-05 requires a detector (see rubric)",
-            "effort": "🔶 ~2–4 h",
+            "unknown_measure_path": "Not implemented \u2014 PERF-05 requires a detector (see rubric)",
+            "effort": "\ud83d\udd36 ~2\u20134 h",
             "not_applicable": false
           },
           {
@@ -1847,8 +1853,8 @@
             "category_id": "PERF",
             "status": "not_implemented",
             "reason": "detector not implemented in this slice",
-            "unknown_measure_path": "Not implemented — PERF-07 requires a detector (see rubric)",
-            "effort": "🔶 ~2–4 h",
+            "unknown_measure_path": "Not implemented \u2014 PERF-07 requires a detector (see rubric)",
+            "effort": "\ud83d\udd36 ~2\u20134 h",
             "not_applicable": false
           },
           {
@@ -1857,8 +1863,8 @@
             "category_id": "PERF",
             "status": "not_implemented",
             "reason": "detector not implemented in this slice",
-            "unknown_measure_path": "Not implemented — PERF-08 requires a detector (see rubric)",
-            "effort": "🔶 ~2–4 h",
+            "unknown_measure_path": "Not implemented \u2014 PERF-08 requires a detector (see rubric)",
+            "effort": "\ud83d\udd36 ~2\u20134 h",
             "not_applicable": false
           },
           {
@@ -1867,8 +1873,8 @@
             "category_id": "PERF",
             "status": "not_implemented",
             "reason": "detector not implemented in this slice",
-            "unknown_measure_path": "Not implemented — PERF-09 requires a detector (see rubric)",
-            "effort": "🔷 ~1–2 days",
+            "unknown_measure_path": "Not implemented \u2014 PERF-09 requires a detector (see rubric)",
+            "effort": "\ud83d\udd37 ~1\u20132 days",
             "not_applicable": false
           },
           {
@@ -1877,8 +1883,8 @@
             "category_id": "PERF",
             "status": "not_implemented",
             "reason": "detector not implemented in this slice",
-            "unknown_measure_path": "Not implemented — PERF-10 requires a detector (see rubric)",
-            "effort": "🔷 ~1–2 days",
+            "unknown_measure_path": "Not implemented \u2014 PERF-10 requires a detector (see rubric)",
+            "effort": "\ud83d\udd37 ~1\u20132 days",
             "not_applicable": false
           }
         ]
@@ -1908,7 +1914,7 @@
             "category_id": "DATA",
             "status": "measured",
             "score": 1,
-            "reason": "0 migrations; 0 destructive ops; raw-sql 0% — per DATA-01 Yellow: destructive/manual ops present — score 1.",
+            "reason": "0 migrations; 0 destructive ops; raw-sql 0% \u2014 per DATA-01 Yellow: destructive/manual ops present \u2014 score 1.",
             "evidence": {
               "tool": "migration-inventory",
               "tool_version": "1.1",
@@ -1926,12 +1932,12 @@
                 "graph_cycles": 0
               }
             },
-            "effort": "🔶 ~2–4 h",
+            "effort": "\ud83d\udd36 ~2\u20134 h",
             "remediation": {
               "quick_win": "bring migrations under tooling (alembic/flyway/prisma), reconcile the drift between envs with a verified baseline, add a CI \"fresh build from migrations\" check.",
               "structural": "adopt expand-contract migration practice (expanding then contracting changes, reversible when possible), split long migrations into batched incremental jobs, freeze manual-DDL policy, build from migrations as the only path to a new env.",
               "gold_standard": "Migrations are the only way the schema changes; environments provably identical from clean builds; migrations are reversible and fast; zero manual DDL.",
-              "effort": "🔶 ~2–4 h"
+              "effort": "\ud83d\udd36 ~2\u20134 h"
             }
           },
           {
@@ -1940,8 +1946,8 @@
             "category_id": "DATA",
             "status": "not_implemented",
             "reason": "detector not implemented in this slice",
-            "unknown_measure_path": "Not implemented — DATA-02 requires a detector (see rubric)",
-            "effort": "🔶 ~2–4 h",
+            "unknown_measure_path": "Not implemented \u2014 DATA-02 requires a detector (see rubric)",
+            "effort": "\ud83d\udd36 ~2\u20134 h",
             "not_applicable": false
           },
           {
@@ -1950,8 +1956,8 @@
             "category_id": "DATA",
             "status": "not_implemented",
             "reason": "detector not implemented in this slice",
-            "unknown_measure_path": "Not implemented — DATA-03 requires a detector (see rubric)",
-            "effort": "🔶 ~2–4 h",
+            "unknown_measure_path": "Not implemented \u2014 DATA-03 requires a detector (see rubric)",
+            "effort": "\ud83d\udd36 ~2\u20134 h",
             "not_applicable": false
           },
           {
@@ -1960,8 +1966,8 @@
             "category_id": "DATA",
             "status": "not_implemented",
             "reason": "detector not implemented in this slice",
-            "unknown_measure_path": "Not implemented — DATA-04 requires a detector (see rubric)",
-            "effort": "🔷 ~1–2 days",
+            "unknown_measure_path": "Not implemented \u2014 DATA-04 requires a detector (see rubric)",
+            "effort": "\ud83d\udd37 ~1\u20132 days",
             "not_applicable": false
           },
           {
@@ -1970,8 +1976,8 @@
             "category_id": "DATA",
             "status": "not_implemented",
             "reason": "detector not implemented in this slice",
-            "unknown_measure_path": "Not implemented — DATA-05 requires a detector (see rubric)",
-            "effort": "🔷 ~1–2 days",
+            "unknown_measure_path": "Not implemented \u2014 DATA-05 requires a detector (see rubric)",
+            "effort": "\ud83d\udd37 ~1\u20132 days",
             "not_applicable": false
           },
           {
@@ -1980,8 +1986,8 @@
             "category_id": "DATA",
             "status": "not_implemented",
             "reason": "detector not implemented in this slice",
-            "unknown_measure_path": "Not implemented — DATA-06 requires a detector (see rubric)",
-            "effort": "⚡ ≤30 min",
+            "unknown_measure_path": "Not implemented \u2014 DATA-06 requires a detector (see rubric)",
+            "effort": "\u26a1 \u226430 min",
             "not_applicable": false
           },
           {
@@ -1990,8 +1996,8 @@
             "category_id": "DATA",
             "status": "not_implemented",
             "reason": "detector not implemented in this slice",
-            "unknown_measure_path": "Not implemented — DATA-07 requires a detector (see rubric)",
-            "effort": "🔶 ~2–4 h",
+            "unknown_measure_path": "Not implemented \u2014 DATA-07 requires a detector (see rubric)",
+            "effort": "\ud83d\udd36 ~2\u20134 h",
             "not_applicable": false
           },
           {
@@ -2000,8 +2006,8 @@
             "category_id": "DATA",
             "status": "not_implemented",
             "reason": "detector not implemented in this slice",
-            "unknown_measure_path": "Not implemented — DATA-08 requires a detector (see rubric)",
-            "effort": "🔶 ~2–4 h",
+            "unknown_measure_path": "Not implemented \u2014 DATA-08 requires a detector (see rubric)",
+            "effort": "\ud83d\udd36 ~2\u20134 h",
             "not_applicable": false
           },
           {
@@ -2010,8 +2016,8 @@
             "category_id": "DATA",
             "status": "not_implemented",
             "reason": "detector not implemented in this slice",
-            "unknown_measure_path": "Not implemented — DATA-09 requires a detector (see rubric)",
-            "effort": "🔷 ~1–2 days",
+            "unknown_measure_path": "Not implemented \u2014 DATA-09 requires a detector (see rubric)",
+            "effort": "\ud83d\udd37 ~1\u20132 days",
             "not_applicable": false
           },
           {
@@ -2020,8 +2026,8 @@
             "category_id": "DATA",
             "status": "not_implemented",
             "reason": "detector not implemented in this slice",
-            "unknown_measure_path": "Not implemented — DATA-10 requires a detector (see rubric)",
-            "effort": "🔷 ~1–2 days",
+            "unknown_measure_path": "Not implemented \u2014 DATA-10 requires a detector (see rubric)",
+            "effort": "\ud83d\udd37 ~1\u20132 days",
             "not_applicable": false
           }
         ]
@@ -2051,8 +2057,8 @@
             "category_id": "API",
             "status": "not_implemented",
             "reason": "detector not implemented in this slice",
-            "unknown_measure_path": "Not implemented — API-01 requires a detector (see rubric)",
-            "effort": "🔶 ~2–4 h",
+            "unknown_measure_path": "Not implemented \u2014 API-01 requires a detector (see rubric)",
+            "effort": "\ud83d\udd36 ~2\u20134 h",
             "not_applicable": false
           },
           {
@@ -2061,8 +2067,8 @@
             "category_id": "API",
             "status": "not_implemented",
             "reason": "detector not implemented in this slice",
-            "unknown_measure_path": "Not implemented — API-02 requires a detector (see rubric)",
-            "effort": "⚡ ≤30 min",
+            "unknown_measure_path": "Not implemented \u2014 API-02 requires a detector (see rubric)",
+            "effort": "\u26a1 \u226430 min",
             "not_applicable": false
           },
           {
@@ -2071,8 +2077,8 @@
             "category_id": "API",
             "status": "not_implemented",
             "reason": "detector not implemented in this slice",
-            "unknown_measure_path": "Not implemented — API-03 requires a detector (see rubric)",
-            "effort": "🔶 ~2–4 h",
+            "unknown_measure_path": "Not implemented \u2014 API-03 requires a detector (see rubric)",
+            "effort": "\ud83d\udd36 ~2\u20134 h",
             "not_applicable": false
           },
           {
@@ -2081,8 +2087,8 @@
             "category_id": "API",
             "status": "not_implemented",
             "reason": "detector not implemented in this slice",
-            "unknown_measure_path": "Not implemented — API-04 requires a detector (see rubric)",
-            "effort": "🔶 ~2–4 h",
+            "unknown_measure_path": "Not implemented \u2014 API-04 requires a detector (see rubric)",
+            "effort": "\ud83d\udd36 ~2\u20134 h",
             "not_applicable": false
           },
           {
@@ -2091,8 +2097,8 @@
             "category_id": "API",
             "status": "not_implemented",
             "reason": "detector not implemented in this slice",
-            "unknown_measure_path": "Not implemented — API-05 requires a detector (see rubric)",
-            "effort": "🔶 ~2–4 h",
+            "unknown_measure_path": "Not implemented \u2014 API-05 requires a detector (see rubric)",
+            "effort": "\ud83d\udd36 ~2\u20134 h",
             "not_applicable": false
           },
           {
@@ -2101,8 +2107,8 @@
             "category_id": "API",
             "status": "not_implemented",
             "reason": "detector not implemented in this slice",
-            "unknown_measure_path": "Not implemented — API-06 requires a detector (see rubric)",
-            "effort": "🔶 ~2–4 h",
+            "unknown_measure_path": "Not implemented \u2014 API-06 requires a detector (see rubric)",
+            "effort": "\ud83d\udd36 ~2\u20134 h",
             "not_applicable": false
           },
           {
@@ -2111,8 +2117,8 @@
             "category_id": "API",
             "status": "not_implemented",
             "reason": "detector not implemented in this slice",
-            "unknown_measure_path": "Not implemented — API-07 requires a detector (see rubric)",
-            "effort": "🔶 ~2–4 h",
+            "unknown_measure_path": "Not implemented \u2014 API-07 requires a detector (see rubric)",
+            "effort": "\ud83d\udd36 ~2\u20134 h",
             "not_applicable": false
           },
           {
@@ -2121,8 +2127,8 @@
             "category_id": "API",
             "status": "not_implemented",
             "reason": "detector not implemented in this slice",
-            "unknown_measure_path": "Not implemented — API-08 requires a detector (see rubric)",
-            "effort": "🔶 ~2–4 h",
+            "unknown_measure_path": "Not implemented \u2014 API-08 requires a detector (see rubric)",
+            "effort": "\ud83d\udd36 ~2\u20134 h",
             "not_applicable": false
           },
           {
@@ -2131,8 +2137,8 @@
             "category_id": "API",
             "status": "not_implemented",
             "reason": "detector not implemented in this slice",
-            "unknown_measure_path": "Not implemented — API-09 requires a detector (see rubric)",
-            "effort": "🔷 ~1–2 days",
+            "unknown_measure_path": "Not implemented \u2014 API-09 requires a detector (see rubric)",
+            "effort": "\ud83d\udd37 ~1\u20132 days",
             "not_applicable": false
           },
           {
@@ -2141,8 +2147,8 @@
             "category_id": "API",
             "status": "not_implemented",
             "reason": "detector not implemented in this slice",
-            "unknown_measure_path": "Not implemented — API-10 requires a detector (see rubric)",
-            "effort": "🔷 ~1–2 days",
+            "unknown_measure_path": "Not implemented \u2014 API-10 requires a detector (see rubric)",
+            "effort": "\ud83d\udd37 ~1\u20132 days",
             "not_applicable": false
           }
         ]
@@ -2172,8 +2178,8 @@
             "category_id": "FE",
             "status": "not_implemented",
             "reason": "detector not implemented in this slice",
-            "unknown_measure_path": "Not implemented — FE-01 requires a detector (see rubric)",
-            "effort": "⚡ ≤30 min",
+            "unknown_measure_path": "Not implemented \u2014 FE-01 requires a detector (see rubric)",
+            "effort": "\u26a1 \u226430 min",
             "not_applicable": false
           },
           {
@@ -2182,8 +2188,8 @@
             "category_id": "FE",
             "status": "not_implemented",
             "reason": "detector not implemented in this slice",
-            "unknown_measure_path": "Not implemented — FE-02 requires a detector (see rubric)",
-            "effort": "🔶 ~2–4 h",
+            "unknown_measure_path": "Not implemented \u2014 FE-02 requires a detector (see rubric)",
+            "effort": "\ud83d\udd36 ~2\u20134 h",
             "not_applicable": false
           },
           {
@@ -2192,8 +2198,8 @@
             "category_id": "FE",
             "status": "not_implemented",
             "reason": "detector not implemented in this slice",
-            "unknown_measure_path": "Not implemented — FE-03 requires a detector (see rubric)",
-            "effort": "🔶 ~2–4 h",
+            "unknown_measure_path": "Not implemented \u2014 FE-03 requires a detector (see rubric)",
+            "effort": "\ud83d\udd36 ~2\u20134 h",
             "not_applicable": false
           },
           {
@@ -2202,8 +2208,8 @@
             "category_id": "FE",
             "status": "not_implemented",
             "reason": "detector not implemented in this slice",
-            "unknown_measure_path": "Not implemented — FE-04 requires a detector (see rubric)",
-            "effort": "🔶 ~2–4 h",
+            "unknown_measure_path": "Not implemented \u2014 FE-04 requires a detector (see rubric)",
+            "effort": "\ud83d\udd36 ~2\u20134 h",
             "not_applicable": false
           },
           {
@@ -2212,8 +2218,8 @@
             "category_id": "FE",
             "status": "not_implemented",
             "reason": "detector not implemented in this slice",
-            "unknown_measure_path": "Not implemented — FE-05 requires a detector (see rubric)",
-            "effort": "🔶 ~2–4 h",
+            "unknown_measure_path": "Not implemented \u2014 FE-05 requires a detector (see rubric)",
+            "effort": "\ud83d\udd36 ~2\u20134 h",
             "not_applicable": false
           },
           {
@@ -2222,8 +2228,8 @@
             "category_id": "FE",
             "status": "not_implemented",
             "reason": "detector not implemented in this slice",
-            "unknown_measure_path": "Not implemented — FE-06 requires a detector (see rubric)",
-            "effort": "🔶 ~2–4 h",
+            "unknown_measure_path": "Not implemented \u2014 FE-06 requires a detector (see rubric)",
+            "effort": "\ud83d\udd36 ~2\u20134 h",
             "not_applicable": false
           },
           {
@@ -2232,8 +2238,8 @@
             "category_id": "FE",
             "status": "not_implemented",
             "reason": "detector not implemented in this slice",
-            "unknown_measure_path": "Not implemented — FE-07 requires a detector (see rubric)",
-            "effort": "🔷 ~1–2 days",
+            "unknown_measure_path": "Not implemented \u2014 FE-07 requires a detector (see rubric)",
+            "effort": "\ud83d\udd37 ~1\u20132 days",
             "not_applicable": false
           },
           {
@@ -2242,8 +2248,8 @@
             "category_id": "FE",
             "status": "not_implemented",
             "reason": "detector not implemented in this slice",
-            "unknown_measure_path": "Not implemented — FE-08 requires a detector (see rubric)",
-            "effort": "🔷 ~1–2 days",
+            "unknown_measure_path": "Not implemented \u2014 FE-08 requires a detector (see rubric)",
+            "effort": "\ud83d\udd37 ~1\u20132 days",
             "not_applicable": false
           }
         ]
@@ -2279,7 +2285,7 @@
         "source_rows": [
           "SEC-01"
         ],
-        "note": "needs SCA + reachability (no lockfile fact) — unevaluable: source row unknown — unevaluable: source row(s) unknown"
+        "note": "needs SCA + reachability (no lockfile fact) \u2014 unevaluable: source row unknown \u2014 unevaluable: source row(s) unknown"
       },
       {
         "id": "G3",
@@ -2288,7 +2294,7 @@
         "source_rows": [
           "ECOS-01"
         ],
-        "note": "needs endoflife lookup (no runtime fact) — unevaluable: source row unknown — unevaluable: source row(s) unknown"
+        "note": "needs endoflife lookup (no runtime fact) \u2014 unevaluable: source row unknown \u2014 unevaluable: source row(s) unknown"
       },
       {
         "id": "G8",
@@ -2297,7 +2303,7 @@
         "source_rows": [
           "ECOS-05"
         ],
-        "note": "needs SBOM (no license fact) — unevaluable: source row unknown — unevaluable: source row(s) unknown"
+        "note": "needs SBOM (no license fact) \u2014 unevaluable: source row unknown \u2014 unevaluable: source row(s) unknown"
       },
       {
         "id": "G6",
@@ -2307,7 +2313,7 @@
           "VEL-03",
           "VEL-08"
         ],
-        "note": "VEL-08 manual_steps=1; CFR unknown — needs deploy data"
+        "note": "VEL-08 manual_steps=1; CFR unknown \u2014 needs deploy data"
       },
       {
         "id": "G4",
@@ -2317,7 +2323,7 @@
           "SEC-03",
           "SEC-04"
         ],
-        "note": "detector not implemented in this slice — gate unevaluable"
+        "note": "detector not implemented in this slice \u2014 gate unevaluable"
       },
       {
         "id": "G5",
@@ -2326,7 +2332,7 @@
         "source_rows": [
           "TEST-06"
         ],
-        "note": "detector not implemented in this slice — gate unevaluable"
+        "note": "detector not implemented in this slice \u2014 gate unevaluable"
       },
       {
         "id": "G7",
@@ -2335,7 +2341,7 @@
         "source_rows": [
           "DATA-06"
         ],
-        "note": "detector not implemented in this slice — gate unevaluable"
+        "note": "detector not implemented in this slice \u2014 gate unevaluable"
       }
     ],
     "provenance": {
@@ -2405,7 +2411,7 @@
         "name": "Schema Migration Backlog / \"Migration Hell\"",
         "points_lost": 2,
         "weight_pp": "6.67pp",
-        "summary": "0 migrations; 0 destructive ops; raw-sql 0% — per DATA-01 Yellow: destructive/manual ops present — score 1.",
+        "summary": "0 migrations; 0 destructive ops; raw-sql 0% \u2014 per DATA-01 Yellow: destructive/manual ops present \u2014 score 1.",
         "evidence_file": "0 migrations",
         "rule": "migration-inventory"
       },
@@ -2414,7 +2420,7 @@
         "name": "Quality gates in CI",
         "points_lost": 3,
         "weight_pp": "3.33pp",
-        "summary": "Only 1/3 gates present — per TEST-08 Yellow: gates minimal — score 1.",
+        "summary": "Only 1/3 gates present \u2014 per TEST-08 Yellow: gates minimal \u2014 score 1.",
         "evidence_file": "codeql-analysis.yml",
         "rule": "gh-api"
       },
@@ -2423,7 +2429,7 @@
         "name": "Missing IaC / Config Drift",
         "points_lost": 2,
         "weight_pp": "3.33pp",
-        "summary": "IaC no IaC framework; undeclared implied classes: compute — per PERF-06 estimated 1: IaC absent or major undeclared — score 1.",
+        "summary": "IaC no IaC framework; undeclared implied classes: compute \u2014 per PERF-06 estimated 1: IaC absent or major undeclared \u2014 score 1.",
         "evidence_file": "no IaC",
         "rule": "iac-inventory"
       },
@@ -2432,8 +2438,8 @@
         "name": "Bus factor",
         "points_lost": 3,
         "weight_pp": "2.50pp",
-        "summary": "Bus factor 5 — single owner at 66% — per VEL-06 Red flag: bus factor 1, critical knowledge silo — score 0.",
-        "evidence_file": "sampled 100 commits, 18 committers",
+        "summary": "Bus factor 6 \u2014 single owner at 61% \u2014 per VEL-06 Red flag: bus factor 1, critical knowledge silo \u2014 score 0.",
+        "evidence_file": "sampled 100 commits, 19 committers",
         "rule": "gh-api"
       },
       {
@@ -2441,8 +2447,8 @@
         "name": "PR & code-review hygiene",
         "points_lost": 3,
         "weight_pp": "2.50pp",
-        "summary": "Review coverage 32% — per VEL-09 Red: most changes merge unreviewed — score 0.",
-        "evidence_file": "prs_sampled=100, coverage=0.32",
+        "summary": "Review coverage 33% \u2014 per VEL-09 Red: most changes merge unreviewed \u2014 score 0.",
+        "evidence_file": "prs_sampled=100, coverage=0.33",
         "rule": "gh-api"
       }
     ],
@@ -2450,7 +2456,7 @@
       {
         "row": "SEC-07",
         "name": "Patch cadence & update workflow",
-        "what_it_takes": "no manifests — na_when"
+        "what_it_takes": "rate-limited \u2014 retry"
       },
       {
         "row": "ECOS-01",
@@ -2475,7 +2481,7 @@
       {
         "row": "ECOS-07",
         "name": "Build Reproducibility & Lockfile Integrity",
-        "what_it_takes": "enumerate lockfiles and manifests so lockfile presence, pin ratio and CI install immutability are decidable — the release cannot decide a tree with no manifest at all; no manifest found (na_when clause-b)"
+        "what_it_takes": "enumerate lockfiles and manifests so lockfile presence, pin ratio and CI install immutability are decidable \u2014 the release cannot decide a tree with no manifest at all; no manifest found (na_when clause-b)"
       },
       {
         "row": "SEC-01",
@@ -2485,27 +2491,27 @@
       {
         "row": "SEC-06",
         "name": "Insecure Transitive Chains",
-        "what_it_takes": "resolve depth≥2 transitive chains out of the lockfile against an advisory source with import-closure reachability — the offline release ships no transitive-chain resolver (depth≤1 vulns are SEC-01)"
+        "what_it_takes": "resolve depth\u22652 transitive chains out of the lockfile against an advisory source with import-closure reachability \u2014 the offline release ships no transitive-chain resolver (depth\u22641 vulns are SEC-01)"
       },
       {
         "row": "ARCH-01",
         "name": "Cognitive Complexity & God Classes",
-        "what_it_takes": "run a complexity analyzer (cyclomatic complexity + LOC per method, e.g. lizard/radon) over non-vendored source and join offenders to the core-path set — the offline release ships no such analyzer"
+        "what_it_takes": "run a complexity analyzer (cyclomatic complexity + LOC per method, e.g. lizard/radon) over non-vendored source and join offenders to the core-path set \u2014 the offline release ships no such analyzer"
       },
       {
         "row": "ARCH-08",
         "name": "Duplication Debt",
-        "what_it_takes": "run a token-based duplication analyzer (min-tokens 50, e.g. jscpd) over non-vendored source to compute duplication_pct and security-critical duplicate clusters — the offline release ships no such analyzer"
+        "what_it_takes": "run a token-based duplication analyzer (min-tokens 50, e.g. jscpd) over non-vendored source to compute duplication_pct and security-critical duplicate clusters \u2014 the offline release ships no such analyzer"
       },
       {
         "row": "ARCH-05",
         "name": "Code Churn vs. Defect Hot Spots",
-        "what_it_takes": "history too thin: 1 commits / 19d (< 200 commits or < 180d) — run a git hot-spot analysis over ≥200 commits and ≥6 months of history (git log --name-only + bugfix subject correlation)"
+        "what_it_takes": "history too thin: 1 commits / 0d (< 200 commits or < 180d) \u2014 run a git hot-spot analysis over \u2265200 commits and \u22656 months of history (git log --name-only + bugfix subject correlation)"
       },
       {
         "row": "TEST-03",
         "name": "Test Pyramid Inversion",
-        "what_it_takes": "only 0% of 2 test files could be tier-classified (<60%) — enumerate test files and classify each by path/framework markers — needs an enumerable tree with test files (per-file tier assignment is a heuristic, so this row is `estimated`, never `measured`)"
+        "what_it_takes": "only 0% of 2 test files could be tier-classified (<60%) \u2014 enumerate test files and classify each by path/framework markers \u2014 needs an enumerable tree with test files (per-file tier assignment is a heuristic, so this row is `estimated`, never `measured`)"
       },
       {
         "row": "ECOS-06",
@@ -2525,37 +2531,37 @@
         "category_id": "VEL",
         "status": "measured",
         "score": 0,
-        "reason": "Bus factor 5 — single owner at 66% — per VEL-06 Red flag: bus factor 1, critical knowledge silo — score 0.",
+        "reason": "Bus factor 6 \u2014 single owner at 61% \u2014 per VEL-06 Red flag: bus factor 1, critical knowledge silo \u2014 score 0.",
         "evidence": {
           "tool": "gh-api",
           "tool_version": "1.0",
           "pointers": [
             {
               "endpoint": "/repos/digininja/DVWA/commits",
-              "detail": "sampled 100 commits, 18 committers"
+              "detail": "sampled 100 commits, 19 committers"
             }
           ],
           "facts": {
-            "bus_factor_repo": 5,
-            "committers": 18,
+            "bus_factor_repo": 6,
+            "committers": 19,
             "top_author": "digininja",
-            "top_author_share": 0.66,
+            "top_author_share": 0.61,
             "worst_modules": [
               {
                 "path": "repo",
-                "bus_factor": 5,
-                "top_author_share": 0.66
+                "bus_factor": 6,
+                "top_author_share": 0.61
               }
             ],
             "window_days": 365
           }
         },
-        "effort": "⚡ ≤30 min",
+        "effort": "\u26a1 \u226430 min",
         "remediation": {
           "quick_win": "pair-and-document the top exclusive modules (forced bus-factor increase), get a second reviewer on every critical file from here on.",
           "structural": "architecture that doesn't need a walking encyclopedia (simplify, DOCS), quarterly rotation of module owners, an \"unlearnable-list\" audit (which files can no one explain without the author).",
           "gold_standard": "No module with single-author > 50%; anyone can explain/deploy any critical service within a day; a leaving engineer is a 1-day disruption, not an event.",
-          "effort": "⚡ ≤30 min"
+          "effort": "\u26a1 \u226430 min"
         }
       },
       {
@@ -2564,19 +2570,19 @@
         "category_id": "VEL",
         "status": "measured",
         "score": 0,
-        "reason": "Review coverage 32% — per VEL-09 Red: most changes merge unreviewed — score 0.",
+        "reason": "Review coverage 33% \u2014 per VEL-09 Red: most changes merge unreviewed \u2014 score 0.",
         "evidence": {
           "tool": "gh-api",
           "tool_version": "1.0",
           "pointers": [
             {
               "endpoint": "/repos/digininja/DVWA/pulls",
-              "detail": "prs_sampled=100, coverage=0.32"
+              "detail": "prs_sampled=100, coverage=0.33"
             }
           ],
           "facts": {
             "prs_sampled": 100,
-            "review_coverage_pct": 0.32,
+            "review_coverage_pct": 0.33,
             "pr_size_median_loc": 0,
             "p95": 0,
             "time_to_first_approval_median_h": 9.5,
@@ -2584,12 +2590,12 @@
             "direct_pushes_default_branch": 0
           }
         },
-        "effort": "⚡ ≤30 min",
+        "effort": "\u26a1 \u226430 min",
         "remediation": {
           "quick_win": "enforce branch protection with required reviews on core paths, ban direct pushes, add a PR-size lint (split > 400-LOC PRs), publish review-coverage metrics.",
           "structural": "review as a first-class metric (coverage, size, latency tracked), pairing/small-PR culture, a second reviewer on security-adjacent paths, \"no unreviewed merge\" as an org rule.",
           "gold_standard": "100% coverage on core paths, median PR < 400 LOC, reviews substantive (comments, not emoji), zero bypasses, review latency < 1 day.",
-          "effort": "🔶 ~2–4 h"
+          "effort": "\ud83d\udd36 ~2\u20134 h"
         }
       },
       {
@@ -2598,7 +2604,7 @@
         "category_id": "VEL",
         "status": "measured",
         "score": 0,
-        "reason": "No build or deploy chain — per VEL-08 Red: delivery by hand, high friction — score 0.",
+        "reason": "No build or deploy chain \u2014 per VEL-08 Red: delivery by hand, high friction \u2014 score 0.",
         "evidence": {
           "tool": "gh-api",
           "tool_version": "1.0",
@@ -2638,12 +2644,12 @@
             "prod_direct_edit_smells": []
           }
         },
-        "effort": "🔶 ~2–4 h",
+        "effort": "\ud83d\udd36 ~2\u20134 h",
         "remediation": {
-          "quick_win": "capture the manual steps as a CI/CD job (artifact → deploy), remove direct prod SSH, add an audit log of every deployment.",
-          "structural": "full automated promotion (CI build artifact → envs), IaC-managed infra (PERF-06), deploy from immutable artifacts (never from a checkout on a server), prod access by deploy pipeline only.",
+          "quick_win": "capture the manual steps as a CI/CD job (artifact \u2192 deploy), remove direct prod SSH, add an audit log of every deployment.",
+          "structural": "full automated promotion (CI build artifact \u2192 envs), IaC-managed infra (PERF-06), deploy from immutable artifacts (never from a checkout on a server), prod access by deploy pipeline only.",
           "gold_standard": "Zero manual steps; deploys are CI pipeline promotions with audit; prod editability removed; an audience of \"the pipeline did it\" for every release.",
-          "effort": "🔶 ~2–4 h"
+          "effort": "\ud83d\udd36 ~2\u20134 h"
         }
       },
       {
@@ -2652,7 +2658,7 @@
         "category_id": "VEL",
         "status": "measured",
         "score": 2,
-        "reason": "Trunk-based branching with 3 branches — per VEL-10 Green: short-lived branches, low divergence — score 3.",
+        "reason": "Trunk-based branching with 3 branches \u2014 per VEL-10 Green: short-lived branches, low divergence \u2014 score 3.",
         "evidence": {
           "tool": "gh-api",
           "tool_version": "1.0",
@@ -2671,12 +2677,12 @@
             "trunk_green_rate_30d": null
           }
         },
-        "effort": "⚡ ≤30 min",
+        "effort": "\u26a1 \u226430 min",
         "remediation": {
-          "quick_win": "trunk-based basics — short-lived branches < 3 days, protect main + require green CI, delete the oldest release branch with a manual backport policy.",
+          "quick_win": "trunk-based basics \u2014 short-lived branches < 3 days, protect main + require green CI, delete the oldest release branch with a manual backport policy.",
           "structural": "move to trunk-based development with feature flags (ties ARCH-10), shrink multi-repo coordination via a platform or monorepo_tools strategy, enforce main-always-green with a CI gate.",
           "gold_standard": "Branches live < 3 days, main is always mergeable and green, merges are small and continuous, no merge windows, one logical change fits in one repo/PR.",
-          "effort": "⚡ ≤30 min"
+          "effort": "\u26a1 \u226430 min"
         }
       },
       {
@@ -2684,8 +2690,8 @@
         "name": "Patch cadence & update workflow",
         "category_id": "SEC",
         "status": "unknown",
-        "unknown_measure_path": "no manifests — na_when",
-        "effort": "⚡ ≤30 min"
+        "unknown_measure_path": "rate-limited \u2014 retry",
+        "effort": "\u26a1 \u226430 min"
       },
       {
         "id": "TEST-08",
@@ -2693,7 +2699,7 @@
         "category_id": "TEST",
         "status": "measured",
         "score": 0,
-        "reason": "Only 1/3 gates present — per TEST-08 Yellow: gates minimal — score 1.",
+        "reason": "Only 1/3 gates present \u2014 per TEST-08 Yellow: gates minimal \u2014 score 1.",
         "evidence": {
           "tool": "gh-api",
           "tool_version": "1.0",
@@ -2705,10 +2711,6 @@
             {
               "endpoint": "/repos/digininja/DVWA/contents/.github/workflows/docker-image.yml",
               "detail": "docker-image.yml"
-            },
-            {
-              "endpoint": "/repos/digininja/DVWA/contents/.github/workflows/pytest.yml",
-              "detail": "pytest.yml"
             },
             {
               "endpoint": "/repos/digininja/DVWA/contents/.github/workflows/shiftleft-analysis.yml",
@@ -2747,12 +2749,12 @@
             "branch_protection_known": false
           }
         },
-        "effort": "⚡ ≤30 min",
+        "effort": "\u26a1 \u226430 min",
         "remediation": {
           "quick_win": "add lint + SAST (Semgrep/CodeQL/SonarQube) as failing stages, add a coverage gate on core, block admin bypass (require justification audit).",
           "structural": "define the quality bar in code (lint rules, complexity budgets, coverage thresholds, security checks) and let CI enforce it; tie all gates to the same config the team reviews.",
           "gold_standard": "CI fails on lint, SAST, coverage, complexity, and security findings; bypasses are impossible or audited; the gates' config is itself reviewed.",
-          "effort": "⚡ ≤30 min"
+          "effort": "\u26a1 \u226430 min"
         }
       },
       {
@@ -2761,7 +2763,7 @@
         "category_id": "ECOS",
         "status": "unknown",
         "unknown_measure_path": "declare a runtime version pin (.nvmrc / .python-version / .tool-versions / package.json engines / pyproject requires-python / Dockerfile FROM / CI matrix / .NET TargetFramework(Version) or global.json SDK / .vbp / Delphi project version / build.gradle Java level) so the EOL snapshot can resolve it; no runtime pin was found in the tree",
-        "effort": "⚡ ≤30 min"
+        "effort": "\u26a1 \u226430 min"
       },
       {
         "id": "ECOS-02",
@@ -2769,7 +2771,7 @@
         "category_id": "ECOS",
         "status": "unknown",
         "unknown_measure_path": "parse dependency manifests + lockfiles so direct-dep versions resolve against the vendored package metadata (latest major); no dependency manifest was found in the tree (na_when clause-b)",
-        "effort": "⚡ ≤30 min"
+        "effort": "\u26a1 \u226430 min"
       },
       {
         "id": "ECOS-03",
@@ -2777,7 +2779,7 @@
         "category_id": "ECOS",
         "status": "unknown",
         "unknown_measure_path": "resolve each load-bearing dependency to its last-release date from a package-metadata source (the vendored snapshot ships last_release for a curated subset); no dependency manifest was found (na_when clause-b)",
-        "effort": "⚡ ≤30 min"
+        "effort": "\u26a1 \u226430 min"
       },
       {
         "id": "ECOS-05",
@@ -2785,15 +2787,15 @@
         "category_id": "ECOS",
         "status": "unknown",
         "unknown_measure_path": "resolve direct-dependency licenses from the vendored package-metadata table (transitive licenses need an SBOM scanner the offline release does not ship); no dependency manifest found (na_when clause-b)",
-        "effort": "🔶 ~2–4 h"
+        "effort": "\ud83d\udd36 ~2\u20134 h"
       },
       {
         "id": "ECOS-07",
         "name": "Build Reproducibility & Lockfile Integrity",
         "category_id": "ECOS",
         "status": "unknown",
-        "unknown_measure_path": "enumerate lockfiles and manifests so lockfile presence, pin ratio and CI install immutability are decidable — the release cannot decide a tree with no manifest at all; no manifest found (na_when clause-b)",
-        "effort": "⚡ ≤30 min"
+        "unknown_measure_path": "enumerate lockfiles and manifests so lockfile presence, pin ratio and CI install immutability are decidable \u2014 the release cannot decide a tree with no manifest at all; no manifest found (na_when clause-b)",
+        "effort": "\u26a1 \u226430 min"
       },
       {
         "id": "SEC-01",
@@ -2801,15 +2803,15 @@
         "category_id": "SEC",
         "status": "unknown",
         "unknown_measure_path": "resolve locked dependency versions and join them to a known-vulnerability source (the vendored advisory snapshot covers a curated subset; an uncovered ecosystem needs advisory data the snapshot lacks); no dependency manifest found (na_when clause-b)",
-        "effort": "🔶 ~2–4 h"
+        "effort": "\ud83d\udd36 ~2\u20134 h"
       },
       {
         "id": "SEC-06",
         "name": "Insecure Transitive Chains",
         "category_id": "SEC",
         "status": "unknown",
-        "unknown_measure_path": "resolve depth≥2 transitive chains out of the lockfile against an advisory source with import-closure reachability — the offline release ships no transitive-chain resolver (depth≤1 vulns are SEC-01)",
-        "effort": "🔶 ~2–4 h"
+        "unknown_measure_path": "resolve depth\u22652 transitive chains out of the lockfile against an advisory source with import-closure reachability \u2014 the offline release ships no transitive-chain resolver (depth\u22641 vulns are SEC-01)",
+        "effort": "\ud83d\udd36 ~2\u20134 h"
       },
       {
         "id": "SEC-02",
@@ -2817,7 +2819,7 @@
         "category_id": "SEC",
         "status": "measured",
         "score": 1,
-        "reason": "6 unverified finding(s) in isolated paths: generic-secret-assignment@vulnerabilities/captcha/source/high.php, generic-secret-assignment@vulnerabilities/captcha/source/low.php, generic-secret-assignment@vulnerabilities/captcha/source/medium.php, generic-secret-assignment@vulnerabilities/csrf/source/low.php — per SEC-02 Yellow flag: isolated unverified secret — score 1.",
+        "reason": "6 unverified finding(s) in isolated paths: generic-secret-assignment@vulnerabilities/captcha/source/high.php, generic-secret-assignment@vulnerabilities/captcha/source/low.php, generic-secret-assignment@vulnerabilities/captcha/source/medium.php, generic-secret-assignment@vulnerabilities/csrf/source/low.php \u2014 per SEC-02 Yellow flag: isolated unverified secret \u2014 score 1.",
         "evidence": {
           "tool": "secret-rules",
           "tool_version": "1.0",
@@ -2908,15 +2910,15 @@
             ],
             "wider_scanners_run": [],
             "wider_scanners_declared": [],
-            "files_scanned": 230
+            "files_scanned": 237
           }
         },
-        "effort": "⚡ ≤30 min",
+        "effort": "\u26a1 \u226430 min",
         "remediation": {
           "quick_win": "rotate EVERY leaked credential immediately (the exposure window starts at commit time, not discovery time), remove from current tree, switch to env vars.",
           "structural": "adopt a secret manager + injection (Vault, Secrets Manager), ban secrets in code via CI scanners on every commit *and* a history scrub, least-privilege per environment, kill the \"secrets in docs\" habit.",
           "gold_standard": "Zero secrets in the tree or history; secrets injected at runtime from a manager; CI blocks secret commits; rotation drill run annually.",
-          "effort": "⚡ ≤30 min"
+          "effort": "\u26a1 \u226430 min"
         }
       },
       {
@@ -2924,32 +2926,32 @@
         "name": "Cognitive Complexity & God Classes",
         "category_id": "ARCH",
         "status": "unknown",
-        "unknown_measure_path": "run a complexity analyzer (cyclomatic complexity + LOC per method, e.g. lizard/radon) over non-vendored source and join offenders to the core-path set — the offline release ships no such analyzer",
-        "effort": "🔶 ~2–4 h"
+        "unknown_measure_path": "run a complexity analyzer (cyclomatic complexity + LOC per method, e.g. lizard/radon) over non-vendored source and join offenders to the core-path set \u2014 the offline release ships no such analyzer",
+        "effort": "\ud83d\udd36 ~2\u20134 h"
       },
       {
         "id": "ARCH-08",
         "name": "Duplication Debt",
         "category_id": "ARCH",
         "status": "unknown",
-        "unknown_measure_path": "run a token-based duplication analyzer (min-tokens 50, e.g. jscpd) over non-vendored source to compute duplication_pct and security-critical duplicate clusters — the offline release ships no such analyzer",
-        "effort": "🔶 ~2–4 h"
+        "unknown_measure_path": "run a token-based duplication analyzer (min-tokens 50, e.g. jscpd) over non-vendored source to compute duplication_pct and security-critical duplicate clusters \u2014 the offline release ships no such analyzer",
+        "effort": "\ud83d\udd36 ~2\u20134 h"
       },
       {
         "id": "ARCH-05",
         "name": "Code Churn vs. Defect Hot Spots",
         "category_id": "ARCH",
         "status": "unknown",
-        "unknown_measure_path": "history too thin: 1 commits / 19d (< 200 commits or < 180d) — run a git hot-spot analysis over ≥200 commits and ≥6 months of history (git log --name-only + bugfix subject correlation)",
-        "effort": "🔶 ~2–4 h"
+        "unknown_measure_path": "history too thin: 1 commits / 0d (< 200 commits or < 180d) \u2014 run a git hot-spot analysis over \u2265200 commits and \u22656 months of history (git log --name-only + bugfix subject correlation)",
+        "effort": "\ud83d\udd36 ~2\u20134 h"
       },
       {
         "id": "TEST-03",
         "name": "Test Pyramid Inversion",
         "category_id": "TEST",
         "status": "unknown",
-        "unknown_measure_path": "only 0% of 2 test files could be tier-classified (<60%) — enumerate test files and classify each by path/framework markers — needs an enumerable tree with test files (per-file tier assignment is a heuristic, so this row is `estimated`, never `measured`)",
-        "effort": "🔶 ~2–4 h"
+        "unknown_measure_path": "only 0% of 2 test files could be tier-classified (<60%) \u2014 enumerate test files and classify each by path/framework markers \u2014 needs an enumerable tree with test files (per-file tier assignment is a heuristic, so this row is `estimated`, never `measured`)",
+        "effort": "\ud83d\udd36 ~2\u20134 h"
       },
       {
         "id": "TEST-05",
@@ -2957,7 +2959,7 @@
         "category_id": "TEST",
         "status": "measured",
         "score": 3,
-        "reason": "0/1 skipped (0%) — per TEST-05 Green: <2% skipped — score 3.",
+        "reason": "0/1 skipped (0%) \u2014 per TEST-05 Green: <2% skipped \u2014 score 3.",
         "evidence": {
           "tool": "test-scan",
           "tool_version": "1.1",
@@ -2975,12 +2977,12 @@
             "ci_exclusions": []
           }
         },
-        "effort": "⚡ ≤30 min",
+        "effort": "\u26a1 \u226430 min",
         "remediation": {
           "quick_win": "re-enable or delete each skip deliberately (delete-with-justification or fix-with-test); no skips without a linked ticket and owner.",
           "structural": "CI gate that fails on new skips without a ticket; a monthly \"skip inventory\" review; fix the top skipped module's root cause.",
           "gold_standard": "< 2% skipped, all with tickets + owners, none older than a sprint; new skips auto-blocked.",
-          "effort": "⚡ ≤30 min"
+          "effort": "\u26a1 \u226430 min"
         }
       },
       {
@@ -2989,7 +2991,7 @@
         "category_id": "DOCS",
         "status": "measured",
         "score": 0,
-        "reason": "No decision records — no ADR directory found; architecture changes are undocumented — per DOCS-01 Red flag: decisions live only in heads, onboarding requires a listening tour — score 0.",
+        "reason": "No decision records \u2014 no ADR directory found; architecture changes are undocumented \u2014 per DOCS-01 Red flag: decisions live only in heads, onboarding requires a listening tour \u2014 score 0.",
         "evidence": {
           "tool": "adr-inventory",
           "tool_version": "1.1",
@@ -3004,12 +3006,12 @@
             "newest_adr_days": null
           }
         },
-        "effort": "🔶 ~2–4 h",
+        "effort": "\ud83d\udd36 ~2\u20134 h",
         "remediation": {
           "quick_win": "write ADRs for the top 10 load-bearing decisions (interview the oldest engineers, mine git/past docs), establish a template + PR requirement for consequential choices.",
           "structural": "ADR convention in the repo (ADR-NNN, status, decision, context, alternatives considered), decisions now documented at review time, an \"explain every load-bearing choice\" refactoring task.",
           "gold_standard": "Every consequential decision has an ADR with alternatives; new decisions document as standard practice; teams can revisit a decision on evidence, not memory.",
-          "effort": "🔶 ~2–4 h"
+          "effort": "\ud83d\udd36 ~2\u20134 h"
         }
       },
       {
@@ -3018,7 +3020,7 @@
         "category_id": "DOCS",
         "status": "measured",
         "score": 0,
-        "reason": "No runbooks — searched searched docs/runbooks, runbooks, docs/operations etc.; zero files found — per DOCS-03 Red flag: incidents recovered by heroics, every lesson repeated — score 0.",
+        "reason": "No runbooks \u2014 searched searched docs/runbooks, runbooks, docs/operations etc.; zero files found \u2014 per DOCS-03 Red flag: incidents recovered by heroics, every lesson repeated \u2014 score 0.",
         "evidence": {
           "tool": "runbook-inventory",
           "tool_version": "1.1",
@@ -3035,12 +3037,12 @@
             "newest_days": null
           }
         },
-        "effort": "🔶 ~2–4 h",
+        "effort": "\ud83d\udd36 ~2\u20134 h",
         "remediation": {
           "quick_win": "write runbooks for the top 5 incident classes today (postmortem-driven), make them linkable from alert dashboards, add \"runme at the first sign\" steps.",
-          "structural": "runbook-as-product (owned, tested, games rehearsed), alert→runbook binding, postmortem = runbook update, drill the top runbook quarterly.",
+          "structural": "runbook-as-product (owned, tested, games rehearsed), alert\u2192runbook binding, postmortem = runbook update, drill the top runbook quarterly.",
           "gold_standard": "Every incident class has a current, tested runbook; on-call executes procedures not improv; incident time is dominated by execution, not discovery.",
-          "effort": "🔶 ~2–4 h"
+          "effort": "\ud83d\udd36 ~2\u20134 h"
         }
       },
       {
@@ -3049,14 +3051,14 @@
         "category_id": "DOCS",
         "status": "measured",
         "score": 2,
-        "reason": "Onboarding docs README.md#setup; stages covered setup; gaps deploy — per DOCS-04 Yellow flag: covers setup+run+test, contrib/deploy gaps remain — score 2.",
+        "reason": "Onboarding docs README.md#setup; stages covered setup; gaps deploy \u2014 per DOCS-04 Yellow flag: covers setup+run+test, contrib/deploy gaps remain \u2014 score 2.",
         "evidence": {
           "tool": "onboarding-inventory",
           "tool_version": "1.0",
           "pointers": [
             {
               "file": "README.md",
-              "detail": "onboarding docs: README.md#setup; newest 19d"
+              "detail": "onboarding docs: README.md#setup; newest 0d"
             }
           ],
           "facts": {
@@ -3070,15 +3072,15 @@
               "deploy"
             ],
             "undefined_commands": [],
-            "last_verified_days": 19
+            "last_verified_days": 0
           }
         },
-        "effort": "⚡ ≤30 min",
+        "effort": "\u26a1 \u226430 min",
         "remediation": {
-          "quick_win": "write the golden path (clone → setup → run → test → first PR) and verify every command executes, add CONTRIBUTING.md.",
-          "structural": "golden path CI-verified (fresh container proves it — DOCS-09), onboarding checklist wired into the ticket system, \"setup docs break\" = blame-the-repo not the human.",
+          "quick_win": "write the golden path (clone \u2192 setup \u2192 run \u2192 test \u2192 first PR) and verify every command executes, add CONTRIBUTING.md.",
+          "structural": "golden path CI-verified (fresh container proves it \u2014 DOCS-09), onboarding checklist wired into the ticket system, \"setup docs break\" = blame-the-repo not the human.",
           "gold_standard": "A new hire takes < 2 hours to a working local env entirely from docs; the setup guide is CI-tested and always current.",
-          "effort": "⚡ ≤30 min"
+          "effort": "\u26a1 \u226430 min"
         }
       },
       {
@@ -3087,7 +3089,7 @@
         "category_id": "DOCS",
         "status": "measured",
         "score": 1,
-        "reason": "Notes sporadic — changelog present, 0% releases with notes; breaking changes often undocumented — per DOCS-08 Yellow flag: release communication inconsistent — score 1.",
+        "reason": "Notes sporadic \u2014 changelog present, 0% releases with notes; breaking changes often undocumented \u2014 per DOCS-08 Yellow flag: release communication inconsistent \u2014 score 1.",
         "evidence": {
           "tool": "changelog-inventory",
           "tool_version": "1.0",
@@ -3109,12 +3111,12 @@
             "release_tooling": null
           }
         },
-        "effort": "🔶 ~2–4 h",
+        "effort": "\ud83d\udd36 ~2\u20134 h",
         "remediation": {
           "quick_win": "adopt a CHANGELOG process (Keep-a-Changelog, auto-generated from commits/PRs), publish release notes for the top consumers, write migration guides for open breaking changes (backfill).",
           "structural": "semantic-release automation (version + changelog + notes automated), a release-communication channel (port status page + email), \"breaking = migration guide in same MR\" rule.",
           "gold_standard": "Every release has automated notes; every breaking change has a migration guide published with the change; consumers hear first, break never (silently).",
-          "effort": "🔶 ~2–4 h"
+          "effort": "\ud83d\udd36 ~2\u20134 h"
         }
       },
       {
@@ -3123,7 +3125,7 @@
         "category_id": "DOCS",
         "status": "measured",
         "score": 0,
-        "reason": "No docs-as-code automation — zero CI steps; no link-check; no API generation — per DOCS-09 Red flag: docs are wiki-only, drift unverified — score 0.",
+        "reason": "No docs-as-code automation \u2014 zero CI steps; no link-check; no API generation \u2014 per DOCS-09 Red flag: docs are wiki-only, drift unverified \u2014 score 0.",
         "evidence": {
           "tool": "docs-ci-inventory",
           "tool_version": "1.1",
@@ -3140,12 +3142,12 @@
             "staleness_gate": false
           }
         },
-        "effort": "🔷 ~1–2 days",
+        "effort": "\ud83d\udd37 ~1\u20132 days",
         "remediation": {
-          "quick_win": "wire docs generation into CI (spec → reference), add links/lint checks for markdown, CI-verify the top setup commands (fresh container).",
-          "structural": "full docs-as-code — generate what's generatable, verify what's actionable, staleness gates (docs touch-required on code change), docs failures block merge like code failures.",
-          "gold_standard": "Docs build like code, generate from truth, verify their own commands, and fail CI on rot — the knowledge layer is as maintained as the code.",
-          "effort": "🔷 ~1–2 days"
+          "quick_win": "wire docs generation into CI (spec \u2192 reference), add links/lint checks for markdown, CI-verify the top setup commands (fresh container).",
+          "structural": "full docs-as-code \u2014 generate what's generatable, verify what's actionable, staleness gates (docs touch-required on code change), docs failures block merge like code failures.",
+          "gold_standard": "Docs build like code, generate from truth, verify their own commands, and fail CI on rot \u2014 the knowledge layer is as maintained as the code.",
+          "effort": "\ud83d\udd37 ~1\u20132 days"
         }
       },
       {
@@ -3154,7 +3156,7 @@
         "category_id": "PERF",
         "status": "measured",
         "score": 2,
-        "reason": "Containerized without orchestration (containerized); Dockerfile — per PERF-02 Yellow: containerized but not yet orchestrated — score 2.",
+        "reason": "Containerized without orchestration (containerized); Dockerfile \u2014 per PERF-02 Yellow: containerized but not yet orchestrated \u2014 score 2.",
         "evidence": {
           "tool": "deploy-inventory",
           "tool_version": "1.1",
@@ -3174,12 +3176,12 @@
             "ci_builds_images": false
           }
         },
-        "effort": "🔶 ~2–4 h",
+        "effort": "\ud83d\udd36 ~2\u20134 h",
         "remediation": {
           "quick_win": "containerize the app (it's usually the smallest step), move VM provisioning to IaC (Terraform/cloud-init), codify the laptop script.",
           "structural": "immutable, containerized, orchestrated deployment (K8s/ECS) with IaC for everything, auto-scaling-ready, snowflakes eliminated by rebuild-from-code.",
           "gold_standard": "Everything containerized + IaC-managed, instances are cattle (rebuildable in minutes), scale is a config change, drift impossible by construction.",
-          "effort": "🔶 ~2–4 h"
+          "effort": "\ud83d\udd36 ~2\u20134 h"
         }
       },
       {
@@ -3188,7 +3190,7 @@
         "category_id": "PERF",
         "status": "measured",
         "score": 1,
-        "reason": "IaC no IaC framework; undeclared implied classes: compute — per PERF-06 estimated 1: IaC absent or major undeclared — score 1.",
+        "reason": "IaC no IaC framework; undeclared implied classes: compute \u2014 per PERF-06 estimated 1: IaC absent or major undeclared \u2014 score 1.",
         "evidence": {
           "tool": "iac-inventory",
           "tool_version": "1.1",
@@ -3211,12 +3213,12 @@
             ]
           }
         },
-        "effort": "🔶 ~2–4 h",
+        "effort": "\ud83d\udd36 ~2\u20134 h",
         "remediation": {
           "quick_win": "adopt Terraform/Pulumi for the top resource types (VPC/DB/compute), add drift detection (initial run finds the gap), codify the \"documented console changes\" retroactively.",
           "structural": "full IaC coverage with state remote + plan-diffs in CI, admin access least-privilege, rebuild-from-code as a tested path, drift = CI failure.",
           "gold_standard": "Everything in code, changes flow through CI-plan-review, drift is zero or alerted, and rebuilding an env is an afternoon exercise.",
-          "effort": "🔶 ~2–4 h"
+          "effort": "\ud83d\udd36 ~2\u20134 h"
         }
       },
       {
@@ -3225,7 +3227,7 @@
         "category_id": "DATA",
         "status": "measured",
         "score": 1,
-        "reason": "0 migrations; 0 destructive ops; raw-sql 0% — per DATA-01 Yellow: destructive/manual ops present — score 1.",
+        "reason": "0 migrations; 0 destructive ops; raw-sql 0% \u2014 per DATA-01 Yellow: destructive/manual ops present \u2014 score 1.",
         "evidence": {
           "tool": "migration-inventory",
           "tool_version": "1.1",
@@ -3243,12 +3245,12 @@
             "graph_cycles": 0
           }
         },
-        "effort": "🔶 ~2–4 h",
+        "effort": "\ud83d\udd36 ~2\u20134 h",
         "remediation": {
           "quick_win": "bring migrations under tooling (alembic/flyway/prisma), reconcile the drift between envs with a verified baseline, add a CI \"fresh build from migrations\" check.",
           "structural": "adopt expand-contract migration practice (expanding then contracting changes, reversible when possible), split long migrations into batched incremental jobs, freeze manual-DDL policy, build from migrations as the only path to a new env.",
           "gold_standard": "Migrations are the only way the schema changes; environments provably identical from clean builds; migrations are reversible and fast; zero manual DDL.",
-          "effort": "🔶 ~2–4 h"
+          "effort": "\ud83d\udd36 ~2\u20134 h"
         }
       },
       {
@@ -3257,7 +3259,7 @@
         "category_id": "ECOS",
         "status": "unknown",
         "unknown_measure_path": "parse the lockfile graph for transitive counts and duplicate versions (unused-direct detection needs a dead-dependency analyser this build does not run); no dependency manifest found (na_when clause-b)",
-        "effort": "⚡ ≤30 min"
+        "effort": "\u26a1 \u226430 min"
       },
       {
         "id": "ECOS-08",
@@ -3265,7 +3267,7 @@
         "category_id": "ECOS",
         "status": "unknown",
         "unknown_measure_path": "detect a framework-class dependency in the parsed manifests and resolve its lifecycle from the vendored framework/EOL snapshot (niche/vendor frameworks need a status source the snapshot lacks); no dependency manifest found",
-        "effort": "⚡ ≤30 min"
+        "effort": "\u26a1 \u226430 min"
       },
       {
         "id": "SEC-09",
@@ -3273,7 +3275,7 @@
         "category_id": "SEC",
         "status": "measured",
         "score": 0,
-        "reason": "Parsing surface unknown surface; zero harnesses; no sanitizers — per SEC-09 Red: input robustness untested — score 0 (presence-only caveat).",
+        "reason": "Parsing surface unknown surface; zero harnesses; no sanitizers \u2014 per SEC-09 Red: input robustness untested \u2014 score 0 (presence-only caveat).",
         "evidence": {
           "tool": "fuzz-inventory",
           "tool_version": "1.1",
@@ -3292,12 +3294,12 @@
             "parser_surface_detected": []
           }
         },
-        "effort": "🔷 ~1–2 days",
+        "effort": "\ud83d\udd37 ~1\u20132 days",
         "remediation": {
           "quick_win": "stand up fuzz harnesses for the top 3 untrusted parsers, run sanitizer builds, harden validation at those boundaries (limits, types, structure).",
           "structural": "fuzz-in-CI for parser-adjacent code, migrate memory-unsafe parsers, input-validation as a platform concern, adversarial corpus maintenance.",
           "gold_standard": "Every untrusted parser fuzzed in CI with sanitizers, zero standing crashes, validation layers reject early and clearly.",
-          "effort": "🔷 ~1–2 days"
+          "effort": "\ud83d\udd37 ~1\u20132 days"
         }
       },
       {
@@ -3306,7 +3308,7 @@
         "category_id": "SEC",
         "status": "measured",
         "score": 1,
-        "reason": "Single class sast — per SEC-10 Yellow: advisory-only gate — score 1.",
+        "reason": "Single class sast \u2014 per SEC-10 Yellow: advisory-only gate \u2014 score 1.",
         "evidence": {
           "tool": "sec-ci-inventory",
           "tool_version": "1.1",
@@ -3333,12 +3335,12 @@
             "workflow_permissions_hardened": false
           }
         },
-        "effort": "🔷 ~1–2 days",
+        "effort": "\ud83d\udd37 ~1\u20132 days",
         "remediation": {
-          "quick_win": "add Semgrep/CodeQL failing gates, secret scan on history + CI, TRIVY on images — this week.",
+          "quick_win": "add Semgrep/CodeQL failing gates, secret scan on history + CI, TRIVY on images \u2014 this week.",
           "structural": "a security-as-quality pipeline (SAST, deps, secrets, container, DAST on staging, threat modelling for new features), a findings tracking loop (owner, SLA, retest), and a hard \"no gate-less merge\" rule.",
           "gold_standard": "Five scan categories failing in CI, findings tracked to closure within SLA, DAST regularly scheduled, threat modelling on all new boundaries.",
-          "effort": "🔷 ~1–2 days"
+          "effort": "\ud83d\udd37 ~1\u20132 days"
         }
       },
       {
@@ -3347,14 +3349,14 @@
         "category_id": "SEC",
         "status": "measured",
         "score": 3,
-        "reason": "No classical-only asymmetric use counted — per SEC-11 Green: none found in source (not proof of quantum safety) — score 3.",
+        "reason": "No classical-only asymmetric use counted \u2014 per SEC-11 Green: none found in source (not proof of quantum safety) \u2014 score 3.",
         "evidence": {
           "tool": "crypto-rules",
           "tool_version": "1.0",
           "pointers": [
             {
               "endpoint": "crypto-rules",
-              "detail": "crypto-rules v1.1: no classical asymmetric use found in source; hybrid KEX none; not examined: runtime TLS, HSM/CDN, binaries — 189/189 candidate files read"
+              "detail": "crypto-rules v1.2: no classical asymmetric use found in source; hybrid KEX none; not examined: runtime TLS, HSM/CDN, binaries \u2014 196/196 candidate files read"
             }
           ],
           "facts": {
@@ -3364,13 +3366,15 @@
             "vulnerable_counted": 0,
             "vulnerable_core": 0,
             "by_algorithm": {},
+            "by_algorithm_use": {},
+            "pqc_by_class": [],
             "pqc_adoption": [],
             "hybrid_kex": false,
             "hybrid_components": 0,
             "key_material_opaque": 0,
-            "rule_pack_version": "1.1",
-            "files_scanned": 189,
-            "files_total": 189,
+            "rule_pack_version": "1.2",
+            "files_scanned": 196,
+            "files_total": 196,
             "truncated": false,
             "truncated_counted": false,
             "not_examined": [
@@ -3380,12 +3384,12 @@
             ]
           }
         },
-        "effort": "🔶 ~2–4 h",
+        "effort": "\ud83d\udd36 ~2\u20134 h",
         "remediation": {
           "quick_win": "inventory every finding this row lists, enable a hybrid key-exchange group (`X25519MLKEM768`) wherever the TLS stack already supports it, and stop committing key and certificate material.",
           "structural": "route key exchange and signing through one wrapper so the algorithm is a configuration value, move key exchange to ML-KEM (hybrid first), move signatures to ML-DSA or LMS/XMSS for firmware and code signing, and reissue certificates from a PQC-capable CA.",
           "gold_standard": "Every key-exchange path negotiates ML-KEM (hybrid or pure); long-lived signatures use ML-DSA-87 or LMS/XMSS; a cryptographic bill of materials (CBOM) lists every asymmetric use and is kept current in CI.",
-          "effort": "🔶 ~2–4 h"
+          "effort": "\ud83d\udd36 ~2\u20134 h"
         }
       },
       {
@@ -3394,7 +3398,7 @@
         "category_id": "SEC",
         "status": "estimated",
         "score": 0,
-        "reason": "red 24 (core 5), yellow 2, discounted 0; worst broken-hash at login.php:27 — per SEC-12 Red: broken primitive on a core path — score 0 (estimated).",
+        "reason": "red 24 (core 5), yellow 2, discounted 0; worst broken-hash at login.php:27 \u2014 per SEC-12 Red: broken primitive on a core path \u2014 score 0 (estimated).",
         "evidence": {
           "tool": "crypto-rules",
           "tool_version": "1.0",
@@ -3427,11 +3431,11 @@
             {
               "file": "dvwa/includes/dvwaPage.inc.php",
               "detail": "broken-hash MD5 (red, non-core)",
-              "line": 650
+              "line": 651
             },
             {
               "endpoint": "crypto-rules",
-              "detail": "crypto-rules v1.1: red=24 (core 5) yellow=2 suppressed=0; worst broken-hash@login.php:27; not examined: runtime TLS, HSM/CDN, binaries — 189/189 candidate files read"
+              "detail": "crypto-rules v1.2: red=24 (core 5) yellow=2 suppressed=0; worst broken-hash@login.php:27; not examined: runtime TLS, HSM/CDN, binaries \u2014 196/196 candidate files read"
             }
           ],
           "facts": {
@@ -3486,7 +3490,7 @@
                 "severity": "red",
                 "algorithm": "MD5",
                 "file": "dvwa/includes/dvwaPage.inc.php",
-                "line": 650,
+                "line": 651,
                 "path_class": "non-core",
                 "source_kind": "call-site"
               },
@@ -3675,6 +3679,13 @@
             "red_core": 5,
             "red_counted": 24,
             "yellow_counted": 2,
+            "cnsa_strength": {
+              "AES-128": {
+                "core": 2,
+                "non_core": 0,
+                "discounted": 0
+              }
+            },
             "discounted": 0,
             "suppressed": 0,
             "ecosystems_detected": [
@@ -3683,9 +3694,9 @@
               "py"
             ],
             "ecosystems_uncovered": [],
-            "rule_pack_version": "1.1",
-            "files_scanned": 189,
-            "files_total": 189,
+            "rule_pack_version": "1.2",
+            "files_scanned": 196,
+            "files_total": 196,
             "truncated": false,
             "truncated_counted": false,
             "not_examined": [
@@ -3695,12 +3706,12 @@
             ]
           }
         },
-        "effort": "⚡ ≤30 min",
+        "effort": "\u26a1 \u226430 min",
         "remediation": {
           "quick_win": "replace MD5/SHA-1 password hashing with Argon2id/scrypt/bcrypt, replace DES/3DES/RC4/ECB with AES-256-GCM, and generate IVs with a CSPRNG per message.",
           "structural": "route all hashing and encryption through one vetted wrapper, ban the broken set with a lint rule in CI, and move remaining symmetric and hash choices to AES-256 and SHA-384/512.",
           "gold_standard": "No broken primitive anywhere; AES-256 and SHA-384/512 by default; a CI rule rejects new uses of the broken set; non-security digests are explicitly marked (for example `usedforsecurity=False`).",
-          "effort": "⚡ ≤30 min"
+          "effort": "\u26a1 \u226430 min"
         }
       },
       {
@@ -3709,7 +3720,7 @@
         "category_id": "SEC",
         "status": "estimated",
         "score": 1,
-        "reason": "24 direct-call files (7 core); config-selected=false; libraries no crypto libraries; CBOM=false; snapshot pqc-2026.12-c1cf1a73acc8 — per SEC-13 Yellow: limited agility — score 1 (estimated).",
+        "reason": "24 direct-call files (7 core); config-selected=false; libraries no crypto libraries; CBOM=false; snapshot pqc-2026.12-c1cf1a73acc8 \u2014 per SEC-13 Yellow: limited agility \u2014 score 1 (estimated).",
         "evidence": {
           "tool": "crypto-rules",
           "tool_version": "1.0",
@@ -3732,7 +3743,7 @@
             },
             {
               "endpoint": "pqc-snapshot",
-              "detail": "crypto-rules v1.1+pqc-snapshot pqc-2026.12-c1cf1a73acc8: 24 direct-call files (7 core); libraries none resolved; config-selected=false; CBOM=false; not examined: runtime TLS, HSM/CDN, binaries — 189/189 candidate files read"
+              "detail": "crypto-rules v1.2+pqc-snapshot pqc-2026.12-c1cf1a73acc8: 24 direct-call files (7 core); libraries none resolved; config-selected=false; CBOM=false; not examined: runtime TLS, HSM/CDN, binaries \u2014 196/196 candidate files read"
             }
           ],
           "facts": {
@@ -3767,17 +3778,18 @@
               "vulnerabilities/cryptography/source/token_library_high.php",
               "vulnerabilities/cryptography/source/token_library_impossible.php"
             ],
+            "wrapper_modules_total": 4,
             "config_selected_algorithms": false,
             "config_selected_files": [],
             "cbom_present": false,
             "cbom_path": null,
             "snapshot_version": "pqc-2026.12-c1cf1a73acc8",
-            "rule_pack_version": "1.1",
+            "rule_pack_version": "1.2",
             "centralized_max_files": 3,
             "scattered_min_files": 6,
             "manifest_read_budget_exhausted": false,
-            "files_scanned": 189,
-            "files_total": 189,
+            "files_scanned": 196,
+            "files_total": 196,
             "truncated": false,
             "truncated_counted": false,
             "not_examined": [
@@ -3787,12 +3799,12 @@
             ]
           }
         },
-        "effort": "🔷 ~1–2 days",
+        "effort": "\ud83d\udd37 ~1\u20132 days",
         "remediation": {
           "quick_win": "generate a CycloneDX CBOM and upgrade every crypto library the snapshot marks `upgrade-required` to its PQC-capable version.",
           "structural": "introduce a single crypto wrapper module per service, move algorithm identifiers into configuration, replace libraries with no PQC path, and keep the CBOM current in CI.",
           "gold_standard": "One wrapper per service, algorithms selected by configuration, every crypto library on a PQC-capable version, and a CBOM regenerated on every release.",
-          "effort": "🔷 ~1–2 days"
+          "effort": "\ud83d\udd37 ~1\u20132 days"
         }
       },
       {
@@ -3801,8 +3813,8 @@
         "category_id": "ECOS",
         "status": "not_implemented",
         "reason": "detector not implemented in this slice",
-        "unknown_measure_path": "Not implemented — ECOS-04 requires a detector (see rubric)",
-        "effort": "⚡ ≤30 min",
+        "unknown_measure_path": "Not implemented \u2014 ECOS-04 requires a detector (see rubric)",
+        "effort": "\u26a1 \u226430 min",
         "not_applicable": false
       },
       {
@@ -3811,8 +3823,8 @@
         "category_id": "ECOS",
         "status": "not_implemented",
         "reason": "detector not implemented in this slice",
-        "unknown_measure_path": "Not implemented — ECOS-09 requires a detector (see rubric)",
-        "effort": "🔷 ~1–2 days",
+        "unknown_measure_path": "Not implemented \u2014 ECOS-09 requires a detector (see rubric)",
+        "effort": "\ud83d\udd37 ~1\u20132 days",
         "not_applicable": false
       },
       {
@@ -3821,8 +3833,8 @@
         "category_id": "ECOS",
         "status": "not_implemented",
         "reason": "detector not implemented in this slice",
-        "unknown_measure_path": "Not implemented — ECOS-10 requires a detector (see rubric)",
-        "effort": "🔷 ~1–2 days",
+        "unknown_measure_path": "Not implemented \u2014 ECOS-10 requires a detector (see rubric)",
+        "effort": "\ud83d\udd37 ~1\u20132 days",
         "not_applicable": false
       },
       {
@@ -3831,8 +3843,8 @@
         "category_id": "ARCH",
         "status": "not_implemented",
         "reason": "detector not implemented in this slice",
-        "unknown_measure_path": "Not implemented — ARCH-02 requires a detector (see rubric)",
-        "effort": "🔶 ~2–4 h",
+        "unknown_measure_path": "Not implemented \u2014 ARCH-02 requires a detector (see rubric)",
+        "effort": "\ud83d\udd36 ~2\u20134 h",
         "not_applicable": false
       },
       {
@@ -3841,8 +3853,8 @@
         "category_id": "ARCH",
         "status": "not_implemented",
         "reason": "detector not implemented in this slice",
-        "unknown_measure_path": "Not implemented — ARCH-03 requires a detector (see rubric)",
-        "effort": "🔶 ~2–4 h",
+        "unknown_measure_path": "Not implemented \u2014 ARCH-03 requires a detector (see rubric)",
+        "effort": "\ud83d\udd36 ~2\u20134 h",
         "not_applicable": false
       },
       {
@@ -3851,8 +3863,8 @@
         "category_id": "ARCH",
         "status": "not_implemented",
         "reason": "detector not implemented in this slice",
-        "unknown_measure_path": "Not implemented — ARCH-04 requires a detector (see rubric)",
-        "effort": "⚡ ≤30 min",
+        "unknown_measure_path": "Not implemented \u2014 ARCH-04 requires a detector (see rubric)",
+        "effort": "\u26a1 \u226430 min",
         "not_applicable": false
       },
       {
@@ -3861,8 +3873,8 @@
         "category_id": "ARCH",
         "status": "not_implemented",
         "reason": "detector not implemented in this slice",
-        "unknown_measure_path": "Not implemented — ARCH-06 requires a detector (see rubric)",
-        "effort": "🔶 ~2–4 h",
+        "unknown_measure_path": "Not implemented \u2014 ARCH-06 requires a detector (see rubric)",
+        "effort": "\ud83d\udd36 ~2\u20134 h",
         "not_applicable": false
       },
       {
@@ -3871,8 +3883,8 @@
         "category_id": "ARCH",
         "status": "not_implemented",
         "reason": "detector not implemented in this slice",
-        "unknown_measure_path": "Not implemented — ARCH-07 requires a detector (see rubric)",
-        "effort": "🔶 ~2–4 h",
+        "unknown_measure_path": "Not implemented \u2014 ARCH-07 requires a detector (see rubric)",
+        "effort": "\ud83d\udd36 ~2\u20134 h",
         "not_applicable": false
       },
       {
@@ -3881,8 +3893,8 @@
         "category_id": "ARCH",
         "status": "not_implemented",
         "reason": "detector not implemented in this slice",
-        "unknown_measure_path": "Not implemented — ARCH-09 requires a detector (see rubric)",
-        "effort": "🔶 ~2–4 h",
+        "unknown_measure_path": "Not implemented \u2014 ARCH-09 requires a detector (see rubric)",
+        "effort": "\ud83d\udd36 ~2\u20134 h",
         "not_applicable": false
       },
       {
@@ -3891,8 +3903,8 @@
         "category_id": "ARCH",
         "status": "not_implemented",
         "reason": "detector not implemented in this slice",
-        "unknown_measure_path": "Not implemented — ARCH-10 requires a detector (see rubric)",
-        "effort": "⚡ ≤30 min",
+        "unknown_measure_path": "Not implemented \u2014 ARCH-10 requires a detector (see rubric)",
+        "effort": "\u26a1 \u226430 min",
         "not_applicable": false
       },
       {
@@ -3901,8 +3913,8 @@
         "category_id": "ARCH",
         "status": "not_implemented",
         "reason": "detector not implemented in this slice",
-        "unknown_measure_path": "Not implemented — ARCH-11 requires a detector (see rubric)",
-        "effort": "🔷 ~1–2 days",
+        "unknown_measure_path": "Not implemented \u2014 ARCH-11 requires a detector (see rubric)",
+        "effort": "\ud83d\udd37 ~1\u20132 days",
         "not_applicable": false
       },
       {
@@ -3911,8 +3923,8 @@
         "category_id": "ARCH",
         "status": "not_implemented",
         "reason": "detector not implemented in this slice",
-        "unknown_measure_path": "Not implemented — ARCH-12 requires a detector (see rubric)",
-        "effort": "🔷 ~1–2 days",
+        "unknown_measure_path": "Not implemented \u2014 ARCH-12 requires a detector (see rubric)",
+        "effort": "\ud83d\udd37 ~1\u20132 days",
         "not_applicable": false
       },
       {
@@ -3921,8 +3933,8 @@
         "category_id": "TEST",
         "status": "not_implemented",
         "reason": "detector not implemented in this slice",
-        "unknown_measure_path": "Not implemented — TEST-01 requires a detector (see rubric)",
-        "effort": "⚡ ≤30 min",
+        "unknown_measure_path": "Not implemented \u2014 TEST-01 requires a detector (see rubric)",
+        "effort": "\u26a1 \u226430 min",
         "not_applicable": false
       },
       {
@@ -3931,8 +3943,8 @@
         "category_id": "TEST",
         "status": "not_implemented",
         "reason": "detector not implemented in this slice",
-        "unknown_measure_path": "Not implemented — TEST-02 requires a detector (see rubric)",
-        "effort": "🔶 ~2–4 h",
+        "unknown_measure_path": "Not implemented \u2014 TEST-02 requires a detector (see rubric)",
+        "effort": "\ud83d\udd36 ~2\u20134 h",
         "not_applicable": false
       },
       {
@@ -3941,8 +3953,8 @@
         "category_id": "TEST",
         "status": "not_implemented",
         "reason": "detector not implemented in this slice",
-        "unknown_measure_path": "Not implemented — TEST-04 requires a detector (see rubric)",
-        "effort": "⚡ ≤30 min",
+        "unknown_measure_path": "Not implemented \u2014 TEST-04 requires a detector (see rubric)",
+        "effort": "\u26a1 \u226430 min",
         "not_applicable": false
       },
       {
@@ -3951,8 +3963,8 @@
         "category_id": "TEST",
         "status": "not_implemented",
         "reason": "detector not implemented in this slice",
-        "unknown_measure_path": "Not implemented — TEST-06 requires a detector (see rubric)",
-        "effort": "🔶 ~2–4 h",
+        "unknown_measure_path": "Not implemented \u2014 TEST-06 requires a detector (see rubric)",
+        "effort": "\ud83d\udd36 ~2\u20134 h",
         "not_applicable": false
       },
       {
@@ -3961,8 +3973,8 @@
         "category_id": "TEST",
         "status": "not_implemented",
         "reason": "detector not implemented in this slice",
-        "unknown_measure_path": "Not implemented — TEST-07 requires a detector (see rubric)",
-        "effort": "🔶 ~2–4 h",
+        "unknown_measure_path": "Not implemented \u2014 TEST-07 requires a detector (see rubric)",
+        "effort": "\ud83d\udd36 ~2\u20134 h",
         "not_applicable": false
       },
       {
@@ -3971,8 +3983,8 @@
         "category_id": "TEST",
         "status": "not_implemented",
         "reason": "detector not implemented in this slice",
-        "unknown_measure_path": "Not implemented — TEST-09 requires a detector (see rubric)",
-        "effort": "🔷 ~1–2 days",
+        "unknown_measure_path": "Not implemented \u2014 TEST-09 requires a detector (see rubric)",
+        "effort": "\ud83d\udd37 ~1\u20132 days",
         "not_applicable": false
       },
       {
@@ -3981,8 +3993,8 @@
         "category_id": "TEST",
         "status": "not_implemented",
         "reason": "detector not implemented in this slice",
-        "unknown_measure_path": "Not implemented — TEST-10 requires a detector (see rubric)",
-        "effort": "🔷 ~1–2 days",
+        "unknown_measure_path": "Not implemented \u2014 TEST-10 requires a detector (see rubric)",
+        "effort": "\ud83d\udd37 ~1\u20132 days",
         "not_applicable": false
       },
       {
@@ -3991,8 +4003,8 @@
         "category_id": "SEC",
         "status": "not_implemented",
         "reason": "detector not implemented in this slice",
-        "unknown_measure_path": "Not implemented — SEC-03 requires a detector (see rubric)",
-        "effort": "🔶 ~2–4 h",
+        "unknown_measure_path": "Not implemented \u2014 SEC-03 requires a detector (see rubric)",
+        "effort": "\ud83d\udd36 ~2\u20134 h",
         "not_applicable": false
       },
       {
@@ -4001,8 +4013,8 @@
         "category_id": "SEC",
         "status": "not_implemented",
         "reason": "detector not implemented in this slice",
-        "unknown_measure_path": "Not implemented — SEC-04 requires a detector (see rubric)",
-        "effort": "🔶 ~2–4 h",
+        "unknown_measure_path": "Not implemented \u2014 SEC-04 requires a detector (see rubric)",
+        "effort": "\ud83d\udd36 ~2\u20134 h",
         "not_applicable": false
       },
       {
@@ -4011,8 +4023,8 @@
         "category_id": "SEC",
         "status": "not_implemented",
         "reason": "detector not implemented in this slice",
-        "unknown_measure_path": "Not implemented — SEC-05 requires a detector (see rubric)",
-        "effort": "🔶 ~2–4 h",
+        "unknown_measure_path": "Not implemented \u2014 SEC-05 requires a detector (see rubric)",
+        "effort": "\ud83d\udd36 ~2\u20134 h",
         "not_applicable": false
       },
       {
@@ -4021,8 +4033,8 @@
         "category_id": "SEC",
         "status": "not_implemented",
         "reason": "detector not implemented in this slice",
-        "unknown_measure_path": "Not implemented — SEC-08 requires a detector (see rubric)",
-        "effort": "🔶 ~2–4 h",
+        "unknown_measure_path": "Not implemented \u2014 SEC-08 requires a detector (see rubric)",
+        "effort": "\ud83d\udd36 ~2\u20134 h",
         "not_applicable": false
       },
       {
@@ -4031,8 +4043,8 @@
         "category_id": "DATA",
         "status": "not_implemented",
         "reason": "detector not implemented in this slice",
-        "unknown_measure_path": "Not implemented — DATA-02 requires a detector (see rubric)",
-        "effort": "🔶 ~2–4 h",
+        "unknown_measure_path": "Not implemented \u2014 DATA-02 requires a detector (see rubric)",
+        "effort": "\ud83d\udd36 ~2\u20134 h",
         "not_applicable": false
       },
       {
@@ -4041,8 +4053,8 @@
         "category_id": "DATA",
         "status": "not_implemented",
         "reason": "detector not implemented in this slice",
-        "unknown_measure_path": "Not implemented — DATA-03 requires a detector (see rubric)",
-        "effort": "🔶 ~2–4 h",
+        "unknown_measure_path": "Not implemented \u2014 DATA-03 requires a detector (see rubric)",
+        "effort": "\ud83d\udd36 ~2\u20134 h",
         "not_applicable": false
       },
       {
@@ -4051,8 +4063,8 @@
         "category_id": "DATA",
         "status": "not_implemented",
         "reason": "detector not implemented in this slice",
-        "unknown_measure_path": "Not implemented — DATA-04 requires a detector (see rubric)",
-        "effort": "🔷 ~1–2 days",
+        "unknown_measure_path": "Not implemented \u2014 DATA-04 requires a detector (see rubric)",
+        "effort": "\ud83d\udd37 ~1\u20132 days",
         "not_applicable": false
       },
       {
@@ -4061,8 +4073,8 @@
         "category_id": "DATA",
         "status": "not_implemented",
         "reason": "detector not implemented in this slice",
-        "unknown_measure_path": "Not implemented — DATA-05 requires a detector (see rubric)",
-        "effort": "🔷 ~1–2 days",
+        "unknown_measure_path": "Not implemented \u2014 DATA-05 requires a detector (see rubric)",
+        "effort": "\ud83d\udd37 ~1\u20132 days",
         "not_applicable": false
       },
       {
@@ -4071,8 +4083,8 @@
         "category_id": "DATA",
         "status": "not_implemented",
         "reason": "detector not implemented in this slice",
-        "unknown_measure_path": "Not implemented — DATA-06 requires a detector (see rubric)",
-        "effort": "⚡ ≤30 min",
+        "unknown_measure_path": "Not implemented \u2014 DATA-06 requires a detector (see rubric)",
+        "effort": "\u26a1 \u226430 min",
         "not_applicable": false
       },
       {
@@ -4081,8 +4093,8 @@
         "category_id": "DATA",
         "status": "not_implemented",
         "reason": "detector not implemented in this slice",
-        "unknown_measure_path": "Not implemented — DATA-07 requires a detector (see rubric)",
-        "effort": "🔶 ~2–4 h",
+        "unknown_measure_path": "Not implemented \u2014 DATA-07 requires a detector (see rubric)",
+        "effort": "\ud83d\udd36 ~2\u20134 h",
         "not_applicable": false
       },
       {
@@ -4091,8 +4103,8 @@
         "category_id": "DATA",
         "status": "not_implemented",
         "reason": "detector not implemented in this slice",
-        "unknown_measure_path": "Not implemented — DATA-08 requires a detector (see rubric)",
-        "effort": "🔶 ~2–4 h",
+        "unknown_measure_path": "Not implemented \u2014 DATA-08 requires a detector (see rubric)",
+        "effort": "\ud83d\udd36 ~2\u20134 h",
         "not_applicable": false
       },
       {
@@ -4101,8 +4113,8 @@
         "category_id": "DATA",
         "status": "not_implemented",
         "reason": "detector not implemented in this slice",
-        "unknown_measure_path": "Not implemented — DATA-09 requires a detector (see rubric)",
-        "effort": "🔷 ~1–2 days",
+        "unknown_measure_path": "Not implemented \u2014 DATA-09 requires a detector (see rubric)",
+        "effort": "\ud83d\udd37 ~1\u20132 days",
         "not_applicable": false
       },
       {
@@ -4111,8 +4123,8 @@
         "category_id": "DATA",
         "status": "not_implemented",
         "reason": "detector not implemented in this slice",
-        "unknown_measure_path": "Not implemented — DATA-10 requires a detector (see rubric)",
-        "effort": "🔷 ~1–2 days",
+        "unknown_measure_path": "Not implemented \u2014 DATA-10 requires a detector (see rubric)",
+        "effort": "\ud83d\udd37 ~1\u20132 days",
         "not_applicable": false
       },
       {
@@ -4121,8 +4133,8 @@
         "category_id": "API",
         "status": "not_implemented",
         "reason": "detector not implemented in this slice",
-        "unknown_measure_path": "Not implemented — API-01 requires a detector (see rubric)",
-        "effort": "🔶 ~2–4 h",
+        "unknown_measure_path": "Not implemented \u2014 API-01 requires a detector (see rubric)",
+        "effort": "\ud83d\udd36 ~2\u20134 h",
         "not_applicable": false
       },
       {
@@ -4131,8 +4143,8 @@
         "category_id": "API",
         "status": "not_implemented",
         "reason": "detector not implemented in this slice",
-        "unknown_measure_path": "Not implemented — API-02 requires a detector (see rubric)",
-        "effort": "⚡ ≤30 min",
+        "unknown_measure_path": "Not implemented \u2014 API-02 requires a detector (see rubric)",
+        "effort": "\u26a1 \u226430 min",
         "not_applicable": false
       },
       {
@@ -4141,8 +4153,8 @@
         "category_id": "API",
         "status": "not_implemented",
         "reason": "detector not implemented in this slice",
-        "unknown_measure_path": "Not implemented — API-03 requires a detector (see rubric)",
-        "effort": "🔶 ~2–4 h",
+        "unknown_measure_path": "Not implemented \u2014 API-03 requires a detector (see rubric)",
+        "effort": "\ud83d\udd36 ~2\u20134 h",
         "not_applicable": false
       },
       {
@@ -4151,8 +4163,8 @@
         "category_id": "API",
         "status": "not_implemented",
         "reason": "detector not implemented in this slice",
-        "unknown_measure_path": "Not implemented — API-04 requires a detector (see rubric)",
-        "effort": "🔶 ~2–4 h",
+        "unknown_measure_path": "Not implemented \u2014 API-04 requires a detector (see rubric)",
+        "effort": "\ud83d\udd36 ~2\u20134 h",
         "not_applicable": false
       },
       {
@@ -4161,8 +4173,8 @@
         "category_id": "API",
         "status": "not_implemented",
         "reason": "detector not implemented in this slice",
-        "unknown_measure_path": "Not implemented — API-05 requires a detector (see rubric)",
-        "effort": "🔶 ~2–4 h",
+        "unknown_measure_path": "Not implemented \u2014 API-05 requires a detector (see rubric)",
+        "effort": "\ud83d\udd36 ~2\u20134 h",
         "not_applicable": false
       },
       {
@@ -4171,8 +4183,8 @@
         "category_id": "API",
         "status": "not_implemented",
         "reason": "detector not implemented in this slice",
-        "unknown_measure_path": "Not implemented — API-06 requires a detector (see rubric)",
-        "effort": "🔶 ~2–4 h",
+        "unknown_measure_path": "Not implemented \u2014 API-06 requires a detector (see rubric)",
+        "effort": "\ud83d\udd36 ~2\u20134 h",
         "not_applicable": false
       },
       {
@@ -4181,8 +4193,8 @@
         "category_id": "API",
         "status": "not_implemented",
         "reason": "detector not implemented in this slice",
-        "unknown_measure_path": "Not implemented — API-07 requires a detector (see rubric)",
-        "effort": "🔶 ~2–4 h",
+        "unknown_measure_path": "Not implemented \u2014 API-07 requires a detector (see rubric)",
+        "effort": "\ud83d\udd36 ~2\u20134 h",
         "not_applicable": false
       },
       {
@@ -4191,8 +4203,8 @@
         "category_id": "API",
         "status": "not_implemented",
         "reason": "detector not implemented in this slice",
-        "unknown_measure_path": "Not implemented — API-08 requires a detector (see rubric)",
-        "effort": "🔶 ~2–4 h",
+        "unknown_measure_path": "Not implemented \u2014 API-08 requires a detector (see rubric)",
+        "effort": "\ud83d\udd36 ~2\u20134 h",
         "not_applicable": false
       },
       {
@@ -4201,8 +4213,8 @@
         "category_id": "API",
         "status": "not_implemented",
         "reason": "detector not implemented in this slice",
-        "unknown_measure_path": "Not implemented — API-09 requires a detector (see rubric)",
-        "effort": "🔷 ~1–2 days",
+        "unknown_measure_path": "Not implemented \u2014 API-09 requires a detector (see rubric)",
+        "effort": "\ud83d\udd37 ~1\u20132 days",
         "not_applicable": false
       },
       {
@@ -4211,8 +4223,8 @@
         "category_id": "API",
         "status": "not_implemented",
         "reason": "detector not implemented in this slice",
-        "unknown_measure_path": "Not implemented — API-10 requires a detector (see rubric)",
-        "effort": "🔷 ~1–2 days",
+        "unknown_measure_path": "Not implemented \u2014 API-10 requires a detector (see rubric)",
+        "effort": "\ud83d\udd37 ~1\u20132 days",
         "not_applicable": false
       },
       {
@@ -4221,8 +4233,8 @@
         "category_id": "VEL",
         "status": "not_implemented",
         "reason": "detector not implemented in this slice",
-        "unknown_measure_path": "Not implemented — VEL-01 requires a detector (see rubric)",
-        "effort": "⚡ ≤30 min",
+        "unknown_measure_path": "Not implemented \u2014 VEL-01 requires a detector (see rubric)",
+        "effort": "\u26a1 \u226430 min",
         "not_applicable": false
       },
       {
@@ -4231,8 +4243,8 @@
         "category_id": "VEL",
         "status": "not_implemented",
         "reason": "detector not implemented in this slice",
-        "unknown_measure_path": "Not implemented — VEL-02 requires a detector (see rubric)",
-        "effort": "🔶 ~2–4 h",
+        "unknown_measure_path": "Not implemented \u2014 VEL-02 requires a detector (see rubric)",
+        "effort": "\ud83d\udd36 ~2\u20134 h",
         "not_applicable": false
       },
       {
@@ -4241,8 +4253,8 @@
         "category_id": "VEL",
         "status": "not_implemented",
         "reason": "detector not implemented in this slice",
-        "unknown_measure_path": "Not implemented — VEL-03 requires a detector (see rubric)",
-        "effort": "🔶 ~2–4 h",
+        "unknown_measure_path": "Not implemented \u2014 VEL-03 requires a detector (see rubric)",
+        "effort": "\ud83d\udd36 ~2\u20134 h",
         "not_applicable": false
       },
       {
@@ -4251,8 +4263,8 @@
         "category_id": "VEL",
         "status": "not_implemented",
         "reason": "detector not implemented in this slice",
-        "unknown_measure_path": "Not implemented — VEL-04 requires a detector (see rubric)",
-        "effort": "🔶 ~2–4 h",
+        "unknown_measure_path": "Not implemented \u2014 VEL-04 requires a detector (see rubric)",
+        "effort": "\ud83d\udd36 ~2\u20134 h",
         "not_applicable": false
       },
       {
@@ -4261,8 +4273,8 @@
         "category_id": "VEL",
         "status": "not_implemented",
         "reason": "detector not implemented in this slice",
-        "unknown_measure_path": "Not implemented — VEL-05 requires a detector (see rubric)",
-        "effort": "🔶 ~2–4 h",
+        "unknown_measure_path": "Not implemented \u2014 VEL-05 requires a detector (see rubric)",
+        "effort": "\ud83d\udd36 ~2\u20134 h",
         "not_applicable": false
       },
       {
@@ -4271,8 +4283,8 @@
         "category_id": "VEL",
         "status": "not_implemented",
         "reason": "detector not implemented in this slice",
-        "unknown_measure_path": "Not implemented — VEL-07 requires a detector (see rubric)",
-        "effort": "🔶 ~2–4 h",
+        "unknown_measure_path": "Not implemented \u2014 VEL-07 requires a detector (see rubric)",
+        "effort": "\ud83d\udd36 ~2\u20134 h",
         "not_applicable": false
       },
       {
@@ -4281,8 +4293,8 @@
         "category_id": "VEL",
         "status": "not_implemented",
         "reason": "detector not implemented in this slice",
-        "unknown_measure_path": "Not implemented — VEL-11 requires a detector (see rubric)",
-        "effort": "🔷 ~1–2 days",
+        "unknown_measure_path": "Not implemented \u2014 VEL-11 requires a detector (see rubric)",
+        "effort": "\ud83d\udd37 ~1\u20132 days",
         "not_applicable": false
       },
       {
@@ -4291,8 +4303,8 @@
         "category_id": "VEL",
         "status": "not_implemented",
         "reason": "detector not implemented in this slice",
-        "unknown_measure_path": "Not implemented — VEL-12 requires a detector (see rubric)",
-        "effort": "🔷 ~1–2 days",
+        "unknown_measure_path": "Not implemented \u2014 VEL-12 requires a detector (see rubric)",
+        "effort": "\ud83d\udd37 ~1\u20132 days",
         "not_applicable": false
       },
       {
@@ -4301,8 +4313,8 @@
         "category_id": "PERF",
         "status": "not_implemented",
         "reason": "detector not implemented in this slice",
-        "unknown_measure_path": "Not implemented — PERF-01 requires a detector (see rubric)",
-        "effort": "🔶 ~2–4 h",
+        "unknown_measure_path": "Not implemented \u2014 PERF-01 requires a detector (see rubric)",
+        "effort": "\ud83d\udd36 ~2\u20134 h",
         "not_applicable": false
       },
       {
@@ -4311,8 +4323,8 @@
         "category_id": "PERF",
         "status": "not_implemented",
         "reason": "detector not implemented in this slice",
-        "unknown_measure_path": "Not implemented — PERF-03 requires a detector (see rubric)",
-        "effort": "🔷 ~1–2 days",
+        "unknown_measure_path": "Not implemented \u2014 PERF-03 requires a detector (see rubric)",
+        "effort": "\ud83d\udd37 ~1\u20132 days",
         "not_applicable": false
       },
       {
@@ -4321,8 +4333,8 @@
         "category_id": "PERF",
         "status": "not_implemented",
         "reason": "detector not implemented in this slice",
-        "unknown_measure_path": "Not implemented — PERF-04 requires a detector (see rubric)",
-        "effort": "🔷 ~1–2 days",
+        "unknown_measure_path": "Not implemented \u2014 PERF-04 requires a detector (see rubric)",
+        "effort": "\ud83d\udd37 ~1\u20132 days",
         "not_applicable": false
       },
       {
@@ -4331,8 +4343,8 @@
         "category_id": "PERF",
         "status": "not_implemented",
         "reason": "detector not implemented in this slice",
-        "unknown_measure_path": "Not implemented — PERF-05 requires a detector (see rubric)",
-        "effort": "🔶 ~2–4 h",
+        "unknown_measure_path": "Not implemented \u2014 PERF-05 requires a detector (see rubric)",
+        "effort": "\ud83d\udd36 ~2\u20134 h",
         "not_applicable": false
       },
       {
@@ -4341,8 +4353,8 @@
         "category_id": "PERF",
         "status": "not_implemented",
         "reason": "detector not implemented in this slice",
-        "unknown_measure_path": "Not implemented — PERF-07 requires a detector (see rubric)",
-        "effort": "🔶 ~2–4 h",
+        "unknown_measure_path": "Not implemented \u2014 PERF-07 requires a detector (see rubric)",
+        "effort": "\ud83d\udd36 ~2\u20134 h",
         "not_applicable": false
       },
       {
@@ -4351,8 +4363,8 @@
         "category_id": "PERF",
         "status": "not_implemented",
         "reason": "detector not implemented in this slice",
-        "unknown_measure_path": "Not implemented — PERF-08 requires a detector (see rubric)",
-        "effort": "🔶 ~2–4 h",
+        "unknown_measure_path": "Not implemented \u2014 PERF-08 requires a detector (see rubric)",
+        "effort": "\ud83d\udd36 ~2\u20134 h",
         "not_applicable": false
       },
       {
@@ -4361,8 +4373,8 @@
         "category_id": "PERF",
         "status": "not_implemented",
         "reason": "detector not implemented in this slice",
-        "unknown_measure_path": "Not implemented — PERF-09 requires a detector (see rubric)",
-        "effort": "🔷 ~1–2 days",
+        "unknown_measure_path": "Not implemented \u2014 PERF-09 requires a detector (see rubric)",
+        "effort": "\ud83d\udd37 ~1\u20132 days",
         "not_applicable": false
       },
       {
@@ -4371,8 +4383,8 @@
         "category_id": "PERF",
         "status": "not_implemented",
         "reason": "detector not implemented in this slice",
-        "unknown_measure_path": "Not implemented — PERF-10 requires a detector (see rubric)",
-        "effort": "🔷 ~1–2 days",
+        "unknown_measure_path": "Not implemented \u2014 PERF-10 requires a detector (see rubric)",
+        "effort": "\ud83d\udd37 ~1\u20132 days",
         "not_applicable": false
       },
       {
@@ -4381,8 +4393,8 @@
         "category_id": "DOCS",
         "status": "not_implemented",
         "reason": "detector not implemented in this slice",
-        "unknown_measure_path": "Not implemented — DOCS-02 requires a detector (see rubric)",
-        "effort": "⚡ ≤30 min",
+        "unknown_measure_path": "Not implemented \u2014 DOCS-02 requires a detector (see rubric)",
+        "effort": "\u26a1 \u226430 min",
         "not_applicable": false
       },
       {
@@ -4391,8 +4403,8 @@
         "category_id": "DOCS",
         "status": "not_implemented",
         "reason": "detector not implemented in this slice",
-        "unknown_measure_path": "Not implemented — DOCS-05 requires a detector (see rubric)",
-        "effort": "🔶 ~2–4 h",
+        "unknown_measure_path": "Not implemented \u2014 DOCS-05 requires a detector (see rubric)",
+        "effort": "\ud83d\udd36 ~2\u20134 h",
         "not_applicable": false
       },
       {
@@ -4401,8 +4413,8 @@
         "category_id": "DOCS",
         "status": "not_implemented",
         "reason": "detector not implemented in this slice",
-        "unknown_measure_path": "Not implemented — DOCS-06 requires a detector (see rubric)",
-        "effort": "🔶 ~2–4 h",
+        "unknown_measure_path": "Not implemented \u2014 DOCS-06 requires a detector (see rubric)",
+        "effort": "\ud83d\udd36 ~2\u20134 h",
         "not_applicable": false
       },
       {
@@ -4411,8 +4423,8 @@
         "category_id": "DOCS",
         "status": "not_implemented",
         "reason": "detector not implemented in this slice",
-        "unknown_measure_path": "Not implemented — DOCS-07 requires a detector (see rubric)",
-        "effort": "🔶 ~2–4 h",
+        "unknown_measure_path": "Not implemented \u2014 DOCS-07 requires a detector (see rubric)",
+        "effort": "\ud83d\udd36 ~2\u20134 h",
         "not_applicable": false
       },
       {
@@ -4421,8 +4433,8 @@
         "category_id": "DOCS",
         "status": "not_implemented",
         "reason": "detector not implemented in this slice",
-        "unknown_measure_path": "Not implemented — DOCS-10 requires a detector (see rubric)",
-        "effort": "🔷 ~1–2 days",
+        "unknown_measure_path": "Not implemented \u2014 DOCS-10 requires a detector (see rubric)",
+        "effort": "\ud83d\udd37 ~1\u20132 days",
         "not_applicable": false
       },
       {
@@ -4431,8 +4443,8 @@
         "category_id": "FE",
         "status": "not_implemented",
         "reason": "detector not implemented in this slice",
-        "unknown_measure_path": "Not implemented — FE-01 requires a detector (see rubric)",
-        "effort": "⚡ ≤30 min",
+        "unknown_measure_path": "Not implemented \u2014 FE-01 requires a detector (see rubric)",
+        "effort": "\u26a1 \u226430 min",
         "not_applicable": false
       },
       {
@@ -4441,8 +4453,8 @@
         "category_id": "FE",
         "status": "not_implemented",
         "reason": "detector not implemented in this slice",
-        "unknown_measure_path": "Not implemented — FE-02 requires a detector (see rubric)",
-        "effort": "🔶 ~2–4 h",
+        "unknown_measure_path": "Not implemented \u2014 FE-02 requires a detector (see rubric)",
+        "effort": "\ud83d\udd36 ~2\u20134 h",
         "not_applicable": false
       },
       {
@@ -4451,8 +4463,8 @@
         "category_id": "FE",
         "status": "not_implemented",
         "reason": "detector not implemented in this slice",
-        "unknown_measure_path": "Not implemented — FE-03 requires a detector (see rubric)",
-        "effort": "🔶 ~2–4 h",
+        "unknown_measure_path": "Not implemented \u2014 FE-03 requires a detector (see rubric)",
+        "effort": "\ud83d\udd36 ~2\u20134 h",
         "not_applicable": false
       },
       {
@@ -4461,8 +4473,8 @@
         "category_id": "FE",
         "status": "not_implemented",
         "reason": "detector not implemented in this slice",
-        "unknown_measure_path": "Not implemented — FE-04 requires a detector (see rubric)",
-        "effort": "🔶 ~2–4 h",
+        "unknown_measure_path": "Not implemented \u2014 FE-04 requires a detector (see rubric)",
+        "effort": "\ud83d\udd36 ~2\u20134 h",
         "not_applicable": false
       },
       {
@@ -4471,8 +4483,8 @@
         "category_id": "FE",
         "status": "not_implemented",
         "reason": "detector not implemented in this slice",
-        "unknown_measure_path": "Not implemented — FE-05 requires a detector (see rubric)",
-        "effort": "🔶 ~2–4 h",
+        "unknown_measure_path": "Not implemented \u2014 FE-05 requires a detector (see rubric)",
+        "effort": "\ud83d\udd36 ~2\u20134 h",
         "not_applicable": false
       },
       {
@@ -4481,8 +4493,8 @@
         "category_id": "FE",
         "status": "not_implemented",
         "reason": "detector not implemented in this slice",
-        "unknown_measure_path": "Not implemented — FE-06 requires a detector (see rubric)",
-        "effort": "🔶 ~2–4 h",
+        "unknown_measure_path": "Not implemented \u2014 FE-06 requires a detector (see rubric)",
+        "effort": "\ud83d\udd36 ~2\u20134 h",
         "not_applicable": false
       },
       {
@@ -4491,8 +4503,8 @@
         "category_id": "FE",
         "status": "not_implemented",
         "reason": "detector not implemented in this slice",
-        "unknown_measure_path": "Not implemented — FE-07 requires a detector (see rubric)",
-        "effort": "🔷 ~1–2 days",
+        "unknown_measure_path": "Not implemented \u2014 FE-07 requires a detector (see rubric)",
+        "effort": "\ud83d\udd37 ~1\u20132 days",
         "not_applicable": false
       },
       {
@@ -4501,8 +4513,8 @@
         "category_id": "FE",
         "status": "not_implemented",
         "reason": "detector not implemented in this slice",
-        "unknown_measure_path": "Not implemented — FE-08 requires a detector (see rubric)",
-        "effort": "🔷 ~1–2 days",
+        "unknown_measure_path": "Not implemented \u2014 FE-08 requires a detector (see rubric)",
+        "effort": "\ud83d\udd37 ~1\u20132 days",
         "not_applicable": false
       }
     ],
@@ -4521,50 +4533,50 @@
               "row": "TEST-08",
               "name": "Quality gates in CI",
               "recoverable_pp": 3.3333333333333335,
-              "effort": "⚡ ≤30 min",
+              "effort": "\u26a1 \u226430 min",
               "quick_win": "add lint + SAST (Semgrep/CodeQL/SonarQube) as failing stages, add a coverage gate on core, block admin bypass (require justification audit)."
             },
             {
               "row": "VEL-06",
               "name": "Bus factor",
               "recoverable_pp": 2.5,
-              "effort": "⚡ ≤30 min",
+              "effort": "\u26a1 \u226430 min",
               "quick_win": "pair-and-document the top exclusive modules (forced bus-factor increase), get a second reviewer on every critical file from here on."
             },
             {
               "row": "VEL-09",
               "name": "PR & code-review hygiene",
               "recoverable_pp": 2.5,
-              "effort": "⚡ ≤30 min",
+              "effort": "\u26a1 \u226430 min",
               "quick_win": "enforce branch protection with required reviews on core paths, ban direct pushes, add a PR-size lint (split > 400-LOC PRs), publish review-coverage metrics."
             },
             {
               "row": "SEC-12",
               "name": "Weak & Legacy Cryptographic Primitives",
               "recoverable_pp": 2.2222222222222223,
-              "effort": "⚡ ≤30 min",
+              "effort": "\u26a1 \u226430 min",
               "quick_win": "replace MD5/SHA-1 password hashing with Argon2id/scrypt/bcrypt, replace DES/3DES/RC4/ECB with AES-256-GCM, and generate IVs with a CSPRNG per message."
             },
             {
               "row": "SEC-02",
               "name": "Hardcoded Secrets & Credentials",
               "recoverable_pp": 1.4814814814814814,
-              "effort": "⚡ ≤30 min",
+              "effort": "\u26a1 \u226430 min",
               "quick_win": "rotate EVERY leaked credential immediately (the exposure window starts at commit time, not discovery time), remove from current tree, switch to env vars."
             },
             {
               "row": "VEL-10",
               "name": "Branching topology",
               "recoverable_pp": 0.8333333333333334,
-              "effort": "⚡ ≤30 min",
-              "quick_win": "trunk-based basics — short-lived branches < 3 days, protect main + require green CI, delete the oldest release branch with a manual backport policy."
+              "effort": "\u26a1 \u226430 min",
+              "quick_win": "trunk-based basics \u2014 short-lived branches < 3 days, protect main + require green CI, delete the oldest release branch with a manual backport policy."
             },
             {
               "row": "DOCS-04",
               "name": "No Onboarding Guide / Developer Setup Docs",
               "recoverable_pp": 0.3333333333333333,
-              "effort": "⚡ ≤30 min",
-              "quick_win": "write the golden path (clone → setup → run → test → first PR) and verify every command executes, add CONTRIBUTING.md."
+              "effort": "\u26a1 \u226430 min",
+              "quick_win": "write the golden path (clone \u2192 setup \u2192 run \u2192 test \u2192 first PR) and verify every command executes, add CONTRIBUTING.md."
             }
           ]
         },
@@ -4578,49 +4590,49 @@
               "row": "DATA-01",
               "name": "Schema Migration Backlog / \"Migration Hell\"",
               "recoverable_pp": 6.666666666666667,
-              "effort": "🔶 ~2–4 h",
+              "effort": "\ud83d\udd36 ~2\u20134 h",
               "quick_win": "bring migrations under tooling (alembic/flyway/prisma), reconcile the drift between envs with a verified baseline, add a CI \"fresh build from migrations\" check."
             },
             {
               "row": "PERF-06",
               "name": "Missing IaC / Config Drift",
               "recoverable_pp": 3.3333333333333335,
-              "effort": "🔶 ~2–4 h",
+              "effort": "\ud83d\udd36 ~2\u20134 h",
               "quick_win": "adopt Terraform/Pulumi for the top resource types (VPC/DB/compute), add drift detection (initial run finds the gap), codify the \"documented console changes\" retroactively."
             },
             {
               "row": "VEL-08",
               "name": "Manual release steps",
               "recoverable_pp": 2.5,
-              "effort": "🔶 ~2–4 h",
-              "quick_win": "capture the manual steps as a CI/CD job (artifact → deploy), remove direct prod SSH, add an audit log of every deployment."
+              "effort": "\ud83d\udd36 ~2\u20134 h",
+              "quick_win": "capture the manual steps as a CI/CD job (artifact \u2192 deploy), remove direct prod SSH, add an audit log of every deployment."
             },
             {
               "row": "PERF-02",
               "name": "Legacy Deployment Model",
               "recoverable_pp": 1.6666666666666667,
-              "effort": "🔶 ~2–4 h",
+              "effort": "\ud83d\udd36 ~2\u20134 h",
               "quick_win": "containerize the app (it's usually the smallest step), move VM provisioning to IaC (Terraform/cloud-init), codify the laptop script."
             },
             {
               "row": "DOCS-01",
               "name": "Missing Architectural Decision Records (ADRs)",
               "recoverable_pp": 1,
-              "effort": "🔶 ~2–4 h",
+              "effort": "\ud83d\udd36 ~2\u20134 h",
               "quick_win": "write ADRs for the top 10 load-bearing decisions (interview the oldest engineers, mine git/past docs), establish a template + PR requirement for consequential choices."
             },
             {
               "row": "DOCS-03",
               "name": "Missing Runbooks & Operational Docs",
               "recoverable_pp": 1,
-              "effort": "🔶 ~2–4 h",
+              "effort": "\ud83d\udd36 ~2\u20134 h",
               "quick_win": "write runbooks for the top 5 incident classes today (postmortem-driven), make them linkable from alert dashboards, add \"runme at the first sign\" steps."
             },
             {
               "row": "DOCS-08",
               "name": "No Release Communication / Changelog",
               "recoverable_pp": 0.6666666666666666,
-              "effort": "🔶 ~2–4 h",
+              "effort": "\ud83d\udd36 ~2\u20134 h",
               "quick_win": "adopt a CHANGELOG process (Keep-a-Changelog, auto-generated from commits/PRs), publish release notes for the top consumers, write migration guides for open breaking changes (backfill)."
             }
           ]
@@ -4635,29 +4647,29 @@
               "row": "SEC-09",
               "name": "Input Robustness & Fuzzing",
               "recoverable_pp": 2.2222222222222223,
-              "effort": "🔷 ~1–2 days",
+              "effort": "\ud83d\udd37 ~1\u20132 days",
               "quick_win": "stand up fuzz harnesses for the top 3 untrusted parsers, run sanitizer builds, harden validation at those boundaries (limits, types, structure)."
             },
             {
               "row": "SEC-10",
               "name": "Security Testing in CI",
               "recoverable_pp": 1.4814814814814814,
-              "effort": "🔷 ~1–2 days",
-              "quick_win": "add Semgrep/CodeQL failing gates, secret scan on history + CI, TRIVY on images — this week."
+              "effort": "\ud83d\udd37 ~1\u20132 days",
+              "quick_win": "add Semgrep/CodeQL failing gates, secret scan on history + CI, TRIVY on images \u2014 this week."
             },
             {
               "row": "SEC-13",
               "name": "Crypto Agility & PQC Readiness",
               "recoverable_pp": 1.4814814814814814,
-              "effort": "🔷 ~1–2 days",
+              "effort": "\ud83d\udd37 ~1\u20132 days",
               "quick_win": "generate a CycloneDX CBOM and upgrade every crypto library the snapshot marks `upgrade-required` to its PQC-capable version."
             },
             {
               "row": "DOCS-09",
               "name": "Docs-as-Code & Automation",
               "recoverable_pp": 1,
-              "effort": "🔷 ~1–2 days",
-              "quick_win": "wire docs generation into CI (spec → reference), add links/lint checks for markdown, CI-verify the top setup commands (fresh container)."
+              "effort": "\ud83d\udd37 ~1\u20132 days",
+              "quick_win": "wire docs generation into CI (spec \u2192 reference), add links/lint checks for markdown, CI-verify the top setup commands (fresh container)."
             }
           ]
         }
@@ -4668,8 +4680,8 @@
     "identity": {
       "subject": {
         "repo": "digininja/DVWA",
-        "commit": "502ac150ce37c20ca6e04cab7c5ca959f315f2d0",
-        "scanned_at": "2026-12-06T10:50:54.813Z"
+        "commit": "5c41a21910ff71d9aabfa356193c2fb9af035661",
+        "scanned_at": "2026-12-11T18:53:49.300Z"
       },
       "shape": {
         "status": "measured",
@@ -4704,15 +4716,15 @@
       },
       "size": {
         "status": "measured",
-        "files": 248,
-        "directories": 81,
+        "files": 255,
+        "directories": 84,
         "lines": {
           "status": "estimated",
-          "value": 15000,
+          "value": 14000,
           "method": "stride-sample",
           "covered": {
             "files_read": 40,
-            "files_in_scope": 179
+            "files_in_scope": 186
           },
           "scope": "source-v1"
         }
@@ -4722,18 +4734,18 @@
         "languages": [
           {
             "name": "PHP",
-            "files": 169,
-            "share": 0.9441
+            "files": 176,
+            "share": 0.9462
           },
           {
             "name": "JavaScript",
             "files": 9,
-            "share": 0.0503
+            "share": 0.0484
           },
           {
             "name": "Python",
             "files": 1,
-            "share": 0.0056
+            "share": 0.0054
           }
         ],
         "primary_language": "PHP",
@@ -4753,6 +4765,50 @@
         ]
       }
     },
+    "pqc": {
+      "profile": "nist",
+      "profile_source": "NIST IR 8547 (2026-10)",
+      "confidence": "low",
+      "scope_limited": false,
+      "inventory": [],
+      "effort": {
+        "classical_core": {
+          "kex": 0,
+          "sig": 0,
+          "unclassified": 0,
+          "total": 0
+        },
+        "classical_counted": 0,
+        "call_site_files": 24,
+        "call_site_files_core": 7,
+        "libraries": {
+          "ready": 0,
+          "upgrade_required": 0,
+          "none": 0,
+          "unknown": 0
+        },
+        "non_standard_pqc_uses": 0,
+        "wrapper_modules": 4,
+        "config_selected_algorithms": false,
+        "cbom_present": false
+      },
+      "not_examined": [
+        "runtime TLS negotiation",
+        "CDN/HSM-terminated crypto",
+        "compiled binaries"
+      ],
+      "uncovered_ecosystems": [],
+      "notes": [],
+      "score": null,
+      "uncapped_score": null,
+      "capped": false,
+      "cap_reason": null,
+      "verdict": "no-crypto-in-source",
+      "grades": {
+        "exposure": 3,
+        "agility": 1
+      }
+    },
     "report_schema": "1",
     "sample": true
   },
@@ -4760,19 +4816,19 @@
     "repo": "digininja/DVWA",
     "repoUrl": "https://github.com/digininja/DVWA",
     "repoSlug": "digininja__dvwa",
-    "engineSha7": "1c00d33",
-    "runId": "digininja__dvwa__1c00d33__2026-12-06T105054-813Z",
-    "ranAt": "2026-12-06T10:50:54.813Z",
-    "durationMs": 5143,
+    "engineSha7": "6b9bca3",
+    "runId": "digininja__dvwa__6b9bca3__2026-12-11T185349-300Z",
+    "ranAt": "2026-12-11T18:53:49.300Z",
+    "durationMs": 24320,
     "budgetMs": 240000,
-    "repoSha": "502ac150ce37c20ca6e04cab7c5ca959f315f2d0",
+    "repoSha": "5c41a21910ff71d9aabfa356193c2fb9af035661",
     "score": 18.78,
     "tier": "Critical",
     "tier_legacy": "Critical",
     "status": "degraded",
-    "engine_version": "1.2.0",
+    "engine_version": "1.3.0",
     "rubric_version": "docs/rubric@tranche-a",
-    "filename": "digininja__dvwa__1c00d33__2026-12-06T105054-813Z.json",
+    "filename": "digininja__dvwa__6b9bca3__2026-12-11T185349-300Z.json",
     "coverage": {
       "measured": 18,
       "estimated": 2,
@@ -4786,7 +4842,7 @@
       "not_implemented_pct": "68%"
     },
     "contractVersion": 1,
-    "score_fingerprint": "e5f20cf305099d508301e90791bc912a7ef33fdc1106b888d7169ea8a9e63d13",
+    "score_fingerprint": "b787c7572be95ca8e026e805eae7b5d53f33ecaed1d06560c40bb141eccf2a3c",
     "fingerprint_version": 3,
     "requested_indicators": [
       "ARCH-01",
@@ -4834,295 +4890,295 @@
     {
       "ts": 0,
       "elapsedMs": 0,
-      "label": "Starting scan — digininja/DVWA",
+      "label": "Starting scan \u2014 digininja/DVWA",
       "type": "start"
     },
     {
       "ts": 1,
       "elapsedMs": 1,
-      "label": "Budget 240s · 34 indicators",
+      "label": "Budget 240s \u00b7 34 indicators",
       "type": "meta"
     },
     {
       "ts": 0,
       "elapsedMs": 0,
-      "label": "Budget 240s · 34 indicators — fast:24 api-budgeted:7 slow-dissolvable:3",
+      "label": "Budget 240s \u00b7 34 indicators \u2014 fast:24 api-budgeted:7 slow-dissolvable:3",
       "type": "trace"
     },
     {
       "ts": 0,
       "elapsedMs": 0,
-      "label": "Limits — relaxed",
+      "label": "Limits \u2014 relaxed",
       "type": "trace"
     },
     {
-      "ts": 257,
-      "elapsedMs": 257,
-      "label": "Ingested digininja/DVWA — normalized",
+      "ts": 197,
+      "elapsedMs": 197,
+      "label": "Ingested digininja/DVWA \u2014 normalized",
       "type": "progress"
     },
     {
-      "ts": 256,
-      "elapsedMs": 256,
-      "label": "Ingested digininja/DVWA — normalized",
+      "ts": 196,
+      "elapsedMs": 196,
+      "label": "Ingested digininja/DVWA \u2014 normalized",
       "type": "trace"
     },
     {
-      "ts": 4439,
-      "elapsedMs": 4439,
-      "label": "GH detectors — 5/6 complete",
+      "ts": 23574,
+      "elapsedMs": 23574,
+      "label": "GH detectors \u2014 5/6 complete",
       "type": "progress"
     },
     {
-      "ts": 4438,
-      "elapsedMs": 4438,
-      "label": "GH detectors — 5/6 complete",
+      "ts": 23573,
+      "elapsedMs": 23573,
+      "label": "GH detectors \u2014 5/6 complete",
       "type": "trace"
     },
     {
-      "ts": 4440,
-      "elapsedMs": 4440,
-      "label": "Clone — shallow clone starting",
+      "ts": 23574,
+      "elapsedMs": 23574,
+      "label": "Clone \u2014 shallow clone starting",
       "type": "progress"
     },
     {
-      "ts": 4438,
-      "elapsedMs": 4438,
-      "label": "Clone — shallow clone starting",
+      "ts": 23573,
+      "elapsedMs": 23573,
+      "label": "Clone \u2014 shallow clone starting",
       "type": "trace"
     },
     {
-      "ts": 5136,
-      "elapsedMs": 5136,
-      "label": "Clone — 0.4s · commit 502ac15",
+      "ts": 24312,
+      "elapsedMs": 24312,
+      "label": "Clone \u2014 0.4s \u00b7 commit 5c41a21",
       "type": "trace"
     },
     {
-      "ts": 5136,
-      "elapsedMs": 5136,
-      "label": "Sniff — 0 ecosystems in 11ms",
+      "ts": 24312,
+      "elapsedMs": 24312,
+      "label": "Sniff \u2014 0 ecosystems in 12ms",
       "type": "trace"
     },
     {
-      "ts": 5136,
-      "elapsedMs": 5136,
-      "label": "Archetype — service (medium)",
+      "ts": 24312,
+      "elapsedMs": 24312,
+      "label": "Archetype \u2014 service (medium)",
       "type": "trace"
     },
     {
-      "ts": 5136,
-      "elapsedMs": 5136,
-      "label": "Identity — 248 files · ~15000 lines · 3 languages",
+      "ts": 24312,
+      "elapsedMs": 24312,
+      "label": "Identity \u2014 255 files \u00b7 ~14000 lines \u00b7 3 languages",
       "type": "trace"
     },
     {
-      "ts": 5136,
-      "elapsedMs": 5136,
-      "label": "ECOS-01 — 93ms · unknown (cap)",
+      "ts": 24312,
+      "elapsedMs": 24312,
+      "label": "ECOS-01 \u2014 102ms \u00b7 unknown (cap)",
       "type": "trace"
     },
     {
-      "ts": 5136,
-      "elapsedMs": 5136,
-      "label": "ECOS-02 — 6ms · unknown (cap)",
+      "ts": 24312,
+      "elapsedMs": 24312,
+      "label": "ECOS-02 \u2014 6ms \u00b7 unknown (cap)",
       "type": "trace"
     },
     {
-      "ts": 5137,
-      "elapsedMs": 5137,
-      "label": "ECOS-03 — 6ms · unknown (cap)",
+      "ts": 24312,
+      "elapsedMs": 24312,
+      "label": "ECOS-03 \u2014 6ms \u00b7 unknown (cap)",
       "type": "trace"
     },
     {
-      "ts": 5137,
-      "elapsedMs": 5137,
-      "label": "ECOS-05 — 6ms · unknown (cap)",
+      "ts": 24312,
+      "elapsedMs": 24312,
+      "label": "ECOS-05 \u2014 6ms \u00b7 unknown (cap)",
       "type": "trace"
     },
     {
-      "ts": 5137,
-      "elapsedMs": 5137,
-      "label": "ECOS-07 — 6ms · unknown (cap)",
+      "ts": 24312,
+      "elapsedMs": 24312,
+      "label": "ECOS-07 \u2014 6ms \u00b7 unknown (cap)",
       "type": "trace"
     },
     {
-      "ts": 5137,
-      "elapsedMs": 5137,
-      "label": "SEC-01 — 6ms · unknown (cap)",
+      "ts": 24312,
+      "elapsedMs": 24312,
+      "label": "SEC-01 \u2014 6ms \u00b7 unknown (cap)",
       "type": "trace"
     },
     {
-      "ts": 5137,
-      "elapsedMs": 5137,
-      "label": "SEC-06 — 6ms · unknown (cap)",
+      "ts": 24312,
+      "elapsedMs": 24312,
+      "label": "SEC-06 \u2014 6ms \u00b7 unknown (cap)",
       "type": "trace"
     },
     {
-      "ts": 5137,
-      "elapsedMs": 5137,
-      "label": "SEC-02 — 290ms · measured",
+      "ts": 24312,
+      "elapsedMs": 24312,
+      "label": "SEC-02 \u2014 327ms \u00b7 measured",
       "type": "trace"
     },
     {
-      "ts": 5137,
-      "elapsedMs": 5137,
-      "label": "ARCH-01 — 6ms · unknown (cap)",
+      "ts": 24312,
+      "elapsedMs": 24312,
+      "label": "ARCH-01 \u2014 6ms \u00b7 unknown (cap)",
       "type": "trace"
     },
     {
-      "ts": 5137,
-      "elapsedMs": 5137,
-      "label": "ARCH-08 — 6ms · unknown (cap)",
+      "ts": 24312,
+      "elapsedMs": 24312,
+      "label": "ARCH-08 \u2014 6ms \u00b7 unknown (cap)",
       "type": "trace"
     },
     {
-      "ts": 5137,
-      "elapsedMs": 5137,
-      "label": "ARCH-05 — 12ms · unknown (cap)",
+      "ts": 24312,
+      "elapsedMs": 24312,
+      "label": "ARCH-05 \u2014 11ms \u00b7 unknown (cap)",
       "type": "trace"
     },
     {
-      "ts": 5137,
-      "elapsedMs": 5137,
-      "label": "TEST-03 — 49ms · unknown (cap)",
+      "ts": 24312,
+      "elapsedMs": 24312,
+      "label": "TEST-03 \u2014 51ms \u00b7 unknown (cap)",
       "type": "trace"
     },
     {
-      "ts": 5137,
-      "elapsedMs": 5137,
-      "label": "TEST-05 — 97ms · measured",
+      "ts": 24312,
+      "elapsedMs": 24312,
+      "label": "TEST-05 \u2014 105ms \u00b7 measured",
       "type": "trace"
     },
     {
-      "ts": 5137,
-      "elapsedMs": 5137,
-      "label": "DOCS-01 — 14ms · measured",
+      "ts": 24312,
+      "elapsedMs": 24312,
+      "label": "DOCS-01 \u2014 13ms \u00b7 measured",
       "type": "trace"
     },
     {
-      "ts": 5137,
-      "elapsedMs": 5137,
-      "label": "DOCS-03 — 12ms · measured",
+      "ts": 24312,
+      "elapsedMs": 24312,
+      "label": "DOCS-03 \u2014 12ms \u00b7 measured",
       "type": "trace"
     },
     {
-      "ts": 5137,
-      "elapsedMs": 5137,
-      "label": "DOCS-04 — 19ms · measured",
+      "ts": 24312,
+      "elapsedMs": 24312,
+      "label": "DOCS-04 \u2014 19ms \u00b7 measured",
       "type": "trace"
     },
     {
-      "ts": 5137,
-      "elapsedMs": 5137,
-      "label": "DOCS-08 — 11ms · measured",
+      "ts": 24312,
+      "elapsedMs": 24312,
+      "label": "DOCS-08 \u2014 12ms \u00b7 measured",
       "type": "trace"
     },
     {
-      "ts": 5137,
-      "elapsedMs": 5137,
-      "label": "DOCS-09 — 19ms · measured",
+      "ts": 24312,
+      "elapsedMs": 24312,
+      "label": "DOCS-09 \u2014 19ms \u00b7 measured",
       "type": "trace"
     },
     {
-      "ts": 5137,
-      "elapsedMs": 5137,
-      "label": "PERF-02 — 18ms · measured",
+      "ts": 24312,
+      "elapsedMs": 24312,
+      "label": "PERF-02 \u2014 18ms \u00b7 measured",
       "type": "trace"
     },
     {
-      "ts": 5137,
-      "elapsedMs": 5137,
-      "label": "PERF-06 — 12ms · measured",
+      "ts": 24312,
+      "elapsedMs": 24312,
+      "label": "PERF-06 \u2014 12ms \u00b7 measured",
       "type": "trace"
     },
     {
-      "ts": 5137,
-      "elapsedMs": 5137,
-      "label": "DATA-01 — 12ms · measured",
+      "ts": 24312,
+      "elapsedMs": 24312,
+      "label": "DATA-01 \u2014 12ms \u00b7 measured",
       "type": "trace"
     },
     {
-      "ts": 5137,
-      "elapsedMs": 5137,
-      "label": "ECOS-06 — 6ms · unknown (cap)",
+      "ts": 24312,
+      "elapsedMs": 24312,
+      "label": "ECOS-06 \u2014 6ms \u00b7 unknown (cap)",
       "type": "trace"
     },
     {
-      "ts": 5137,
-      "elapsedMs": 5137,
-      "label": "ECOS-08 — 6ms · unknown (cap)",
+      "ts": 24312,
+      "elapsedMs": 24312,
+      "label": "ECOS-08 \u2014 6ms \u00b7 unknown (cap)",
       "type": "trace"
     },
     {
-      "ts": 5137,
-      "elapsedMs": 5137,
-      "label": "SEC-09 — 14ms · measured",
+      "ts": 24312,
+      "elapsedMs": 24312,
+      "label": "SEC-09 \u2014 13ms \u00b7 measured",
       "type": "trace"
     },
     {
-      "ts": 5137,
-      "elapsedMs": 5137,
-      "label": "SEC-10 — 19ms · measured",
+      "ts": 24312,
+      "elapsedMs": 24312,
+      "label": "SEC-10 \u2014 20ms \u00b7 measured",
       "type": "trace"
     },
     {
-      "ts": 5137,
-      "elapsedMs": 5137,
-      "label": "SEC-11 — 235ms · measured",
+      "ts": 24312,
+      "elapsedMs": 24312,
+      "label": "SEC-11 \u2014 270ms \u00b7 measured",
       "type": "trace"
     },
     {
-      "ts": 5137,
-      "elapsedMs": 5137,
-      "label": "SEC-12 — 234ms · measured",
+      "ts": 24312,
+      "elapsedMs": 24312,
+      "label": "SEC-12 \u2014 267ms \u00b7 measured",
       "type": "trace"
     },
     {
-      "ts": 5137,
-      "elapsedMs": 5137,
-      "label": "SEC-13 — 236ms · measured",
+      "ts": 24312,
+      "elapsedMs": 24312,
+      "label": "SEC-13 \u2014 269ms \u00b7 measured",
       "type": "trace"
     },
     {
-      "ts": 5138,
-      "elapsedMs": 5138,
-      "label": "Clone detectors — 15/28 complete",
+      "ts": 24314,
+      "elapsedMs": 24314,
+      "label": "Clone detectors \u2014 15/28 complete",
       "type": "progress"
     },
     {
-      "ts": 5137,
-      "elapsedMs": 5137,
-      "label": "Clone detectors — 15/28 complete",
+      "ts": 24312,
+      "elapsedMs": 24312,
+      "label": "Clone detectors \u2014 15/28 complete",
       "type": "trace"
     },
     {
-      "ts": 5138,
-      "elapsedMs": 5138,
-      "label": "Scoring — gates evaluated",
+      "ts": 24314,
+      "elapsedMs": 24314,
+      "label": "Scoring \u2014 gates evaluated",
       "type": "progress"
     },
     {
-      "ts": 5137,
-      "elapsedMs": 5137,
-      "label": "Scoring — gates evaluated",
+      "ts": 24312,
+      "elapsedMs": 24312,
+      "label": "Scoring \u2014 gates evaluated",
       "type": "trace"
     },
     {
-      "ts": 5137,
-      "elapsedMs": 5137,
-      "label": "Seal — degraded · 20/34 measured",
+      "ts": 24314,
+      "elapsedMs": 24314,
+      "label": "Seal \u2014 degraded \u00b7 20/34 measured",
       "type": "trace"
     },
     {
-      "ts": 5143,
-      "elapsedMs": 5143,
-      "label": "Scoring — gates evaluated",
+      "ts": 24320,
+      "elapsedMs": 24320,
+      "label": "Scoring \u2014 gates evaluated",
       "type": "scoring"
     },
     {
-      "ts": 5143,
-      "elapsedMs": 5143,
-      "label": "Sealed — degraded · 18/34 measured",
+      "ts": 24320,
+      "elapsedMs": 24320,
+      "label": "Sealed \u2014 degraded \u00b7 18/34 measured",
       "type": "sealed",
       "pct": 100
     }

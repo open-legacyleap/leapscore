@@ -1,7 +1,7 @@
 /*
  * Consistency invariant (AGENTS.md lint-by-hand): the site's sealed sample is
  * the scanner's envelope, not a re-derived view. This test pins the committed
- * v1.2.0 local scan and checks the site's scoring helpers agree with it.
+ * v1.3.0 local scan and checks the site's scoring helpers agree with it.
  */
 
 import { describe, expect, it } from "vitest";
@@ -19,7 +19,7 @@ describe("committed sample (synthetic Maven fixture)", () => {
 
   it("carries the release's real engine and rubric versions", async () => {
     const report = getSample("maven-multi-module")!.envelope.report;
-    expect(report.snapshot.engine_version).toBe("1.2.0");
+    expect(report.snapshot.engine_version).toBe("1.3.0");
     expect(report.snapshot.rubric_version).toBe("docs/rubric@tranche-a");
     expect(report.snapshot.repo).toBe("maven-multi-module");
   });

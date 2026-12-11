@@ -48,3 +48,25 @@ describe("the sample set demonstrates the cryptographic-posture indicators", () 
     expect(seen.size, `SEC-13 grades ${[...seen].sort()}`).toBeGreaterThan(1);
   });
 });
+
+describe("the sample set demonstrates the PQC readiness verdicts", () => {
+  const verdicts = () =>
+    listSamples().map((s) => ({ slug: s.slug, pqc: (s.envelope.report as { pqc?: { verdict: string; score: number | null } }).pqc }));
+
+  it("every sample carries a sealed pqc block", () => {
+    for (const { slug, pqc } of verdicts()) expect(pqc, `${slug} pqc`).toBeDefined();
+  });
+
+  it("spans not-started, in-transition and no-crypto-in-source", () => {
+    const seen = new Set(verdicts().map((v) => v.pqc?.verdict));
+    for (const v of ["not-started", "in-transition", "no-crypto-in-source"]) expect(seen, `verdicts ${[...seen]}`).toContain(v);
+  });
+
+  it("an unranked verdict states no score; a ranked one states one", () => {
+    for (const { slug, pqc } of verdicts()) {
+      const unranked = pqc?.verdict === "no-crypto-in-source" || pqc?.verdict === "insufficient-data";
+      expect(pqc?.score === null, `${slug} score`).toBe(unranked);
+    }
+  });
+});
+

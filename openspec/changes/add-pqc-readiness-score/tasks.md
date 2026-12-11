@@ -32,7 +32,7 @@
 
 - [x] 5.1 Render the PQC section (score or verdict, profile source, cap statement, inventory table, effort lines, not-examined) in `renderMarkdown` and `renderHtml`, after the headline and before the top risks. Verify: render tests for scored, capped and `no-crypto-in-source`; the HTML stays offline (no external refs).
 - [x] 5.2 Add a site `pqc-section.tsx` in the report view's verdict band, with inventory and effort collapsible and absent when `report.pqc` is missing. Verify: component tests for present, capped, unscored and absent blocks; `npm run check:site-boundary` passes.
-- [ ] 5.3 Re-seal the committed samples in `apps/site/lib/samples/` with the release engine so each carries `report.pqc`; check that the set spans at least `not-started`, `in-transition` and `no-crypto-in-source`. Verify: `sample-seal-matrix.test.ts` asserts the verdict spread.
+- [x] 5.3 Re-seal the committed samples in `apps/site/lib/samples/` with the release engine so each carries `report.pqc`; check that the set spans at least `not-started`, `in-transition` and `no-crypto-in-source`. Verify: `apps/site/lib/sample-grade-spread.test.ts` asserts the verdict spread.
 
 ## 6. Integration and release
 
