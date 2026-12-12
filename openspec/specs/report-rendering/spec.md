@@ -211,7 +211,7 @@ The system SHALL ship HTML and Markdown report emitters with the CLI that render
 
 ### Requirement: Band-specific next step
 
-The system SHALL render a result-specific next step, never a generic banner. High or Critical SHALL direct to booking a $0 Assessment as significant modernisation risk. Moderate SHALL name the concentrated areas and what the assessment clarifies. Low SHALL advise keeping the scan in CI without claiming a peer benchmark. A suppressed headline SHALL state that the scan could not grade enough of the estate to publish a headline, that this is a coverage limit rather than a clean bill of health, and SHALL invite a conversation about what would make it measurable. The same sentence SHALL print once on CLI stdout, appended to the single stdout line after the status fields (score/band, gates, coverage, threshold state when a numeric or band threshold is set) and after the compact next-band path clause when the sealed report carries a path, with the tracked assessment URL as the line's final token and appearing exactly once in stdout. The assessment link SHALL use the grammar defined by `release-funnel`: a campaign parameter, a `band` parameter only for a scored report, and a `verdict` parameter with no `band` for a suppressed report.
+The system SHALL render a result-specific next step, never a generic banner: High or Critical directs to booking a $0 Assessment; Moderate names the concentrated areas; Low advises keeping the scan in CI without a peer benchmark; a suppressed headline states the coverage limit, that this is not a clean bill of health, and invites a conversation about making it measurable. The sentence SHALL print once on the sealed-run CLI stdout line, with the tracked assessment URL (the `release-funnel` grammar: `band` only for a scored report, `verdict` and no `band` for a suppressed one) as its final token.
 
 #### Scenario: Critical band CTA
 
@@ -231,7 +231,7 @@ The system SHALL render a result-specific next step, never a generic banner. Hig
 #### Scenario: Stdout sentence and URL land once
 
 - **WHEN** any sealed run completes
-- **THEN** stdout is a single line whose status fields keep their order, the verdict-specific sentence appears once after them, and the tracked URL is the final token appearing exactly once
+- **THEN** the sealed-run stdout line's status fields keep their order, the verdict-specific sentence appears once after them, and the tracked URL is the final token appearing exactly once
 
 #### Scenario: Path clause precedes the next-step sentence
 
@@ -407,3 +407,37 @@ Navigating to `#row-<ID>`, by clicking a restore lever, a next-band step, or loa
 
 - **WHEN** the fragment names no rendered row
 - **THEN** nothing expands and no error is shown
+
+### Requirement: PQC section in the verdict band
+Every report surface with a sealed PQC block (`report.md`, `report.html`, the site report view) SHALL render a PQC section in the verdict band, directly after the headline and before the top risks. It SHALL show:
+- the score out of 100, or no number when the score is null;
+- the verdict word;
+- the profile and its source.
+
+When `capped` is true, it SHALL also show the cap statement with the uncapped score.
+
+#### Scenario: Scored section
+- **WHEN** a report seals with PQC score 26, verdict `migration-owed`, profile `nist`, and the cap binding at an uncapped 33
+- **THEN** each surface renders the score 26, the verdict, `NIST IR 8547 (2026-10)`, and a cap statement naming 33
+
+#### Scenario: Unscored section
+- **WHEN** the verdict is `no-crypto-in-source`
+- **THEN** each surface renders the verdict and the not-examined list, with no number
+
+#### Scenario: Section order
+- **WHEN** a sealed report with a PQC block renders
+- **THEN** the PQC section follows the headline and precedes the top risks
+
+### Requirement: PQC inventory and effort render in plain language
+The PQC section SHALL render the algorithm inventory as a table: algorithm, status under the profile, and counts by key exchange, signature and unclassified. It SHALL render the effort disclosure as plain-language lines, and list what was not examined. On the site the inventory and effort SHALL be collapsible, while the score and verdict stay visible.
+
+#### Scenario: Inventory table in Markdown
+- **WHEN** `report.md` renders a PQC block with RSA and ECDH findings under `nist`
+- **THEN** it contains one table row per algorithm with its IR 8547 status and per-use counts
+
+### Requirement: One-line PQC summary
+Stdout and the Action job summary SHALL each carry one PQC line: the verdict, the score (or `unscored`), and the profile. The line SHALL come from the sealed block.
+
+#### Scenario: Stdout line
+- **WHEN** a CLI scan seals with verdict `not-started`, score 17, under `nist`
+- **THEN** stdout carries the line `PQC: not-started (17/100, NIST)` after the sealed-run line
