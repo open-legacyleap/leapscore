@@ -20544,6 +20544,7 @@ function readInputs(getInput2 = core.getInput) {
     badge: getInput2("badge") || void 0,
     pqcBadge: getInput2("pqc_badge") || void 0,
     cbom: getInput2("cbom") || void 0,
+    sarif: getInput2("sarif") || void 0,
     limits: getInput2("limits") || void 0,
     pqcProfile: getInput2("pqc_profile") || void 0,
     pqcMinVerdict: getInput2("pqc_min_verdict") || void 0,
@@ -20607,6 +20608,7 @@ function buildScanArgs(inputs, scanBin) {
   if (inputs.badge) args.push("--badge", inputs.badge);
   if (inputs.pqcBadge) args.push("--pqc-badge", inputs.pqcBadge);
   if (inputs.cbom) args.push("--cbom", inputs.cbom);
+  if (inputs.sarif) args.push("--sarif", inputs.sarif);
   if (inputs.pqcProfile) args.push("--pqc-profile", inputs.pqcProfile);
   if (inputs.pqcMinVerdict) args.push("--pqc-min-verdict", inputs.pqcMinVerdict);
   if (inputs.pqcStrict) args.push("--pqc-strict");
@@ -20664,6 +20666,7 @@ function handleExitCode(code, inputs, deps = { setFailed: core.setFailed, setOut
   if (tier != null) deps.setOutput("tier", String(tier));
   if (inputs.badge) deps.setOutput("badge-path", inputs.badge);
   if (inputs.cbom && existsSync(inputs.cbom)) deps.setOutput("cbom-path", inputs.cbom);
+  if (inputs.sarif && existsSync(inputs.sarif)) deps.setOutput("sarif-path", inputs.sarif);
   if (inputs.pqcBadge && existsSync(inputs.pqcBadge)) deps.setOutput("pqc-badge-path", inputs.pqcBadge);
   const pqc = readPqc(inputs.outDir);
   if (pqc.verdict != null) {

@@ -279,6 +279,22 @@ describe('handleExitCode matrix', () => {
       assert.equal(none.outputs['cbom-path'], undefined);
     } finally { rmSync(dir, { recursive: true, force: true }); }
   });
+  it('sarif: forwards --sarif only when set; the output is set when the file exists, including on a gate trip (3)', () => {
+    const on = buildScanArgs({ path: '.', strict: false, outDir: 'out', sarif: 'out/leapscore.sarif' }, 'scan.ts');
+    assert.equal(on.args[on.args.indexOf('--sarif') + 1], 'out/leapscore.sarif');
+    assert.ok(!buildScanArgs({ path: '.', strict: false, outDir: 'out', sarif: '' }, 'scan.ts').args.includes('--sarif'));
+    const dir = tmpOut();
+    try {
+      const file = join(dir, 'leapscore.sarif');
+      writeFileSync(file, '{}');
+      const h = harness(dir, 40, 'High');
+      handleExitCode(3, { path: '.', strict: false, outDir: dir, failUnder: '53', sarif: file }, h.deps);
+      assert.equal(h.outputs['sarif-path'], file);
+      const none = harness(dir, 40, 'High');
+      handleExitCode(0, { path: '.', strict: false, outDir: dir, sarif: join(dir, 'missing.sarif') }, none.deps);
+      assert.equal(none.outputs['sarif-path'], undefined);
+    } finally { rmSync(dir, { recursive: true, force: true }); }
+  });
   it('threshold trip (3): setFailed names score vs threshold', () => {
     const dir = tmpOut();
     try {

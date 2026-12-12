@@ -17,7 +17,7 @@ export function validateCycloneDx(doc: unknown): string[] {
     const ajv = new Ajv({ unknownFormats: 'ignore', schemaId: 'auto', logger: false });
     ajv.addSchema(load('spdx.schema.json'));
     ajv.addSchema(load('jsf-0.82.schema.json'));
-    validator = ajv.compile(load('bom-1.6.schema.json')) as typeof validator;
+    validator = ajv.compile(load('bom-1.6.schema.json')) as unknown as typeof validator;
   }
   validator!(doc);
   return (validator!.errors ?? []).map((e) => `${e.dataPath || '/'} ${e.message ?? 'invalid'}`);

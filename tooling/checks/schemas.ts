@@ -5,6 +5,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { validateCycloneDx } from '../lib/cyclonedx';
+import { validateSarif } from '../lib/sarif';
 
 const ROOT = join(import.meta.dirname ?? '.', '../..');
 const RUBRIC = join(ROOT, 'docs/rubric');
@@ -102,8 +103,16 @@ if (validateCycloneDx(JSON.parse(readFileSync(join(FIXTURES, 'cbom.invalid.cdx.j
   violations.push('cbom.invalid.cdx.json validated, but it is invalid on purpose — the CycloneDX validator is not checking');
 }
 
+// SARIF 2.1.0 (sarif-export): the committed fixture must validate against the vendored schema, offline, and the
+// deliberately broken one must fail, so a validator that accepts everything cannot pass this gate.
+const validSarif = validateSarif(JSON.parse(readFileSync(join(FIXTURES, 'sarif.valid.sarif'), 'utf-8')));
+if (validSarif.length) violations.push(`sarif.valid.sarif does not validate against the vendored SARIF 2.1.0 schema: ${validSarif.slice(0, 3).join('; ')}`);
+if (validateSarif(JSON.parse(readFileSync(join(FIXTURES, 'sarif.invalid.sarif'), 'utf-8'))).length === 0) {
+  violations.push('sarif.invalid.sarif validated, but it is invalid on purpose — the SARIF validator is not checking');
+}
+
 if (violations.length) {
   console.error('schemas violations:\n' + violations.map((violation) => `  - ${violation}`).join('\n'));
   process.exit(1);
 }
-console.log(`schemas: ok (${seen.size} detector schemas matched to ${canonical.size} canonical fact schemas; CycloneDX CBOM fixtures validated offline)`);
+console.log(`schemas: ok (${seen.size} detector schemas matched to ${canonical.size} canonical fact schemas; CycloneDX CBOM and SARIF fixtures validated offline)`);

@@ -13,6 +13,7 @@ import { sealScan, CONTRACT_VERSION, localSlugFromPath, formatStdout } from '../
 import { isPqcProfile, evaluatePqcGate, pqcSummaryLine } from '../src/scan/scoring/pqc';
 import { renderHtml, renderMarkdown } from '../src/scan/render';
 import { renderCbom, cbomInputFrom } from '../src/scan/cbom';
+import { renderSarif } from '../src/scan/sarif';
 import type { CryptoScan } from '../src/scan/crypto';
 import { renderBadgeSvg, renderPqcBadgeSvg, renderBadgeSnippet } from '../src/scan/badge';
 import { computeDelta, formatDeltaLine, ratchetOutcome, type RatchetOutcome } from '../src/scan/diff';
@@ -38,7 +39,7 @@ import {
   type ReportIdentity,
 } from '@leapscore/contracts';
 
-export const USAGE = `leapscore-scan [scan] [<path> | --repo <owner/repo>] --out <dir> [--strict] [--fail-under <0-100> | --fail-under-band <critical|high|moderate|low>] [--baseline <report.json> [--ratchet[=<tolerance-pp>]]] [--badge <path>] [--pqc-badge <path>] [--cbom <path>] [--sha <sha>] [--engine-ref <sha>] [--score-policy frozen|legacy] [--pqc-profile nist|cnsa2] [--pqc-min-verdict <verdict> [--pqc-strict]] [--limits relaxed|bounded] [--limit <name>=<value>]...
+export const USAGE = `leapscore-scan [scan] [<path> | --repo <owner/repo>] --out <dir> [--strict] [--fail-under <0-100> | --fail-under-band <critical|high|moderate|low>] [--baseline <report.json> [--ratchet[=<tolerance-pp>]]] [--badge <path>] [--pqc-badge <path>] [--cbom <path>] [--sarif <path>] [--sha <sha>] [--engine-ref <sha>] [--score-policy frozen|legacy] [--pqc-profile nist|cnsa2] [--pqc-min-verdict <verdict> [--pqc-strict]] [--limits relaxed|bounded] [--limit <name>=<value>]...
 
   scan <path>             Local directory scan (default entry): no clone, no GH-API, 28 local detectors
   --repo <owner/repo>     Remote scan subject as owner/repo (no https:// prefix, no .git suffix)
@@ -64,6 +65,10 @@ export const USAGE = `leapscore-scan [scan] [<path> | --repo <owner/repo>] --out
                           reported on stderr and does not change the exit code.
   --cbom <path>           Write a CycloneDX 1.6 cryptographic bill of materials (JSON) at <path>: every algorithm, key
                           material, protocol and crypto library the crypto walk saw, with file and line. Derived from
+                          the scan only: no change to the report or score fingerprint. Written even when a gate trips.
+  --sarif <path>          Write a SARIF 2.1.0 log (JSON) at <path>: one result per located occurrence of every row
+                          scoring below 3 (every SEC-11/SEC-12 finding; other rows from their evidence pointers).
+                          Rows with no file location are listed in the run properties, never invented. Derived from
                           the scan only: no change to the report or score fingerprint. Written even when a gate trips.
   --engine-ref <sha>      Pinned engine ref for meta.engineSha7 identity (else LEAPSCORE_SHA/git/unknown)
   --score-policy <p>      Headline policy: frozen (default; unknowns disclosed as unscored) or legacy (renormalized reference as headline, one-release escape hatch)
@@ -116,6 +121,7 @@ export type ParsedArgs = {
   pqcBadge?: string;
   /** Output path for the CycloneDX CBOM; unset = none written. */
   cbom?: string;
+  sarif?: string;
   scorePolicy?: string;
   /** `--pqc-profile`, `--pqc-min-verdict`, `--pqc-strict` (pqc-readiness). */
   pqcProfile?: string;
@@ -161,6 +167,7 @@ export function parseArgs(argv: string[]): ParsedArgs {
     else if (a === '--badge') out.badge = argv[++i] ?? '';
     else if (a === '--pqc-badge') out.pqcBadge = argv[++i] ?? '';
     else if (a === '--cbom') out.cbom = argv[++i] ?? '';
+    else if (a === '--sarif') out.sarif = argv[++i] ?? '';
     else if (a === '--score-policy') out.scorePolicy = argv[++i];
     else if (a === '--pqc-profile') out.pqcProfile = argv[++i] ?? '';
     else if (a === '--pqc-min-verdict') out.pqcMinVerdict = argv[++i] ?? '';
@@ -182,6 +189,7 @@ export function parseArgs(argv: string[]): ParsedArgs {
     else if (a.startsWith('--badge=')) out.badge = a.slice('--badge='.length);
     else if (a.startsWith('--pqc-badge=')) out.pqcBadge = a.slice('--pqc-badge='.length);
     else if (a.startsWith('--cbom=')) out.cbom = a.slice('--cbom='.length);
+    else if (a.startsWith('--sarif=')) out.sarif = a.slice('--sarif='.length);
     else if (a.startsWith('--score-policy=')) out.scorePolicy = a.slice('--score-policy='.length);
     else if (a.startsWith('--pqc-profile=')) out.pqcProfile = a.slice('--pqc-profile='.length);
     else if (a.startsWith('--pqc-min-verdict=')) out.pqcMinVerdict = a.slice('--pqc-min-verdict='.length);
@@ -523,6 +531,7 @@ export async function main(argv: string[], opts: MainOpts = {}): Promise<number>
   let badgePath: string | undefined;
   let pqcBadgePath: string | undefined;
   let cbomPath: string | undefined;
+  let sarifPath: string | undefined;
   try {
     badgePath = parseBadgePath(args.badge);
     if (args.pqcBadge != null && args.pqcBadge.trim() === '') {
@@ -533,6 +542,10 @@ export async function main(argv: string[], opts: MainOpts = {}): Promise<number>
       throw new Error(`missing value for --cbom <path>: expected an output path for the CycloneDX CBOM\n${USAGE}`);
     }
     cbomPath = args.cbom;
+    if (args.sarif != null && args.sarif.trim() === '') {
+      throw new Error(`missing value for --sarif <path>: expected an output path for the SARIF log\n${USAGE}`);
+    }
+    sarifPath = args.sarif;
   } catch (e) {
     stderr(e instanceof Error ? e.message : String(e));
     return EXIT_USAGE;
@@ -577,11 +590,11 @@ export async function main(argv: string[], opts: MainOpts = {}): Promise<number>
   const trace: Array<{ ts: number; elapsedMs: number; label: string; type?: string }> = [];
 
   if (useLocal) {
-    return await runLocalMain(args.path!, { env, stdout, stderr, outDir, startMs, trace, failUnder, failUnderBand, scorePolicy, pqcProfile, pqcMinVerdict, pqcStrict: !!args.pqcStrict, limits, strict: !!args.strict, engineRef: args.engineRef, baseline, ratchet, badge: badgePath, pqcBadge: pqcBadgePath, cbom: cbomPath });
+    return await runLocalMain(args.path!, { env, stdout, stderr, outDir, startMs, trace, failUnder, failUnderBand, scorePolicy, pqcProfile, pqcMinVerdict, pqcStrict: !!args.pqcStrict, limits, strict: !!args.strict, engineRef: args.engineRef, baseline, ratchet, badge: badgePath, pqcBadge: pqcBadgePath, cbom: cbomPath, sarif: sarifPath });
   }
   const repo = validateRepoSafe(args.repo, stderr);
   if (!repo) return EXIT_USAGE;
-  return await runRemoteMain(repo, { env, stdout, stderr, outDir, startMs, trace, failUnder, failUnderBand, scorePolicy, pqcProfile, pqcMinVerdict, pqcStrict: !!args.pqcStrict, limits, engineRef: args.engineRef, baseline, ratchet, badge: badgePath, pqcBadge: pqcBadgePath, cbom: cbomPath });
+  return await runRemoteMain(repo, { env, stdout, stderr, outDir, startMs, trace, failUnder, failUnderBand, scorePolicy, pqcProfile, pqcMinVerdict, pqcStrict: !!args.pqcStrict, limits, engineRef: args.engineRef, baseline, ratchet, badge: badgePath, pqcBadge: pqcBadgePath, cbom: cbomPath, sarif: sarifPath });
 }
 
 function validateRepoSafe(raw: string | undefined, stderr: (s: string) => void): string | null {
@@ -622,6 +635,7 @@ type RunOpts = {
   pqcBadge?: string;
   /** Output path for the CycloneDX CBOM; unset = none written. */
   cbom?: string;
+  sarif?: string;
   /** The shared crypto walk's result and the sealed facts, for the CBOM (set by the run, not the caller). */
   cryptoScan?: CryptoScan | null;
   facts?: unknown[];
@@ -901,6 +915,14 @@ export async function writeReportsAndExit(
       await mkdir(dirname(resolve(o.cbom)), { recursive: true });
       await writeFile(o.cbom, renderCbom(cbomInputFrom(o.cryptoScan, o.facts ?? [], envelope as never)), 'utf8');
     }
+  }
+
+  // SARIF (sarif-export): a derived artifact; written before the gates, so a trip still leaves it. Unlike the CBOM it
+  // needs no crypto walk: without one, every row falls back to its sealed evidence pointers.
+  if (o.sarif) {
+    await mkdir(dirname(resolve(o.sarif)), { recursive: true });
+    const meta = (envelope as { meta: { engine_version?: string } }).meta;
+    await writeFile(o.sarif, renderSarif({ envelope: envelope as ReportEnvelope, scan: o.cryptoScan ?? undefined, engineVersion: String(meta.engine_version ?? '') }), 'utf8');
   }
 
   const threshold = o.failUnder;

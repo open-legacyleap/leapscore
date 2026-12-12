@@ -153,6 +153,69 @@ scrypt, bcrypt) are recorded as inventory-only findings: they appear in the CBOM
 grade. A CBOM produced by `leapscore-scan` never counts as a CBOM present for SEC-13 (its `metadata.tools` names the tool).
 Static analysis only: an empty inventory is not evidence that no cryptography is used.
 
+## SARIF output and code-scanning recipes
+
+`--sarif <path>` writes a SARIF 2.1.0 log of the scan's located findings, in local-path and `--repo` modes. It is opt-in,
+derived from the scan only (no change to the report or `score_fingerprint`), written even when a gate trips, and never
+changes the exit code:
+
+```sh
+leapscore-scan scan ./claims-core --out ./out --sarif ./out/leapscore.sarif
+```
+
+The Action input is `sarif`, the output `sarif-path`. The log validates offline against the vendored SARIF 2.1.0 schema
+(`npm run check:schemas`) and is byte-identical for identical scan content (no time, host or duration).
+
+| Part of the log | Content |
+|---|---|
+| Rule | One per indicator with at least one result: id (`SEC-11`), canonical name, quick win and structural fix as help, `helpUri` to `/rubric/<NN>/<ID>` |
+| Result | One per located occurrence of a row scoring 0-2. SEC-11 and SEC-12 list **every** finding from the crypto walk (uncapped); other rows use their sealed evidence pointers that name a file |
+| Level | Grade 0 `error`, 1 `warning`, 2 `note`. An estimated row is at most `warning`. A test, fixture, example or vendored path is always `note`. No `security-severity` is set |
+| `partialFingerprints` | `leapscore/v1`: sha256 of rule id, file, finding kind and algorithm (or pointer detail). Lines are excluded, so alerts survive edits above them |
+| Run properties | Score fingerprint, runId, coverage counts, and `unlocated_rows`: rows scoring 0-2 with no file location (repository-level facts, a missing directory, `manifest:` markers). They are disclosed, never given an invented location |
+
+`unknown`, `not_applicable` and `not_implemented` rows produce no result. Pointer-based rows emit only the files their
+detector named, so a row's results can be fewer than the findings behind its grade; the report row has the full account.
+
+**GitHub code scanning.** The Action never uploads: the scan step keeps `contents: read`. Upload in a separate step that holds `security-events: write`:
+
+```yaml
+permissions:
+  contents: read
+  security-events: write
+steps:
+  - uses: actions/checkout@v4
+  - id: leapscore
+    uses: open-legacyleap/leapscore@v1
+    with:
+      sarif: leapscore-report/leapscore.sarif
+  - uses: github/codeql-action/upload-sarif@v3
+    if: always() && steps.leapscore.outputs.sarif-path != ''
+    with:
+      sarif_file: ${{ steps.leapscore.outputs.sarif-path }}
+      category: leapscore
+```
+
+**Jenkins.** No LeapScore plugin: run the CLI, then read the file with the Warnings Next Generation plugin's SARIF parser.
+
+```groovy
+stage('LeapScore') {
+  steps { sh 'npx leapscore-scan scan . --out leapscore-report --sarif leapscore-report/leapscore.sarif' }
+  post { always { recordIssues tools: [sarif(pattern: 'leapscore-report/leapscore.sarif', id: 'leapscore', name: 'LeapScore')] } }
+}
+```
+
+**Azure DevOps.** Publish the log as a build artifact named `CodeAnalysisLogs`; the SARIF SAST Scans Tab extension renders it.
+
+```yaml
+- script: npx leapscore-scan scan . --out $(Build.ArtifactStagingDirectory)/CodeAnalysisLogs --sarif $(Build.ArtifactStagingDirectory)/CodeAnalysisLogs/leapscore.sarif
+  displayName: LeapScore
+  continueOnError: true
+- publish: $(Build.ArtifactStagingDirectory)/CodeAnalysisLogs
+  artifact: CodeAnalysisLogs
+  condition: always()
+```
+
 ## Generic CI (any pipeline, not just GitHub Actions)
 
 The bundle is the portable unit: copy `leapscore-scan.mjs` (or the container image) into

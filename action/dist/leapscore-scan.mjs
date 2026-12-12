@@ -7642,9 +7642,9 @@ __name(advisoryAgeDays, "advisoryAgeDays");
 function lookupPqc(ecosystem, pkg) {
   const doc = pqc_default;
   const eco = normalizeEcosystem(ecosystem);
-  const norm = /* @__PURE__ */ __name((name) => eco === "py" ? name.trim().toLowerCase().replace(/[-_.]+/g, "-") : name.trim().toLowerCase(), "norm");
-  const key = norm(pkg);
-  return doc.entries.find((e) => normalizeEcosystem(e.ecosystem) === eco && norm(e.package) === key) ?? null;
+  const norm2 = /* @__PURE__ */ __name((name) => eco === "py" ? name.trim().toLowerCase().replace(/[-_.]+/g, "-") : name.trim().toLowerCase(), "norm");
+  const key = norm2(pkg);
+  return doc.entries.find((e) => normalizeEcosystem(e.ecosystem) === eco && norm2(e.package) === key) ?? null;
 }
 __name(lookupPqc, "lookupPqc");
 function resolvePqc(ecosystem, pkg, version) {
@@ -13904,6 +13904,156 @@ function cbomInputFrom(scan, facts, envelope) {
 }
 __name(cbomInputFrom, "cbomInputFrom");
 
+// ../../src/scan/sarif.ts
+import { createHash as createHash3 } from "node:crypto";
+init_rubric();
+var CATEGORY_ORDER = rubric_default.categories.map((c) => c.id);
+var rubricName = /* @__PURE__ */ __name((id) => rubric_default.indicators.find((i) => i.id === id)?.name, "rubricName");
+function rubricUri(id) {
+  const code = id.split("-")[0] ?? "";
+  const idx = CATEGORY_ORDER.indexOf(code);
+  return `${SITE_BASE_URL}/rubric/${String(idx + 1).padStart(2, "0")}/${id.toUpperCase()}`;
+}
+__name(rubricUri, "rubricUri");
+var byStr2 = /* @__PURE__ */ __name((a, b) => a < b ? -1 : a > b ? 1 : 0, "byStr");
+var norm = /* @__PURE__ */ __name((p) => p.replace(/\\/g, "/").replace(/^\.\//, "").replace(/^\/+/, ""), "norm");
+function sarifLevel(grade, status, pathClass) {
+  if (DISCOUNTED.has(pathClass)) return "note";
+  if (grade === 0) return status === "estimated" ? "warning" : "error";
+  if (grade === 1) return "warning";
+  return "note";
+}
+__name(sarifLevel, "sarifLevel");
+var fromFinding = /* @__PURE__ */ __name((f) => ({
+  uri: norm(f.file),
+  line: f.line,
+  detail: f.weak ? `${f.weak} ${f.algorithm}` : f.algorithm,
+  kind: f.kind,
+  pathClass: f.path_class
+}), "fromFinding");
+var COMPLETE_PROVIDERS = {
+  "SEC-11": /* @__PURE__ */ __name((scan) => scan.findings.filter((f) => f.severity === "quantum" || f.kind === "key-material" && f.algorithm === "opaque").map(fromFinding), "SEC-11"),
+  "SEC-12": /* @__PURE__ */ __name((scan) => scan.findings.filter((f) => f.severity === "red" || f.severity === "yellow").map(fromFinding), "SEC-12")
+};
+var EXTENSIONLESS = /^(Dockerfile|Containerfile|Makefile|Jenkinsfile|Gemfile|Rakefile|Procfile|Vagrantfile|CODEOWNERS|LICENSE|NOTICE|OWNERS)$/;
+function pointerFile(file, line) {
+  if (/^[A-Za-z][A-Za-z0-9+.-]*:/.test(file)) return null;
+  const [path, fragment] = file.split("#", 2);
+  const uri = norm(path);
+  if (!uri || uri.endsWith("/")) return null;
+  const base = uri.split("/").pop() ?? "";
+  if (!(line != null && line > 0) && !/\.[A-Za-z0-9]+$/.test(base) && !EXTENSIONLESS.test(base)) return null;
+  return { uri, ...fragment ? { fragment } : {} };
+}
+__name(pointerFile, "pointerFile");
+function fromPointers(row) {
+  const out = [];
+  for (const p of row.evidence?.pointers ?? []) {
+    if (!p.file) continue;
+    const loc = pointerFile(p.file, p.line);
+    if (!loc) continue;
+    const uri = loc.uri;
+    const detail = loc.fragment ? `${loc.fragment}${p.detail ? `: ${p.detail}` : ""}` : p.detail;
+    out.push({ uri, ...p.line != null && p.line > 0 ? { line: p.line } : {}, detail: detail ?? row.name, kind: "pointer", pathClass: classifyPath(uri) });
+  }
+  return out;
+}
+__name(fromPointers, "fromPointers");
+function fingerprint(ruleId, o) {
+  return createHash3("sha256").update([ruleId, o.uri, o.kind, o.detail].join("\0")).digest("hex");
+}
+__name(fingerprint, "fingerprint");
+function buildSarif(input2) {
+  const { envelope, scan } = input2;
+  const report = envelope.report;
+  const rows = report.categories.flatMap((c) => c.indicator_rows).sort((a, b) => byStr2(a.id, b.id));
+  const rules = /* @__PURE__ */ new Map();
+  const results = [];
+  const unlocated = [];
+  const seen = /* @__PURE__ */ new Set();
+  const coverage = { measured: 0, estimated: 0, unknown: 0, not_applicable: 0, not_implemented: 0 };
+  let complete = 0;
+  for (const row of rows) {
+    coverage[row.status] = (coverage[row.status] ?? 0) + 1;
+    if (row.status !== "measured" && row.status !== "estimated") continue;
+    const grade = row.score;
+    if (grade == null || grade >= 3) continue;
+    const provider = scan ? COMPLETE_PROVIDERS[row.id] : void 0;
+    const occurrences = provider ? provider(scan) : fromPointers(row);
+    if (provider) complete++;
+    if (occurrences.length === 0) {
+      unlocated.push({ id: row.id, grade, reason: row.reason ?? "" });
+      continue;
+    }
+    if (!rules.has(row.id)) {
+      const rem = row.remediation;
+      rules.set(row.id, {
+        id: row.id,
+        name: rubricName(row.id) ?? row.name,
+        shortDescription: { text: rubricName(row.id) ?? row.name },
+        ...rem ? { help: { text: `Quick win: ${rem.quick_win}
+Structural fix: ${rem.structural}`, markdown: `**Quick win:** ${rem.quick_win}
+
+**Structural fix:** ${rem.structural}` } } : {},
+        helpUri: rubricUri(row.id)
+      });
+    }
+    for (const o of occurrences) {
+      const fp = fingerprint(row.id, o);
+      const dedupe = `${fp}|${o.line ?? 0}`;
+      if (seen.has(dedupe)) continue;
+      seen.add(dedupe);
+      results.push({
+        ruleId: row.id,
+        level: sarifLevel(grade, row.status, o.pathClass),
+        message: { text: `${row.name}: ${o.detail}${o.pathClass !== "core" && o.pathClass !== "non-core" ? ` (${o.pathClass} path)` : ""}` },
+        locations: [{ physicalLocation: { artifactLocation: { uri: o.uri, uriBaseId: "%SRCROOT%" }, ...o.line ? { region: { startLine: o.line } } : {} } }],
+        partialFingerprints: { "leapscore/v1": fp },
+        properties: { status: row.status, grade, path_class: o.pathClass }
+      });
+    }
+  }
+  results.sort((a, b) => {
+    const la = a.locations[0].physicalLocation;
+    const lb = b.locations[0].physicalLocation;
+    return byStr2(a.ruleId, b.ruleId) || byStr2(la.artifactLocation.uri, lb.artifactLocation.uri) || (la.region?.startLine ?? 0) - (lb.region?.startLine ?? 0) || byStr2(String(a.message && a.message.text), String(b.message && b.message.text));
+  });
+  unlocated.sort((a, b) => byStr2(a.id, b.id));
+  const meta = envelope.meta;
+  const sortedRules = [...rules.values()].sort((a, b) => byStr2(a.id, b.id));
+  return {
+    $schema: "https://docs.oasis-open.org/sarif/sarif/v2.1.0/errata01/os/schemas/sarif-schema-2.1.0.json",
+    version: "2.1.0",
+    runs: [
+      {
+        tool: {
+          driver: {
+            name: "leapscore-scan",
+            version: input2.engineVersion,
+            informationUri: SITE_BASE_URL,
+            rules: sortedRules
+          }
+        },
+        results,
+        properties: {
+          "leapscore:score_fingerprint": meta.score_fingerprint ?? "",
+          "leapscore:run_id": meta.runId ?? "",
+          "leapscore:coverage": coverage,
+          "leapscore:complete_occurrence_rows": complete,
+          "leapscore:unlocated_rows": unlocated,
+          "leapscore:note": "Results are the located occurrences of rows scoring below 3. Rows without a file location are listed in unlocated_rows; unknown, not-applicable and not-implemented rows produce no result."
+        }
+      }
+    ]
+  };
+}
+__name(buildSarif, "buildSarif");
+function renderSarif(input2) {
+  return `${JSON.stringify(buildSarif(input2), null, 2)}
+`;
+}
+__name(renderSarif, "renderSarif");
+
 // ../../src/scan/badge.ts
 var BADGE_HEIGHT = 20;
 var BADGE_RADIUS = 3;
@@ -14569,7 +14719,7 @@ function ratchetOutcome(delta, tolerance) {
 __name(ratchetOutcome, "ratchetOutcome");
 
 // ../../bin/scan.ts
-var USAGE = `leapscore-scan [scan] [<path> | --repo <owner/repo>] --out <dir> [--strict] [--fail-under <0-100> | --fail-under-band <critical|high|moderate|low>] [--baseline <report.json> [--ratchet[=<tolerance-pp>]]] [--badge <path>] [--pqc-badge <path>] [--cbom <path>] [--sha <sha>] [--engine-ref <sha>] [--score-policy frozen|legacy] [--pqc-profile nist|cnsa2] [--pqc-min-verdict <verdict> [--pqc-strict]] [--limits relaxed|bounded] [--limit <name>=<value>]...
+var USAGE = `leapscore-scan [scan] [<path> | --repo <owner/repo>] --out <dir> [--strict] [--fail-under <0-100> | --fail-under-band <critical|high|moderate|low>] [--baseline <report.json> [--ratchet[=<tolerance-pp>]]] [--badge <path>] [--pqc-badge <path>] [--cbom <path>] [--sarif <path>] [--sha <sha>] [--engine-ref <sha>] [--score-policy frozen|legacy] [--pqc-profile nist|cnsa2] [--pqc-min-verdict <verdict> [--pqc-strict]] [--limits relaxed|bounded] [--limit <name>=<value>]...
 
   scan <path>             Local directory scan (default entry): no clone, no GH-API, 28 local detectors
   --repo <owner/repo>     Remote scan subject as owner/repo (no https:// prefix, no .git suffix)
@@ -14595,6 +14745,10 @@ var USAGE = `leapscore-scan [scan] [<path> | --repo <owner/repo>] --out <dir> [-
                           reported on stderr and does not change the exit code.
   --cbom <path>           Write a CycloneDX 1.6 cryptographic bill of materials (JSON) at <path>: every algorithm, key
                           material, protocol and crypto library the crypto walk saw, with file and line. Derived from
+                          the scan only: no change to the report or score fingerprint. Written even when a gate trips.
+  --sarif <path>          Write a SARIF 2.1.0 log (JSON) at <path>: one result per located occurrence of every row
+                          scoring below 3 (every SEC-11/SEC-12 finding; other rows from their evidence pointers).
+                          Rows with no file location are listed in the run properties, never invented. Derived from
                           the scan only: no change to the report or score fingerprint. Written even when a gate trips.
   --engine-ref <sha>      Pinned engine ref for meta.engineSha7 identity (else LEAPSCORE_SHA/git/unknown)
   --score-policy <p>      Headline policy: frozen (default; unknowns disclosed as unscored) or legacy (renormalized reference as headline, one-release escape hatch)
@@ -14653,6 +14807,7 @@ function parseArgs(argv) {
     else if (a === "--badge") out.badge = argv[++i] ?? "";
     else if (a === "--pqc-badge") out.pqcBadge = argv[++i] ?? "";
     else if (a === "--cbom") out.cbom = argv[++i] ?? "";
+    else if (a === "--sarif") out.sarif = argv[++i] ?? "";
     else if (a === "--score-policy") out.scorePolicy = argv[++i];
     else if (a === "--pqc-profile") out.pqcProfile = argv[++i] ?? "";
     else if (a === "--pqc-min-verdict") out.pqcMinVerdict = argv[++i] ?? "";
@@ -14674,6 +14829,7 @@ function parseArgs(argv) {
     else if (a.startsWith("--badge=")) out.badge = a.slice("--badge=".length);
     else if (a.startsWith("--pqc-badge=")) out.pqcBadge = a.slice("--pqc-badge=".length);
     else if (a.startsWith("--cbom=")) out.cbom = a.slice("--cbom=".length);
+    else if (a.startsWith("--sarif=")) out.sarif = a.slice("--sarif=".length);
     else if (a.startsWith("--score-policy=")) out.scorePolicy = a.slice("--score-policy=".length);
     else if (a.startsWith("--pqc-profile=")) out.pqcProfile = a.slice("--pqc-profile=".length);
     else if (a.startsWith("--pqc-min-verdict=")) out.pqcMinVerdict = a.slice("--pqc-min-verdict=".length);
@@ -14965,6 +15121,7 @@ ${USAGE}`);
   let badgePath;
   let pqcBadgePath;
   let cbomPath;
+  let sarifPath;
   try {
     badgePath = parseBadgePath(args.badge);
     if (args.pqcBadge != null && args.pqcBadge.trim() === "") {
@@ -14977,6 +15134,11 @@ ${USAGE}`);
 ${USAGE}`);
     }
     cbomPath = args.cbom;
+    if (args.sarif != null && args.sarif.trim() === "") {
+      throw new Error(`missing value for --sarif <path>: expected an output path for the SARIF log
+${USAGE}`);
+    }
+    sarifPath = args.sarif;
   } catch (e) {
     stderr(e instanceof Error ? e.message : String(e));
     return EXIT_USAGE;
@@ -15017,11 +15179,11 @@ ${USAGE}`);
   const startMs = Date.now();
   const trace = [];
   if (useLocal) {
-    return await runLocalMain(args.path, { env, stdout, stderr, outDir, startMs, trace, failUnder, failUnderBand, scorePolicy, pqcProfile, pqcMinVerdict, pqcStrict: !!args.pqcStrict, limits, strict: !!args.strict, engineRef: args.engineRef, baseline, ratchet, badge: badgePath, pqcBadge: pqcBadgePath, cbom: cbomPath });
+    return await runLocalMain(args.path, { env, stdout, stderr, outDir, startMs, trace, failUnder, failUnderBand, scorePolicy, pqcProfile, pqcMinVerdict, pqcStrict: !!args.pqcStrict, limits, strict: !!args.strict, engineRef: args.engineRef, baseline, ratchet, badge: badgePath, pqcBadge: pqcBadgePath, cbom: cbomPath, sarif: sarifPath });
   }
   const repo = validateRepoSafe(args.repo, stderr);
   if (!repo) return EXIT_USAGE;
-  return await runRemoteMain(repo, { env, stdout, stderr, outDir, startMs, trace, failUnder, failUnderBand, scorePolicy, pqcProfile, pqcMinVerdict, pqcStrict: !!args.pqcStrict, limits, engineRef: args.engineRef, baseline, ratchet, badge: badgePath, pqcBadge: pqcBadgePath, cbom: cbomPath });
+  return await runRemoteMain(repo, { env, stdout, stderr, outDir, startMs, trace, failUnder, failUnderBand, scorePolicy, pqcProfile, pqcMinVerdict, pqcStrict: !!args.pqcStrict, limits, engineRef: args.engineRef, baseline, ratchet, badge: badgePath, pqcBadge: pqcBadgePath, cbom: cbomPath, sarif: sarifPath });
 }
 __name(main, "main");
 function validateRepoSafe(raw, stderr) {
@@ -15263,6 +15425,11 @@ async function writeReportsAndExit(sealed, o) {
       await mkdir(dirname(resolve2(o.cbom)), { recursive: true });
       await writeFile(o.cbom, renderCbom(cbomInputFrom(o.cryptoScan, o.facts ?? [], envelope)), "utf8");
     }
+  }
+  if (o.sarif) {
+    await mkdir(dirname(resolve2(o.sarif)), { recursive: true });
+    const meta2 = envelope.meta;
+    await writeFile(o.sarif, renderSarif({ envelope, scan: o.cryptoScan ?? void 0, engineVersion: String(meta2.engine_version ?? "") }), "utf8");
   }
   const threshold = o.failUnder;
   const bandName = o.failUnderBand;

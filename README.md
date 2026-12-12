@@ -92,7 +92,10 @@ jobs:
   `fail_under: <0-100>`; they are mutually exclusive. Either gate exits `3` while still
   writing all three report files.
 - Inputs: `path`, `fail_under`, `fail_under_band`, `strict`, `out_dir`, `engine_ref`,
-  `baseline`, `ratchet`, `badge`, `pqc_badge`, `cbom`, `limits`.
+  `baseline`, `ratchet`, `badge`, `pqc_badge`, `cbom`, `sarif`, `limits`.
+  `sarif` writes a SARIF 2.1.0 log; the Action does not upload it. Add
+  `github/codeql-action/upload-sarif` as a separate step with `security-events: write`
+  (recipes for GitHub, Jenkins and Azure DevOps: [scanner README](apps/scanner/README.md#sarif-output-and-code-scanning-recipes)).
 - Set `limits: bounded` to time-box a CI scan (240 s killer, fixed read budgets); the default
   reads the whole tree. See [Coverage limits](#coverage-limits).
 - Pin `@v1` (the moving major tag) for automatic compatible updates, `@v1.0.0` (an immutable

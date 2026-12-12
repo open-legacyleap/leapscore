@@ -29,6 +29,8 @@ export type ActionInputs = {
   pqcBadge?: string;
   /** Output path for the CycloneDX CBOM; unset = none written. */
   cbom?: string;
+  /** Output path for the SARIF 2.1.0 log; unset = none written. The Action never uploads it (no `security-events: write`). */
+  sarif?: string;
   /** Coverage limits (scan-limits): `<profile>[,<name>=<value>...]`, same grammar
    * as LEAPSCORE_LIMITS; unset = the CLI default (relaxed). */
   limits?: string;
@@ -51,6 +53,7 @@ export function readInputs(getInput: (name: string) => string = core.getInput): 
     badge: getInput('badge') || undefined,
     pqcBadge: getInput('pqc_badge') || undefined,
     cbom: getInput('cbom') || undefined,
+    sarif: getInput('sarif') || undefined,
     limits: getInput('limits') || undefined,
     pqcProfile: getInput('pqc_profile') || undefined,
     pqcMinVerdict: getInput('pqc_min_verdict') || undefined,
@@ -132,6 +135,7 @@ export function buildScanArgs(inputs: ActionInputs, scanBin: string): { cmd: str
   if (inputs.badge) args.push('--badge', inputs.badge);
   if (inputs.pqcBadge) args.push('--pqc-badge', inputs.pqcBadge);
   if (inputs.cbom) args.push('--cbom', inputs.cbom);
+  if (inputs.sarif) args.push('--sarif', inputs.sarif);
   // PQC flags pass through unchanged; validation (unknown profile, strict without a threshold) stays in the CLI, exit 2.
   if (inputs.pqcProfile) args.push('--pqc-profile', inputs.pqcProfile);
   if (inputs.pqcMinVerdict) args.push('--pqc-min-verdict', inputs.pqcMinVerdict);
@@ -214,6 +218,7 @@ export function handleExitCode(
   if (inputs.badge) deps.setOutput('badge-path', inputs.badge);
   // The CBOM is written even when a gate trips, so the output is set whenever the file exists.
   if (inputs.cbom && existsSync(inputs.cbom)) deps.setOutput('cbom-path', inputs.cbom);
+  if (inputs.sarif && existsSync(inputs.sarif)) deps.setOutput('sarif-path', inputs.sarif);
   // A refused PQC badge writes no file, so the output is set only for a badge that exists.
   if (inputs.pqcBadge && existsSync(inputs.pqcBadge)) deps.setOutput('pqc-badge-path', inputs.pqcBadge);
   const pqc = readPqc(inputs.outDir);
