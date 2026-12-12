@@ -73,14 +73,14 @@ describe('sample seal matrix (report-envelope: self-description marker)', () => 
   });
 
   it('a phase-1 snapshot sealed through the composer stays unmarked', async () => {
-    // The phase-1 path is GH-API-only and refuses without a token (exit before any
-    // request), so it runs offline on any machine; when it refuses, the composed
-    // snapshot never exists and there is nothing to mark — vacuously conformant.
+    // The phase-1 path is GH-API-only. The fetch is injected and answers 404 at once, so the test never reaches the network
+    // (an unauthenticated call hung for the full test timeout whenever the machine's GitHub quota was spent). When the
+    // scan refuses, the composed snapshot never exists and there is nothing to mark — vacuously conformant.
     const saved = { GH_TOKEN: process.env.GH_TOKEN, GITHUB_TOKEN: process.env.GITHUB_TOKEN };
     delete process.env.GH_TOKEN;
     delete process.env.GITHUB_TOKEN;
     try {
-      const res = await runPhase1Scan('https://github.com/o/r');
+      const res = await runPhase1Scan('https://github.com/o/r', { fetchImpl: (async () => new Response('{"message":"Not Found"}', { status: 404, headers: { 'content-type': 'application/json' } })) as unknown as typeof fetch });
       if (!('snapshot' in res)) return;
       const sealed = sealScan({
         facts: res.facts,
