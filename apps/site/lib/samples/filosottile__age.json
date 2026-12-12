@@ -1,9 +1,9 @@
 {
   "report": {
-    "id": "ls_mxjchn6m",
+    "id": "ls_mxjxzcz5",
     "snapshot": {
       "repo": "FiloSottile/age",
-      "scanned_at": "2026-12-11T18:54:22.937Z",
+      "scanned_at": "2026-12-12T04:56:01.451Z",
       "engine_version": "1.3.0",
       "rubric_version": "docs/rubric@tranche-a",
       "scanned_commit": "27282b6f4feedd127d810e21e119d1ca61fcbadb",
@@ -41,7 +41,7 @@
     "headline": {
       "score": 8.7,
       "canonical_score": 8.7,
-      "renormalized_score": 29.1,
+      "renormalized_score": 30.86,
       "score_policy": "frozen",
       "suppressed": false,
       "tier": "Critical",
@@ -163,10 +163,6 @@
                 {
                   "endpoint": "/repos/FiloSottile/age/contents/.github/workflows/ronn.yml",
                   "detail": "ronn.yml"
-                },
-                {
-                  "endpoint": "/repos/FiloSottile/age/contents/.github/workflows/test.yml",
-                  "detail": "test.yml"
                 }
               ],
               "facts": {
@@ -314,13 +310,13 @@
         "applicable": 9,
         "scored_sum": 5,
         "category_score": 18.51851851851852,
-        "renormalized_category_score": 23.809523809523807,
+        "renormalized_category_score": 27.77777777777778,
         "weighted_contribution": 3.7037037037037037,
-        "legacy_weighted_contribution": 10.58201058201058,
+        "legacy_weighted_contribution": 12.345679012345679,
         "status_counts": {
-          "measured": 5,
+          "measured": 4,
           "estimated": 2,
-          "unknown": 2,
+          "unknown": 3,
           "not_applicable": 0,
           "not_implemented": 4
         },
@@ -329,39 +325,9 @@
             "id": "SEC-07",
             "name": "Patch cadence & update workflow",
             "category_id": "SEC",
-            "status": "measured",
-            "score": 0,
-            "reason": "No Dependabot/Renovate automation \u2014 patch cadence is manual \u2014 per SEC-07 Red: dependency updates unmanaged \u2014 score 0.",
-            "evidence": {
-              "tool": "gh-api",
-              "tool_version": "1.0",
-              "pointers": [
-                {
-                  "endpoint": "/repos/FiloSottile/age/contents",
-                  "detail": "no bot config"
-                }
-              ],
-              "facts": {
-                "bot": {
-                  "present": false,
-                  "tool": null
-                },
-                "lockfile_age_days": 12,
-                "open_bot_prs": {
-                  "total": 0,
-                  "median_age_days": 0,
-                  "p95_age_days": 0,
-                  "oldest_ignored": 0
-                }
-              }
-            },
-            "effort": "\u26a1 \u226430 min",
-            "remediation": {
-              "quick_win": "enable Dependabot/Renovate with auto-merge on green for patch/minor updates, act on the security-only PRs first.",
-              "structural": "a scheduled patch lane (weekly security window, CI gates), environment-per-ticket to stage patches, measured SLA with an executive dashboard.",
-              "gold_standard": "Patches automated, applied within SLA (Crit \u2264 7d, High \u2264 30d), CI validates every patch, zero manual patch heroics.",
-              "effort": "\u26a1 \u226430 min"
-            }
+            "status": "unknown",
+            "unknown_measure_path": "rate-limited \u2014 retry",
+            "effort": "\u26a1 \u226430 min"
           },
           {
             "id": "SEC-01",
@@ -601,7 +567,7 @@
                 },
                 {
                   "endpoint": "crypto-rules",
-                  "detail": "crypto-rules v1.2: Ed25519\u00d71 RSA\u00d71 on core (agessh/encrypted_keys.go:9 agessh/encrypted_keys.go:10); hybrid KEX present; not examined: runtime TLS, HSM/CDN, binaries \u2014 53/53 candidate files read"
+                  "detail": "crypto-rules v1.3: Ed25519\u00d71 RSA\u00d71 on core (agessh/encrypted_keys.go:9 agessh/encrypted_keys.go:10); hybrid KEX present; not examined: runtime TLS, HSM/CDN, binaries \u2014 53/53 candidate files read"
                 }
               ],
               "facts": {
@@ -1251,7 +1217,7 @@
                 "hybrid_kex": true,
                 "hybrid_components": 0,
                 "key_material_opaque": 0,
-                "rule_pack_version": "1.2",
+                "rule_pack_version": "1.3",
                 "files_scanned": 53,
                 "files_total": 53,
                 "truncated": false,
@@ -1304,7 +1270,7 @@
                 },
                 {
                   "endpoint": "crypto-rules",
-                  "detail": "crypto-rules v1.2: red=0 (core 0) yellow=2 suppressed=0; worst cnsa-strength@tag/internal/tagtest/tagtest.go:26; not examined: runtime TLS, HSM/CDN, binaries \u2014 53/53 candidate files read"
+                  "detail": "crypto-rules v1.3: red=0 (core 0) yellow=2 suppressed=0; worst cnsa-strength@tag/internal/tagtest/tagtest.go:26; not examined: runtime TLS, HSM/CDN, binaries \u2014 53/53 candidate files read"
                 }
               ],
               "facts": {
@@ -1351,13 +1317,40 @@
                 "red_counted": 0,
                 "yellow_counted": 2,
                 "cnsa_strength": {},
+                "inventory": {
+                  "ChaCha20-Poly1305": {
+                    "core": 0,
+                    "non_core": 51,
+                    "discounted": 21
+                  },
+                  "HKDF": {
+                    "core": 0,
+                    "non_core": 19,
+                    "discounted": 4
+                  },
+                  "HMAC": {
+                    "core": 0,
+                    "non_core": 1,
+                    "discounted": 3
+                  },
+                  "scrypt": {
+                    "core": 3,
+                    "non_core": 29,
+                    "discounted": 9
+                  },
+                  "SHA-512": {
+                    "core": 0,
+                    "non_core": 2,
+                    "discounted": 0
+                  }
+                },
                 "discounted": 2,
                 "suppressed": 0,
                 "ecosystems_detected": [
                   "go"
                 ],
                 "ecosystems_uncovered": [],
-                "rule_pack_version": "1.2",
+                "rule_pack_version": "1.3",
                 "files_scanned": 53,
                 "files_total": 53,
                 "truncated": false,
@@ -1398,7 +1391,7 @@
                 },
                 {
                   "endpoint": "pqc-snapshot",
-                  "detail": "crypto-rules v1.2+pqc-snapshot pqc-2026.12-c1cf1a73acc8: 6 direct-call files (0 core); libraries go-stdlib@1.25=ready golang.org/x/crypto@v0.55.0=ready; config-selected=false; CBOM=false; not examined: runtime TLS, HSM/CDN, binaries \u2014 53/53 candidate files read"
+                  "detail": "crypto-rules v1.3+pqc-snapshot pqc-2026.12-c1cf1a73acc8: 6 direct-call files (0 core); libraries go-stdlib@1.25=ready golang.org/x/crypto@v0.55.0=ready; config-selected=false; CBOM=false; not examined: runtime TLS, HSM/CDN, binaries \u2014 53/53 candidate files read"
                 }
               ],
               "facts": {
@@ -1438,8 +1431,9 @@
                 "config_selected_files": [],
                 "cbom_present": false,
                 "cbom_path": null,
+                "cbom_excluded": [],
                 "snapshot_version": "pqc-2026.12-c1cf1a73acc8",
-                "rule_pack_version": "1.2",
+                "rule_pack_version": "1.3",
                 "centralized_max_files": 3,
                 "scattered_min_files": 6,
                 "manifest_read_budget_exhausted": false,
@@ -2682,14 +2676,14 @@
       }
     ],
     "coverage": {
-      "measured": 17,
+      "measured": 16,
       "estimated": 2,
-      "unknown": 8,
+      "unknown": 9,
       "not_applicable": 7,
       "not_implemented": 71,
-      "measured_pct": "63%",
+      "measured_pct": "59%",
       "estimated_pct": "7%",
-      "unknown_pct": "30%",
+      "unknown_pct": "33%",
       "not_applicable_pct": "7%",
       "not_implemented_pct": "68%"
     },
@@ -2852,15 +2846,6 @@
         "rule": "gh-api"
       },
       {
-        "row": "SEC-07",
-        "name": "Patch cadence & update workflow",
-        "points_lost": 3,
-        "weight_pp": "2.22pp",
-        "summary": "No Dependabot/Renovate automation \u2014 patch cadence is manual \u2014 per SEC-07 Red: dependency updates unmanaged \u2014 score 0.",
-        "evidence_file": "no bot config",
-        "rule": "gh-api"
-      },
-      {
         "row": "SEC-09",
         "name": "Input Robustness & Fuzzing",
         "points_lost": 3,
@@ -2868,9 +2853,23 @@
         "summary": "Parsing surface unknown surface; zero harnesses; no sanitizers \u2014 per SEC-09 Red: input robustness untested \u2014 score 0 (presence-only caveat).",
         "evidence_file": "no fuzz harness",
         "rule": "fuzz-inventory"
+      },
+      {
+        "row": "SEC-10",
+        "name": "Security Testing in CI",
+        "points_lost": 3,
+        "weight_pp": "2.22pp",
+        "summary": "No security CI jobs \u2014 classes none; jobs none \u2014 per SEC-10 Red: no SAST/deps/secret/image gates \u2014 score 0.",
+        "evidence_file": ".github/workflows",
+        "rule": "sec-ci-inventory"
       }
     ],
     "deep_dive_scope": [
+      {
+        "row": "SEC-07",
+        "name": "Patch cadence & update workflow",
+        "what_it_takes": "rate-limited \u2014 retry"
+      },
       {
         "row": "ECOS-02",
         "name": "Major Package Drift",
@@ -3008,10 +3007,6 @@
             {
               "endpoint": "/repos/FiloSottile/age/contents/.github/workflows/ronn.yml",
               "detail": "ronn.yml"
-            },
-            {
-              "endpoint": "/repos/FiloSottile/age/contents/.github/workflows/test.yml",
-              "detail": "test.yml"
             }
           ],
           "facts": {
@@ -3073,39 +3068,9 @@
         "id": "SEC-07",
         "name": "Patch cadence & update workflow",
         "category_id": "SEC",
-        "status": "measured",
-        "score": 0,
-        "reason": "No Dependabot/Renovate automation \u2014 patch cadence is manual \u2014 per SEC-07 Red: dependency updates unmanaged \u2014 score 0.",
-        "evidence": {
-          "tool": "gh-api",
-          "tool_version": "1.0",
-          "pointers": [
-            {
-              "endpoint": "/repos/FiloSottile/age/contents",
-              "detail": "no bot config"
-            }
-          ],
-          "facts": {
-            "bot": {
-              "present": false,
-              "tool": null
-            },
-            "lockfile_age_days": 12,
-            "open_bot_prs": {
-              "total": 0,
-              "median_age_days": 0,
-              "p95_age_days": 0,
-              "oldest_ignored": 0
-            }
-          }
-        },
-        "effort": "\u26a1 \u226430 min",
-        "remediation": {
-          "quick_win": "enable Dependabot/Renovate with auto-merge on green for patch/minor updates, act on the security-only PRs first.",
-          "structural": "a scheduled patch lane (weekly security window, CI gates), environment-per-ticket to stage patches, measured SLA with an executive dashboard.",
-          "gold_standard": "Patches automated, applied within SLA (Crit \u2264 7d, High \u2264 30d), CI validates every patch, zero manual patch heroics.",
-          "effort": "\u26a1 \u226430 min"
-        }
+        "status": "unknown",
+        "unknown_measure_path": "rate-limited \u2014 retry",
+        "effort": "\u26a1 \u226430 min"
       },
       {
         "id": "TEST-08",
@@ -3763,7 +3728,7 @@
             },
             {
               "endpoint": "crypto-rules",
-              "detail": "crypto-rules v1.2: Ed25519\u00d71 RSA\u00d71 on core (agessh/encrypted_keys.go:9 agessh/encrypted_keys.go:10); hybrid KEX present; not examined: runtime TLS, HSM/CDN, binaries \u2014 53/53 candidate files read"
+              "detail": "crypto-rules v1.3: Ed25519\u00d71 RSA\u00d71 on core (agessh/encrypted_keys.go:9 agessh/encrypted_keys.go:10); hybrid KEX present; not examined: runtime TLS, HSM/CDN, binaries \u2014 53/53 candidate files read"
             }
           ],
           "facts": {
@@ -4413,7 +4378,7 @@
             "hybrid_kex": true,
             "hybrid_components": 0,
             "key_material_opaque": 0,
-            "rule_pack_version": "1.2",
+            "rule_pack_version": "1.3",
             "files_scanned": 53,
             "files_total": 53,
             "truncated": false,
@@ -4466,7 +4431,7 @@
             },
             {
               "endpoint": "crypto-rules",
-              "detail": "crypto-rules v1.2: red=0 (core 0) yellow=2 suppressed=0; worst cnsa-strength@tag/internal/tagtest/tagtest.go:26; not examined: runtime TLS, HSM/CDN, binaries \u2014 53/53 candidate files read"
+              "detail": "crypto-rules v1.3: red=0 (core 0) yellow=2 suppressed=0; worst cnsa-strength@tag/internal/tagtest/tagtest.go:26; not examined: runtime TLS, HSM/CDN, binaries \u2014 53/53 candidate files read"
             }
           ],
           "facts": {
@@ -4513,13 +4478,40 @@
             "red_counted": 0,
             "yellow_counted": 2,
             "cnsa_strength": {},
+            "inventory": {
+              "ChaCha20-Poly1305": {
+                "core": 0,
+                "non_core": 51,
+                "discounted": 21
+              },
+              "HKDF": {
+                "core": 0,
+                "non_core": 19,
+                "discounted": 4
+              },
+              "HMAC": {
+                "core": 0,
+                "non_core": 1,
+                "discounted": 3
+              },
+              "scrypt": {
+                "core": 3,
+                "non_core": 29,
+                "discounted": 9
+              },
+              "SHA-512": {
+                "core": 0,
+                "non_core": 2,
+                "discounted": 0
+              }
+            },
             "discounted": 2,
             "suppressed": 0,
             "ecosystems_detected": [
               "go"
             ],
             "ecosystems_uncovered": [],
-            "rule_pack_version": "1.2",
+            "rule_pack_version": "1.3",
             "files_scanned": 53,
             "files_total": 53,
             "truncated": false,
@@ -4560,7 +4552,7 @@
             },
             {
               "endpoint": "pqc-snapshot",
-              "detail": "crypto-rules v1.2+pqc-snapshot pqc-2026.12-c1cf1a73acc8: 6 direct-call files (0 core); libraries go-stdlib@1.25=ready golang.org/x/crypto@v0.55.0=ready; config-selected=false; CBOM=false; not examined: runtime TLS, HSM/CDN, binaries \u2014 53/53 candidate files read"
+              "detail": "crypto-rules v1.3+pqc-snapshot pqc-2026.12-c1cf1a73acc8: 6 direct-call files (0 core); libraries go-stdlib@1.25=ready golang.org/x/crypto@v0.55.0=ready; config-selected=false; CBOM=false; not examined: runtime TLS, HSM/CDN, binaries \u2014 53/53 candidate files read"
             }
           ],
           "facts": {
@@ -4600,8 +4592,9 @@
             "config_selected_files": [],
             "cbom_present": false,
             "cbom_path": null,
+            "cbom_excluded": [],
             "snapshot_version": "pqc-2026.12-c1cf1a73acc8",
-            "rule_pack_version": "1.2",
+            "rule_pack_version": "1.3",
             "centralized_max_files": 3,
             "scattered_min_files": 6,
             "manifest_read_budget_exhausted": false,
@@ -5342,8 +5335,8 @@
       "classes": [
         {
           "class": "sprint",
-          "pp": 12.944444444444445,
-          "cumulative_pp": 12.944444444444445,
+          "pp": 10.722222222222221,
+          "cumulative_pp": 10.722222222222221,
           "arrival": "not-reached",
           "steps": [
             {
@@ -5359,13 +5352,6 @@
               "recoverable_pp": 2.5,
               "effort": "\u26a1 \u226430 min",
               "quick_win": "enforce branch protection with required reviews on core paths, ban direct pushes, add a PR-size lint (split > 400-LOC PRs), publish review-coverage metrics."
-            },
-            {
-              "row": "SEC-07",
-              "name": "Patch cadence & update workflow",
-              "recoverable_pp": 2.2222222222222223,
-              "effort": "\u26a1 \u226430 min",
-              "quick_win": "enable Dependabot/Renovate with auto-merge on green for patch/minor updates, act on the security-only PRs first."
             },
             {
               "row": "SEC-02",
@@ -5414,8 +5400,8 @@
         {
           "class": "quarter",
           "pp": 6.981481481481481,
-          "cumulative_pp": 19.925925925925924,
-          "arrival": "combined",
+          "cumulative_pp": 17.703703703703702,
+          "arrival": "not-reached",
           "steps": [
             {
               "row": "VEL-08",
@@ -5457,7 +5443,7 @@
         {
           "class": "structural",
           "pp": 6.925925925925926,
-          "cumulative_pp": 26.851851851851848,
+          "cumulative_pp": 24.629629629629626,
           "arrival": "combined",
           "steps": [
             {
@@ -5491,14 +5477,14 @@
           ]
         }
       ],
-      "unreached_rows": 79,
+      "unreached_rows": 80,
       "terminal": false
     },
     "identity": {
       "subject": {
         "repo": "FiloSottile/age",
         "commit": "27282b6f4feedd127d810e21e119d1ca61fcbadb",
-        "scanned_at": "2026-12-11T18:54:22.937Z"
+        "scanned_at": "2026-12-12T04:56:01.451Z"
       },
       "shape": {
         "status": "measured",
@@ -5743,10 +5729,10 @@
     "repo": "FiloSottile/age",
     "repoUrl": "https://github.com/FiloSottile/age",
     "repoSlug": "filosottile__age",
-    "engineSha7": "6b9bca3",
-    "runId": "filosottile__age__6b9bca3__2026-12-11T185422-937Z",
-    "ranAt": "2026-12-11T18:54:22.937Z",
-    "durationMs": 3143,
+    "engineSha7": "02abace",
+    "runId": "filosottile__age__02abace__2026-12-12T045601-451Z",
+    "ranAt": "2026-12-12T04:56:01.451Z",
+    "durationMs": 30439,
     "budgetMs": 240000,
     "repoSha": "27282b6f4feedd127d810e21e119d1ca61fcbadb",
     "score": 8.7,
@@ -5755,21 +5741,21 @@
     "status": "degraded",
     "engine_version": "1.3.0",
     "rubric_version": "docs/rubric@tranche-a",
-    "filename": "filosottile__age__6b9bca3__2026-12-11T185422-937Z.json",
+    "filename": "filosottile__age__02abace__2026-12-12T045601-451Z.json",
     "coverage": {
-      "measured": 17,
+      "measured": 16,
       "estimated": 2,
-      "unknown": 8,
+      "unknown": 9,
       "not_applicable": 7,
       "not_implemented": 71,
-      "measured_pct": "63%",
+      "measured_pct": "59%",
       "estimated_pct": "7%",
-      "unknown_pct": "30%",
+      "unknown_pct": "33%",
       "not_applicable_pct": "7%",
       "not_implemented_pct": "68%"
     },
     "contractVersion": 1,
-    "score_fingerprint": "70334c5e55efd7e213d0bd728c4e31ee9a6d740aaed5be0384159c9ff74cf2f3",
+    "score_fingerprint": "cdb6814a7e3a2ee53f2db08982f08f47a710c9693182c2f97b9955205db7ac4c",
     "fingerprint_version": 3,
     "requested_indicators": [
       "ARCH-01",
@@ -5821,8 +5807,8 @@
       "type": "start"
     },
     {
-      "ts": 2,
-      "elapsedMs": 2,
+      "ts": 1,
+      "elapsedMs": 1,
       "label": "Budget 240s \u00b7 34 indicators",
       "type": "meta"
     },
@@ -5839,249 +5825,249 @@
       "type": "trace"
     },
     {
+      "ts": 199,
+      "elapsedMs": 199,
+      "label": "Ingested FiloSottile/age \u2014 normalized",
+      "type": "progress"
+    },
+    {
       "ts": 198,
       "elapsedMs": 198,
       "label": "Ingested FiloSottile/age \u2014 normalized",
-      "type": "progress"
-    },
-    {
-      "ts": 197,
-      "elapsedMs": 197,
-      "label": "Ingested FiloSottile/age \u2014 normalized",
       "type": "trace"
     },
     {
-      "ts": 2497,
-      "elapsedMs": 2497,
-      "label": "GH detectors \u2014 6/6 complete",
+      "ts": 29912,
+      "elapsedMs": 29912,
+      "label": "GH detectors \u2014 5/6 complete",
       "type": "progress"
     },
     {
-      "ts": 2496,
-      "elapsedMs": 2496,
-      "label": "GH detectors \u2014 6/6 complete",
+      "ts": 29911,
+      "elapsedMs": 29911,
+      "label": "GH detectors \u2014 5/6 complete",
       "type": "trace"
     },
     {
-      "ts": 2497,
-      "elapsedMs": 2497,
+      "ts": 29912,
+      "elapsedMs": 29912,
       "label": "Clone \u2014 shallow clone starting",
       "type": "progress"
     },
     {
-      "ts": 2496,
-      "elapsedMs": 2496,
+      "ts": 29911,
+      "elapsedMs": 29911,
       "label": "Clone \u2014 shallow clone starting",
       "type": "trace"
     },
     {
-      "ts": 3136,
-      "elapsedMs": 3136,
-      "label": "Clone \u2014 0.4s \u00b7 commit 27282b6",
+      "ts": 30431,
+      "elapsedMs": 30431,
+      "label": "Clone \u2014 0.3s \u00b7 commit 27282b6",
       "type": "trace"
     },
     {
-      "ts": 3136,
-      "elapsedMs": 3136,
-      "label": "Sniff \u2014 1 ecosystems in 11ms",
+      "ts": 30431,
+      "elapsedMs": 30431,
+      "label": "Sniff \u2014 1 ecosystems in 12ms",
       "type": "trace"
     },
     {
-      "ts": 3136,
-      "elapsedMs": 3136,
+      "ts": 30431,
+      "elapsedMs": 30431,
       "label": "Archetype \u2014 unknown (low)",
       "type": "trace"
     },
     {
-      "ts": 3136,
-      "elapsedMs": 3136,
+      "ts": 30431,
+      "elapsedMs": 30431,
       "label": "Identity \u2014 99 files \u00b7 ~12000 lines \u00b7 1 languages",
       "type": "trace"
     },
     {
-      "ts": 3136,
-      "elapsedMs": 3136,
+      "ts": 30431,
+      "elapsedMs": 30431,
       "label": "Skipped not_applicable: TEST-03, TEST-05, PERF-02, PERF-06, DATA-01",
       "type": "trace"
     },
     {
-      "ts": 3136,
-      "elapsedMs": 3136,
-      "label": "ECOS-01 \u2014 69ms \u00b7 measured",
+      "ts": 30431,
+      "elapsedMs": 30431,
+      "label": "ECOS-01 \u2014 49ms \u00b7 measured",
       "type": "trace"
     },
     {
-      "ts": 3136,
-      "elapsedMs": 3136,
+      "ts": 30431,
+      "elapsedMs": 30431,
       "label": "ECOS-02 \u2014 19ms \u00b7 unknown (cap)",
       "type": "trace"
     },
     {
-      "ts": 3136,
-      "elapsedMs": 3136,
-      "label": "ECOS-03 \u2014 159ms \u00b7 unknown (cap)",
+      "ts": 30431,
+      "elapsedMs": 30431,
+      "label": "ECOS-03 \u2014 134ms \u00b7 unknown (cap)",
       "type": "trace"
     },
     {
-      "ts": 3136,
-      "elapsedMs": 3136,
-      "label": "ECOS-05 \u2014 78ms \u00b7 unknown (cap)",
+      "ts": 30431,
+      "elapsedMs": 30431,
+      "label": "ECOS-05 \u2014 72ms \u00b7 unknown (cap)",
       "type": "trace"
     },
     {
-      "ts": 3136,
-      "elapsedMs": 3136,
-      "label": "ECOS-07 \u2014 56ms \u00b7 measured",
+      "ts": 30431,
+      "elapsedMs": 30431,
+      "label": "ECOS-07 \u2014 54ms \u00b7 measured",
       "type": "trace"
     },
     {
-      "ts": 3136,
-      "elapsedMs": 3136,
+      "ts": 30431,
+      "elapsedMs": 30431,
       "label": "SEC-01 \u2014 19ms \u00b7 unknown (cap)",
       "type": "trace"
     },
     {
-      "ts": 3136,
-      "elapsedMs": 3136,
-      "label": "SEC-06 \u2014 5ms \u00b7 unknown (cap)",
+      "ts": 30431,
+      "elapsedMs": 30431,
+      "label": "SEC-06 \u2014 6ms \u00b7 unknown (cap)",
       "type": "trace"
     },
     {
-      "ts": 3136,
-      "elapsedMs": 3136,
-      "label": "SEC-02 \u2014 240ms \u00b7 measured",
+      "ts": 30431,
+      "elapsedMs": 30431,
+      "label": "SEC-02 \u2014 213ms \u00b7 measured",
       "type": "trace"
     },
     {
-      "ts": 3136,
-      "elapsedMs": 3136,
-      "label": "ARCH-01 \u2014 5ms \u00b7 unknown (cap)",
+      "ts": 30431,
+      "elapsedMs": 30431,
+      "label": "ARCH-01 \u2014 6ms \u00b7 unknown (cap)",
       "type": "trace"
     },
     {
-      "ts": 3136,
-      "elapsedMs": 3136,
-      "label": "ARCH-08 \u2014 5ms \u00b7 unknown (cap)",
+      "ts": 30431,
+      "elapsedMs": 30431,
+      "label": "ARCH-08 \u2014 6ms \u00b7 unknown (cap)",
       "type": "trace"
     },
     {
-      "ts": 3136,
-      "elapsedMs": 3136,
-      "label": "ARCH-05 \u2014 10ms \u00b7 unknown (cap)",
+      "ts": 30431,
+      "elapsedMs": 30431,
+      "label": "ARCH-05 \u2014 11ms \u00b7 unknown (cap)",
       "type": "trace"
     },
     {
-      "ts": 3136,
-      "elapsedMs": 3136,
-      "label": "DOCS-01 \u2014 23ms \u00b7 measured",
+      "ts": 30431,
+      "elapsedMs": 30431,
+      "label": "DOCS-01 \u2014 24ms \u00b7 measured",
       "type": "trace"
     },
     {
-      "ts": 3136,
-      "elapsedMs": 3136,
+      "ts": 30431,
+      "elapsedMs": 30431,
       "label": "DOCS-03 \u2014 12ms \u00b7 measured",
       "type": "trace"
     },
     {
-      "ts": 3136,
-      "elapsedMs": 3136,
-      "label": "DOCS-04 \u2014 23ms \u00b7 measured",
+      "ts": 30431,
+      "elapsedMs": 30431,
+      "label": "DOCS-04 \u2014 24ms \u00b7 measured",
       "type": "trace"
     },
     {
-      "ts": 3136,
-      "elapsedMs": 3136,
+      "ts": 30431,
+      "elapsedMs": 30431,
       "label": "DOCS-08 \u2014 12ms \u00b7 measured",
       "type": "trace"
     },
     {
-      "ts": 3136,
-      "elapsedMs": 3136,
-      "label": "DOCS-09 \u2014 26ms \u00b7 measured",
+      "ts": 30431,
+      "elapsedMs": 30431,
+      "label": "DOCS-09 \u2014 28ms \u00b7 measured",
       "type": "trace"
     },
     {
-      "ts": 3136,
-      "elapsedMs": 3136,
-      "label": "ECOS-06 \u2014 20ms \u00b7 measured",
+      "ts": 30431,
+      "elapsedMs": 30431,
+      "label": "ECOS-06 \u2014 21ms \u00b7 measured",
       "type": "trace"
     },
     {
-      "ts": 3136,
-      "elapsedMs": 3136,
-      "label": "ECOS-08 \u2014 155ms \u00b7 measured",
+      "ts": 30431,
+      "elapsedMs": 30431,
+      "label": "ECOS-08 \u2014 134ms \u00b7 measured",
       "type": "trace"
     },
     {
-      "ts": 3136,
-      "elapsedMs": 3136,
-      "label": "SEC-09 \u2014 21ms \u00b7 measured",
+      "ts": 30431,
+      "elapsedMs": 30431,
+      "label": "SEC-09 \u2014 24ms \u00b7 measured",
       "type": "trace"
     },
     {
-      "ts": 3136,
-      "elapsedMs": 3136,
-      "label": "SEC-10 \u2014 26ms \u00b7 measured",
+      "ts": 30431,
+      "elapsedMs": 30431,
+      "label": "SEC-10 \u2014 28ms \u00b7 measured",
       "type": "trace"
     },
     {
-      "ts": 3136,
-      "elapsedMs": 3136,
-      "label": "SEC-11 \u2014 183ms \u00b7 measured",
+      "ts": 30431,
+      "elapsedMs": 30431,
+      "label": "SEC-11 \u2014 153ms \u00b7 measured",
       "type": "trace"
     },
     {
-      "ts": 3136,
-      "elapsedMs": 3136,
-      "label": "SEC-12 \u2014 186ms \u00b7 measured",
+      "ts": 30431,
+      "elapsedMs": 30431,
+      "label": "SEC-12 \u2014 153ms \u00b7 measured",
       "type": "trace"
     },
     {
-      "ts": 3136,
-      "elapsedMs": 3136,
-      "label": "SEC-13 \u2014 188ms \u00b7 measured",
+      "ts": 30431,
+      "elapsedMs": 30431,
+      "label": "SEC-13 \u2014 157ms \u00b7 measured",
       "type": "trace"
     },
     {
-      "ts": 3137,
-      "elapsedMs": 3137,
+      "ts": 30432,
+      "elapsedMs": 30432,
       "label": "Clone detectors \u2014 15/28 complete",
       "type": "progress"
     },
     {
-      "ts": 3136,
-      "elapsedMs": 3136,
+      "ts": 30431,
+      "elapsedMs": 30431,
       "label": "Clone detectors \u2014 15/28 complete",
       "type": "trace"
     },
     {
-      "ts": 3137,
-      "elapsedMs": 3137,
+      "ts": 30432,
+      "elapsedMs": 30432,
       "label": "Scoring \u2014 gates evaluated",
       "type": "progress"
     },
     {
-      "ts": 3136,
-      "elapsedMs": 3136,
+      "ts": 30431,
+      "elapsedMs": 30431,
       "label": "Scoring \u2014 gates evaluated",
       "type": "trace"
     },
     {
-      "ts": 3136,
-      "elapsedMs": 3136,
-      "label": "Seal \u2014 degraded \u00b7 21/34 measured",
+      "ts": 30432,
+      "elapsedMs": 30432,
+      "label": "Seal \u2014 degraded \u00b7 20/34 measured",
       "type": "trace"
     },
     {
-      "ts": 3143,
-      "elapsedMs": 3143,
+      "ts": 30439,
+      "elapsedMs": 30439,
       "label": "Scoring \u2014 gates evaluated",
       "type": "scoring"
     },
     {
-      "ts": 3143,
-      "elapsedMs": 3143,
-      "label": "Sealed \u2014 degraded \u00b7 17/27 measured",
+      "ts": 30439,
+      "elapsedMs": 30439,
+      "label": "Sealed \u2014 degraded \u00b7 16/27 measured",
       "type": "sealed",
       "pct": 100
     }

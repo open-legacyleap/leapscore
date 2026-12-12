@@ -28,8 +28,8 @@ describe("5.1 the card renders the sealed block through the contract helpers", (
   it("states subject, shape, size, and stack from the sealed scan", () => {
     const html = cardHtml(fixture);
     expect(html).toContain("maven-multi-module");
-    expect(html).toContain("commit 6b9bca3");
-    expect(html).toContain("2026-12-11T18:54:37.961Z");
+    expect(html).toContain("commit 02abace");
+    expect(html).toContain("2026-12-12T04:54:59.356Z");
     // Size: measured counts and a measured line magnitude (no approximation marker).
     expect(html).toContain("10");
     expect(html).toContain("30");
@@ -120,7 +120,7 @@ describe("7.1 the committed sample's identity is the sealed one", () => {
   it("the fixture's identity subject is the scanned directory name", () => {
     expect(fixture.identity?.subject.repo).toBe(fixture.snapshot.repo);
     expect(fixture.identity?.subject.repo).toBe("maven-multi-module");
-    expect(fixture.identity?.subject.commit).toBe("6b9bca30b2b37dffb1975d5d064205ad1601da2c");
+    expect(fixture.identity?.subject.commit).toBe("02abace83af5949bb19bea6ac02f57aa126d9d0b");
   });
 
   it("the fixture block typechecks as a ReportIdentity", async () => {
@@ -138,7 +138,7 @@ describe("5.5 / 5.6 / 5.7 sample, absent block, and suppression", () => {
     const html = cardHtml(fixture);
     const card = html.slice(html.indexOf('data-testid="identity-card"'));
     expect(card).toMatch(/Illustrative sample/);
-    expect(card.indexOf("Illustrative sample")).toBeLessThan(card.indexOf("commit 6b9bca3"));
+    expect(card.indexOf("Illustrative sample")).toBeLessThan(card.indexOf("commit 02abace"));
   });
 
   it("renders no card and no error for a pre-change envelope", () => {

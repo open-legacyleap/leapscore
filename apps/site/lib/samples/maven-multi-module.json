@@ -1,12 +1,12 @@
 {
   "report": {
-    "id": "ls_mxjchymi",
+    "id": "ls_mxjxy0ws",
     "snapshot": {
       "repo": "maven-multi-module",
-      "scanned_at": "2026-12-11T18:54:37.961Z",
+      "scanned_at": "2026-12-12T04:54:59.356Z",
       "engine_version": "1.3.0",
       "rubric_version": "docs/rubric@tranche-a",
-      "scanned_commit": "6b9bca30b2b37dffb1975d5d064205ad1601da2c",
+      "scanned_commit": "02abace83af5949bb19bea6ac02f57aa126d9d0b",
       "snapshot_versions": {
         "eol-snapshot": "eol-2026.10-1c0bd1337838",
         "advisory-snapshot": "adv-2026.10-ad855d8189da",
@@ -504,7 +504,7 @@
               "pointers": [
                 {
                   "endpoint": "crypto-rules",
-                  "detail": "crypto-rules v1.2: no classical asymmetric use found in source; hybrid KEX none; not examined: runtime TLS, HSM/CDN, binaries \u2014 9/9 candidate files read"
+                  "detail": "crypto-rules v1.3: no classical asymmetric use found in source; hybrid KEX none; not examined: runtime TLS, HSM/CDN, binaries \u2014 9/9 candidate files read"
                 }
               ],
               "facts": {
@@ -520,7 +520,7 @@
                 "hybrid_kex": false,
                 "hybrid_components": 0,
                 "key_material_opaque": 0,
-                "rule_pack_version": "1.2",
+                "rule_pack_version": "1.3",
                 "files_scanned": 9,
                 "files_total": 9,
                 "truncated": false,
@@ -546,14 +546,14 @@
             "category_id": "SEC",
             "status": "estimated",
             "score": 3,
-            "reason": "No weak or legacy primitives found by rule pack v1.2 across java \u2014 per SEC-12 Green \u2014 score 3 (estimated).",
+            "reason": "No weak or legacy primitives found by rule pack v1.3 across java \u2014 per SEC-12 Green \u2014 score 3 (estimated).",
             "evidence": {
               "tool": "crypto-rules",
               "tool_version": "1.0",
               "pointers": [
                 {
                   "endpoint": "crypto-rules",
-                  "detail": "crypto-rules v1.2: red=0 (core 0) yellow=0 suppressed=0; not examined: runtime TLS, HSM/CDN, binaries \u2014 9/9 candidate files read"
+                  "detail": "crypto-rules v1.3: red=0 (core 0) yellow=0 suppressed=0; not examined: runtime TLS, HSM/CDN, binaries \u2014 9/9 candidate files read"
                 }
               ],
               "facts": {
@@ -563,13 +563,14 @@
                 "red_counted": 0,
                 "yellow_counted": 0,
                 "cnsa_strength": {},
+                "inventory": {},
                 "discounted": 0,
                 "suppressed": 0,
                 "ecosystems_detected": [
                   "java"
                 ],
                 "ecosystems_uncovered": [],
-                "rule_pack_version": "1.2",
+                "rule_pack_version": "1.3",
                 "files_scanned": 9,
                 "files_total": 9,
                 "truncated": false,
@@ -602,7 +603,7 @@
               "pointers": [
                 {
                   "endpoint": "pqc-snapshot",
-                  "detail": "crypto-rules v1.2+pqc-snapshot pqc-2026.12-c1cf1a73acc8: 0 direct-call files (0 core); libraries none resolved; config-selected=false; CBOM=false; agility not demonstrable: no crypto call sites or libraries found in source; not examined: runtime TLS, HSM/CDN, binaries \u2014 9/9 candidate files read"
+                  "detail": "crypto-rules v1.3+pqc-snapshot pqc-2026.12-c1cf1a73acc8: 0 direct-call files (0 core); libraries none resolved; config-selected=false; CBOM=false; agility not demonstrable: no crypto call sites or libraries found in source; not examined: runtime TLS, HSM/CDN, binaries \u2014 9/9 candidate files read"
                 }
               ],
               "facts": {
@@ -616,8 +617,9 @@
                 "config_selected_files": [],
                 "cbom_present": false,
                 "cbom_path": null,
+                "cbom_excluded": [],
                 "snapshot_version": "pqc-2026.12-c1cf1a73acc8",
-                "rule_pack_version": "1.2",
+                "rule_pack_version": "1.3",
                 "centralized_max_files": 3,
                 "scattered_min_files": 6,
                 "manifest_read_budget_exhausted": false,
@@ -1163,7 +1165,7 @@
             "name": "Code Churn vs. Defect Hot Spots",
             "category_id": "ARCH",
             "status": "unknown",
-            "unknown_measure_path": "history too thin: 109 commits / 104d (< 200 commits or < 180d) \u2014 run a git hot-spot analysis over \u2265200 commits and \u22656 months of history (git log --name-only + bugfix subject correlation)",
+            "unknown_measure_path": "history too thin: 113 commits / 104d (< 200 commits or < 180d) \u2014 run a git hot-spot analysis over \u2265200 commits and \u22656 months of history (git log --name-only + bugfix subject correlation)",
             "effort": "\ud83d\udd36 ~2\u20134 h"
           },
           {
@@ -2207,7 +2209,7 @@
       {
         "row": "ARCH-05",
         "name": "Code Churn vs. Defect Hot Spots",
-        "what_it_takes": "history too thin: 109 commits / 104d (< 200 commits or < 180d) \u2014 run a git hot-spot analysis over \u2265200 commits and \u22656 months of history (git log --name-only + bugfix subject correlation)"
+        "what_it_takes": "history too thin: 113 commits / 104d (< 200 commits or < 180d) \u2014 run a git hot-spot analysis over \u2265200 commits and \u22656 months of history (git log --name-only + bugfix subject correlation)"
       },
       {
         "row": "TEST-03",
@@ -2551,7 +2553,7 @@
         "name": "Code Churn vs. Defect Hot Spots",
         "category_id": "ARCH",
         "status": "unknown",
-        "unknown_measure_path": "history too thin: 109 commits / 104d (< 200 commits or < 180d) \u2014 run a git hot-spot analysis over \u2265200 commits and \u22656 months of history (git log --name-only + bugfix subject correlation)",
+        "unknown_measure_path": "history too thin: 113 commits / 104d (< 200 commits or < 180d) \u2014 run a git hot-spot analysis over \u2265200 commits and \u22656 months of history (git log --name-only + bugfix subject correlation)",
         "effort": "\ud83d\udd36 ~2\u20134 h"
       },
       {
@@ -2922,7 +2924,7 @@
           "pointers": [
             {
               "endpoint": "crypto-rules",
-              "detail": "crypto-rules v1.2: no classical asymmetric use found in source; hybrid KEX none; not examined: runtime TLS, HSM/CDN, binaries \u2014 9/9 candidate files read"
+              "detail": "crypto-rules v1.3: no classical asymmetric use found in source; hybrid KEX none; not examined: runtime TLS, HSM/CDN, binaries \u2014 9/9 candidate files read"
             }
           ],
           "facts": {
@@ -2938,7 +2940,7 @@
             "hybrid_kex": false,
             "hybrid_components": 0,
             "key_material_opaque": 0,
-            "rule_pack_version": "1.2",
+            "rule_pack_version": "1.3",
             "files_scanned": 9,
             "files_total": 9,
             "truncated": false,
@@ -2964,14 +2966,14 @@
         "category_id": "SEC",
         "status": "estimated",
         "score": 3,
-        "reason": "No weak or legacy primitives found by rule pack v1.2 across java \u2014 per SEC-12 Green \u2014 score 3 (estimated).",
+        "reason": "No weak or legacy primitives found by rule pack v1.3 across java \u2014 per SEC-12 Green \u2014 score 3 (estimated).",
         "evidence": {
           "tool": "crypto-rules",
           "tool_version": "1.0",
           "pointers": [
             {
               "endpoint": "crypto-rules",
-              "detail": "crypto-rules v1.2: red=0 (core 0) yellow=0 suppressed=0; not examined: runtime TLS, HSM/CDN, binaries \u2014 9/9 candidate files read"
+              "detail": "crypto-rules v1.3: red=0 (core 0) yellow=0 suppressed=0; not examined: runtime TLS, HSM/CDN, binaries \u2014 9/9 candidate files read"
             }
           ],
           "facts": {
@@ -2981,13 +2983,14 @@
             "red_counted": 0,
             "yellow_counted": 0,
             "cnsa_strength": {},
+            "inventory": {},
             "discounted": 0,
             "suppressed": 0,
             "ecosystems_detected": [
               "java"
             ],
             "ecosystems_uncovered": [],
-            "rule_pack_version": "1.2",
+            "rule_pack_version": "1.3",
             "files_scanned": 9,
             "files_total": 9,
             "truncated": false,
@@ -3020,7 +3023,7 @@
           "pointers": [
             {
               "endpoint": "pqc-snapshot",
-              "detail": "crypto-rules v1.2+pqc-snapshot pqc-2026.12-c1cf1a73acc8: 0 direct-call files (0 core); libraries none resolved; config-selected=false; CBOM=false; agility not demonstrable: no crypto call sites or libraries found in source; not examined: runtime TLS, HSM/CDN, binaries \u2014 9/9 candidate files read"
+              "detail": "crypto-rules v1.3+pqc-snapshot pqc-2026.12-c1cf1a73acc8: 0 direct-call files (0 core); libraries none resolved; config-selected=false; CBOM=false; agility not demonstrable: no crypto call sites or libraries found in source; not examined: runtime TLS, HSM/CDN, binaries \u2014 9/9 candidate files read"
             }
           ],
           "facts": {
@@ -3034,8 +3037,9 @@
             "config_selected_files": [],
             "cbom_present": false,
             "cbom_path": null,
+            "cbom_excluded": [],
             "snapshot_version": "pqc-2026.12-c1cf1a73acc8",
-            "rule_pack_version": "1.2",
+            "rule_pack_version": "1.3",
             "centralized_max_files": 3,
             "scattered_min_files": 6,
             "manifest_read_budget_exhausted": false,
@@ -3903,8 +3907,8 @@
     "identity": {
       "subject": {
         "repo": "maven-multi-module",
-        "commit": "6b9bca30b2b37dffb1975d5d064205ad1601da2c",
-        "scanned_at": "2026-12-11T18:54:37.961Z"
+        "commit": "02abace83af5949bb19bea6ac02f57aa126d9d0b",
+        "scanned_at": "2026-12-12T04:54:59.356Z"
       },
       "shape": {
         "status": "measured",
@@ -4086,19 +4090,19 @@
     "repo": "maven-multi-module",
     "repoUrl": "file://maven-multi-module",
     "repoSlug": "maven-multi-module",
-    "engineSha7": "6b9bca3",
-    "runId": "maven-multi-module__6b9bca3__2026-12-11T185437-961Z",
-    "ranAt": "2026-12-11T18:54:37.961Z",
-    "durationMs": 1934,
+    "engineSha7": "02abace",
+    "runId": "maven-multi-module__02abace__2026-12-12T045459-356Z",
+    "ranAt": "2026-12-12T04:54:59.356Z",
+    "durationMs": 1811,
     "budgetMs": 240000,
-    "repoSha": "6b9bca30b2b37dffb1975d5d064205ad1601da2c",
+    "repoSha": "02abace83af5949bb19bea6ac02f57aa126d9d0b",
     "score": 10.9,
     "tier": "Critical",
     "tier_legacy": "Critical",
     "status": "degraded",
     "engine_version": "1.3.0",
     "rubric_version": "docs/rubric@tranche-a",
-    "filename": "maven-multi-module__6b9bca3__2026-12-11T185437-961Z.json",
+    "filename": "maven-multi-module__02abace__2026-12-12T045459-356Z.json",
     "coverage": {
       "measured": 14,
       "estimated": 3,
@@ -4112,7 +4116,7 @@
       "not_implemented_pct": "68%"
     },
     "contractVersion": 1,
-    "score_fingerprint": "ced2d183ea1bb2412465817c9e69e861c7bab6c4bd577e41a6c0103c35296ad7",
+    "score_fingerprint": "5db4380175a838cc1d9199b2539409bc5a4b3c602bff43b5275c8a10571b63ac",
     "fingerprint_version": 3,
     "requested_indicators": [
       "ARCH-01",
@@ -4164,242 +4168,242 @@
       "type": "start"
     },
     {
-      "ts": 3,
-      "elapsedMs": 3,
+      "ts": 2,
+      "elapsedMs": 2,
       "label": "Budget 240s \u00b7 28 indicators (local)",
       "type": "meta"
     },
     {
-      "ts": 1,
-      "elapsedMs": 1,
+      "ts": 0,
+      "elapsedMs": 0,
       "label": "Budget 240s \u00b7 28 indicators (local, no clone)",
       "type": "trace"
     },
     {
-      "ts": 1,
-      "elapsedMs": 1,
+      "ts": 0,
+      "elapsedMs": 0,
       "label": "Limits \u2014 relaxed",
       "type": "trace"
     },
     {
-      "ts": 7,
-      "elapsedMs": 7,
+      "ts": 8,
+      "elapsedMs": 8,
       "label": "Tree walk \u2014 10 files, sampleN full (canonical sorted order)",
       "type": "trace"
     },
     {
-      "ts": 12,
-      "elapsedMs": 12,
+      "ts": 13,
+      "elapsedMs": 13,
       "label": "Sniff \u2014 4 ecosystems (local, no clone)",
       "type": "trace"
     },
     {
-      "ts": 24,
-      "elapsedMs": 24,
+      "ts": 25,
+      "elapsedMs": 25,
       "label": "Archetype \u2014 mixed (low)",
       "type": "trace"
     },
     {
-      "ts": 33,
-      "elapsedMs": 33,
+      "ts": 35,
+      "elapsedMs": 35,
       "label": "Identity \u2014 10 files \u00b7 64 lines \u00b7 1 languages",
       "type": "trace"
     },
     {
-      "ts": 33,
-      "elapsedMs": 33,
+      "ts": 35,
+      "elapsedMs": 35,
       "label": "Skipped not_applicable: PERF-02, PERF-06, DATA-01",
       "type": "trace"
     },
     {
-      "ts": 1927,
-      "elapsedMs": 1927,
-      "label": "ECOS-01 \u2014 44ms \u00b7 measured",
+      "ts": 1804,
+      "elapsedMs": 1804,
+      "label": "ECOS-01 \u2014 46ms \u00b7 measured",
       "type": "trace"
     },
     {
-      "ts": 1927,
-      "elapsedMs": 1927,
-      "label": "ECOS-02 \u2014 21ms \u00b7 measured",
+      "ts": 1804,
+      "elapsedMs": 1804,
+      "label": "ECOS-02 \u2014 22ms \u00b7 measured",
       "type": "trace"
     },
     {
-      "ts": 1927,
-      "elapsedMs": 1927,
-      "label": "ECOS-03 \u2014 21ms \u00b7 unknown (cap)",
+      "ts": 1804,
+      "elapsedMs": 1804,
+      "label": "ECOS-03 \u2014 22ms \u00b7 unknown (cap)",
       "type": "trace"
     },
     {
-      "ts": 1927,
-      "elapsedMs": 1927,
-      "label": "ECOS-05 \u2014 54ms \u00b7 estimated",
+      "ts": 1804,
+      "elapsedMs": 1804,
+      "label": "ECOS-05 \u2014 56ms \u00b7 estimated",
       "type": "trace"
     },
     {
-      "ts": 1927,
-      "elapsedMs": 1927,
-      "label": "ECOS-07 \u2014 47ms \u00b7 measured",
+      "ts": 1804,
+      "elapsedMs": 1804,
+      "label": "ECOS-07 \u2014 49ms \u00b7 measured",
       "type": "trace"
     },
     {
-      "ts": 1927,
-      "elapsedMs": 1927,
-      "label": "SEC-01 \u2014 23ms \u00b7 unknown (cap)",
+      "ts": 1804,
+      "elapsedMs": 1804,
+      "label": "SEC-01 \u2014 21ms \u00b7 unknown (cap)",
       "type": "trace"
     },
     {
-      "ts": 1927,
-      "elapsedMs": 1927,
-      "label": "SEC-06 \u2014 6ms \u00b7 unknown (cap)",
+      "ts": 1804,
+      "elapsedMs": 1804,
+      "label": "SEC-06 \u2014 5ms \u00b7 unknown (cap)",
       "type": "trace"
     },
     {
-      "ts": 1927,
-      "elapsedMs": 1927,
-      "label": "SEC-02 \u2014 1894ms \u00b7 measured",
+      "ts": 1804,
+      "elapsedMs": 1804,
+      "label": "SEC-02 \u2014 1768ms \u00b7 measured",
       "type": "trace"
     },
     {
-      "ts": 1927,
-      "elapsedMs": 1927,
-      "label": "ARCH-01 \u2014 6ms \u00b7 unknown (cap)",
+      "ts": 1804,
+      "elapsedMs": 1804,
+      "label": "ARCH-01 \u2014 5ms \u00b7 unknown (cap)",
       "type": "trace"
     },
     {
-      "ts": 1927,
-      "elapsedMs": 1927,
-      "label": "ARCH-08 \u2014 6ms \u00b7 unknown (cap)",
+      "ts": 1804,
+      "elapsedMs": 1804,
+      "label": "ARCH-08 \u2014 5ms \u00b7 unknown (cap)",
       "type": "trace"
     },
     {
-      "ts": 1927,
-      "elapsedMs": 1927,
+      "ts": 1804,
+      "elapsedMs": 1804,
       "label": "ARCH-05 \u2014 14ms \u00b7 unknown (cap)",
       "type": "trace"
     },
     {
-      "ts": 1927,
-      "elapsedMs": 1927,
-      "label": "TEST-03 \u2014 33ms \u00b7 unknown (cap)",
+      "ts": 1804,
+      "elapsedMs": 1804,
+      "label": "TEST-03 \u2014 35ms \u00b7 unknown (cap)",
       "type": "trace"
     },
     {
-      "ts": 1927,
-      "elapsedMs": 1927,
-      "label": "TEST-05 \u2014 51ms \u00b7 measured",
+      "ts": 1804,
+      "elapsedMs": 1804,
+      "label": "TEST-05 \u2014 54ms \u00b7 measured",
       "type": "trace"
     },
     {
-      "ts": 1927,
-      "elapsedMs": 1927,
+      "ts": 1804,
+      "elapsedMs": 1804,
       "label": "DOCS-01 \u2014 16ms \u00b7 measured",
       "type": "trace"
     },
     {
-      "ts": 1927,
-      "elapsedMs": 1927,
+      "ts": 1804,
+      "elapsedMs": 1804,
       "label": "DOCS-03 \u2014 15ms \u00b7 measured",
       "type": "trace"
     },
     {
-      "ts": 1927,
-      "elapsedMs": 1927,
+      "ts": 1804,
+      "elapsedMs": 1804,
       "label": "DOCS-04 \u2014 15ms \u00b7 measured",
       "type": "trace"
     },
     {
-      "ts": 1927,
-      "elapsedMs": 1927,
+      "ts": 1804,
+      "elapsedMs": 1804,
       "label": "DOCS-08 \u2014 15ms \u00b7 measured",
       "type": "trace"
     },
     {
-      "ts": 1927,
-      "elapsedMs": 1927,
+      "ts": 1804,
+      "elapsedMs": 1804,
       "label": "DOCS-09 \u2014 7ms \u00b7 measured",
       "type": "trace"
     },
     {
-      "ts": 1927,
-      "elapsedMs": 1927,
+      "ts": 1804,
+      "elapsedMs": 1804,
       "label": "ECOS-06 \u2014 24ms \u00b7 unknown (cap)",
       "type": "trace"
     },
     {
-      "ts": 1927,
-      "elapsedMs": 1927,
-      "label": "ECOS-08 \u2014 51ms \u00b7 measured",
+      "ts": 1804,
+      "elapsedMs": 1804,
+      "label": "ECOS-08 \u2014 53ms \u00b7 measured",
       "type": "trace"
     },
     {
-      "ts": 1927,
-      "elapsedMs": 1927,
+      "ts": 1804,
+      "elapsedMs": 1804,
       "label": "SEC-09 \u2014 16ms \u00b7 measured",
       "type": "trace"
     },
     {
-      "ts": 1927,
-      "elapsedMs": 1927,
+      "ts": 1804,
+      "elapsedMs": 1804,
       "label": "SEC-10 \u2014 7ms \u00b7 measured",
       "type": "trace"
     },
     {
-      "ts": 1927,
-      "elapsedMs": 1927,
-      "label": "SEC-11 \u2014 52ms \u00b7 measured",
+      "ts": 1804,
+      "elapsedMs": 1804,
+      "label": "SEC-11 \u2014 54ms \u00b7 measured",
       "type": "trace"
     },
     {
-      "ts": 1927,
-      "elapsedMs": 1927,
-      "label": "SEC-12 \u2014 52ms \u00b7 estimated",
+      "ts": 1804,
+      "elapsedMs": 1804,
+      "label": "SEC-12 \u2014 54ms \u00b7 estimated",
       "type": "trace"
     },
     {
-      "ts": 1927,
-      "elapsedMs": 1927,
-      "label": "SEC-13 \u2014 54ms \u00b7 estimated",
+      "ts": 1804,
+      "elapsedMs": 1804,
+      "label": "SEC-13 \u2014 56ms \u00b7 estimated",
       "type": "trace"
     },
     {
-      "ts": 1929,
-      "elapsedMs": 1929,
+      "ts": 1806,
+      "elapsedMs": 1806,
       "label": "Local detectors \u2014 17/25 complete",
       "type": "progress"
     },
     {
-      "ts": 1927,
-      "elapsedMs": 1927,
+      "ts": 1804,
+      "elapsedMs": 1804,
       "label": "Local detectors \u2014 17/25 complete",
       "type": "trace"
     },
     {
-      "ts": 1929,
-      "elapsedMs": 1929,
+      "ts": 1806,
+      "elapsedMs": 1806,
       "label": "Scoring \u2014 gates evaluated",
       "type": "progress"
     },
     {
-      "ts": 1927,
-      "elapsedMs": 1927,
+      "ts": 1804,
+      "elapsedMs": 1804,
       "label": "Scoring \u2014 gates evaluated",
       "type": "trace"
     },
     {
-      "ts": 1928,
-      "elapsedMs": 1928,
+      "ts": 1804,
+      "elapsedMs": 1804,
       "label": "Seal \u2014 degraded \u00b7 17/28 measured",
       "type": "trace"
     },
     {
-      "ts": 1934,
-      "elapsedMs": 1934,
+      "ts": 1811,
+      "elapsedMs": 1811,
       "label": "Scoring \u2014 gates evaluated",
       "type": "scoring"
     },
     {
-      "ts": 1934,
-      "elapsedMs": 1934,
+      "ts": 1811,
+      "elapsedMs": 1811,
       "label": "Sealed \u2014 degraded \u00b7 14/31 measured",
       "type": "sealed",
       "pct": 100
