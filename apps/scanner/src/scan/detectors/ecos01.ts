@@ -10,7 +10,14 @@ const WHAT_IT_TAKES =
 const YELLOW_MARGIN_DAYS = 90;
 const CORE_PIN = /dockerfile|workflow|ci|\.github/i;
 
-export type RuntimePin = { product: string; version: string; pin_source: string };
+/** `discounted` marks a pin read from a vendored SDK, sample or demo project: it is kept as
+ * evidence but only decides the runtime when no first-party pin exists for the product. */
+export type RuntimePin = { product: string; version: string; pin_source: string; discounted?: boolean };
+
+/** Delphi/VB6 project files that ship inside a vendor SDK or are its samples (e.g. a licensing
+ * SDK's `*_demo.dproj` under `<Vendor>_Library/`). Their compiler version says nothing about the
+ * product's own toolchain, so they must not win lowest-wins against a first-party project. */
+const SDK_SAMPLE_PROJECT = /(^|\/)(vendor|vendored|third[_-]?party|thirdparty|externals?|[^/]*[_-](sdk|library|lib)|sdk|samples?|examples?|demos?)(\/|$)|(^|[\/_-])(demo|sample|example)s?\.(dproj|dof|dpr|vbp)$/i;
 
 function parseVersionLine(raw: string): string | null {
   const m = /([0-9]+(?:\.[0-9]+){0,2}(?:[-+][0-9A-Za-z.-]+)?)/.exec(raw);
@@ -54,7 +61,7 @@ const DELPHI_PROJECT_VERSION: Record<string, string> = {
   '18.3': '10.2', '18.4': '10.2',
   '18.5': '10.3', '18.6': '10.3', '18.7': '10.3', '18.8': '10.3',
   '19.0': '10.4', '19.1': '10.4', '19.2': '10.4',
-  '19.3': '11', '19.4': '11',
+  '19.3': '11', '19.4': '11', '19.5': '11', // 19.5 is 11.2 / 11.3 Alexandria
   '20.0': '12', '20.1': '12', '20.2': '12', '20.3': '12', // 20.3 is also 13 Florence
 };
 
@@ -67,8 +74,8 @@ const DELPHI_DOF_VERSION: Record<string, string> = { '6.0': '6', '7.0': '7' };
  * the read coverage instead of grading the prefix. */
 async function extractPins(ctx: ScanContext, signal: AbortSignal, pinReads: ReadBudgetTracker): Promise<RuntimePin[]> {
   const pins: RuntimePin[] = [];
-  const add = (product: string, version: string | null, pin_source: string) => {
-    if (version) pins.push({ product, version, pin_source });
+  const add = (product: string, version: string | null, pin_source: string, discounted = false) => {
+    if (version) pins.push({ product, version, pin_source, ...(discounted ? { discounted: true } : {}) });
   };
   const read = (path: string) => readText(ctx, path, pinReads);
 
@@ -178,17 +185,20 @@ async function extractPins(ctx: ScanContext, signal: AbortSignal, pinReads: Read
     }
     if (census.delphi.detected) {
       const projects = census.delphi.project_files;
-      const dprojs = projects.filter((p) => /\.dproj$/i.test(p)).slice(0, 5);
+      // First-party projects first, so the 5-file cap never drops them in favour of SDK samples.
+      const firstParty = (p: string) => (SDK_SAMPLE_PROJECT.test(p) ? 1 : 0);
+      const dprojs = projects.filter((p) => /\.dproj$/i.test(p))
+        .sort((a, b) => firstParty(a) - firstParty(b) || a.localeCompare(b)).slice(0, 5);
       const dofs = dprojs.length ? [] : projects.filter((p) => /\.dof$/i.test(p)).slice(0, 5);
       for (const p of dprojs) {
         const raw = /<ProjectVersion>\s*([^<\s]+)\s*<\/ProjectVersion>/i.exec(await read(p) ?? '')?.[1];
         if (!raw) continue;
-        add('delphi', DELPHI_PROJECT_VERSION[raw] ?? raw, `${p}#ProjectVersion ${raw}`);
+        add('delphi', DELPHI_PROJECT_VERSION[raw] ?? raw, `${p}#ProjectVersion ${raw}`, SDK_SAMPLE_PROJECT.test(p));
       }
       for (const p of dofs) {
         const raw = /\[FileVersion\][^\[]*?\bversion\s*=\s*([0-9.]+)/i.exec(await read(p) ?? '')?.[1];
         if (!raw) continue;
-        add('delphi', DELPHI_DOF_VERSION[raw] ?? raw, `${p}#FileVersion ${raw}`);
+        add('delphi', DELPHI_DOF_VERSION[raw] ?? raw, `${p}#FileVersion ${raw}`, SDK_SAMPLE_PROJECT.test(p));
       }
       if (!dprojs.length && !dofs.length) {
         const dpr = projects.find((p) => /\.dpr$/i.test(p));
@@ -242,12 +252,23 @@ export async function detectEcos01(ctx: ScanContext, signal: AbortSignal): Promi
     const sourcesByProduct = new Map<string, string[]>();
     const mismatched = new Set<string>();
     let conflict = false;
+    const discountedSources: RuntimePin[] = [];
     for (const pin of [...pins].sort((a, b) => a.pin_source.localeCompare(b.pin_source))) {
       const sources = sourcesByProduct.get(pin.product) ?? [];
       sources.push(pin.pin_source);
       sourcesByProduct.set(pin.product, sources);
       const existing = byProduct.get(pin.product);
       if (!existing) { byProduct.set(pin.product, pin); continue; }
+      // A first-party pin always outranks a vendored SDK/sample pin; the discounted
+      // pin stays in the source list as evidence but does not create a conflict.
+      if (existing.discounted && !pin.discounted) {
+        // Any conflict so far was among discounted pins only; it no longer decides anything.
+        for (const d of pins) if (d.product === pin.product && d.discounted && !discountedSources.includes(d)) discountedSources.push(d);
+        mismatched.delete(pin.product);
+        byProduct.set(pin.product, pin);
+        continue;
+      }
+      if (pin.discounted && !existing.discounted) { discountedSources.push(pin); continue; }
       if (existing.version !== pin.version) {
         conflict = true;
         mismatched.add(pin.product);
@@ -256,6 +277,7 @@ export async function detectEcos01(ctx: ScanContext, signal: AbortSignal): Promi
       }
     }
 
+    conflict = mismatched.size > 0;
     const runtimes: Array<Record<string, unknown>> = [];
     const unmapped: string[] = [];
     const pointers = [];
@@ -264,8 +286,9 @@ export async function detectEcos01(ctx: ScanContext, signal: AbortSignal): Promi
       if (!res) { unmapped.push(`${pin.product}@${pin.version}`); continue; }
       // spec ecos-01 §2.5 / stack-coverage: conflicting pins record every source —
       // the losing file is evidence too, not just the lowest-wins winner.
+      const discountedSet = new Set(discountedSources.map((d) => d.pin_source));
       const conflictSources = mismatched.has(pin.product)
-        ? [...new Set(sourcesByProduct.get(pin.product) ?? [])].sort()
+        ? [...new Set(sourcesByProduct.get(pin.product) ?? [])].filter((src) => !discountedSet.has(src)).sort()
         : [];
       runtimes.push({
         product: res.product,
@@ -282,6 +305,9 @@ export async function detectEcos01(ctx: ScanContext, signal: AbortSignal): Promi
         if (src === pin.pin_source) continue;
         pointers.push(filePointer(src.split(':')[0], `conflicting ${res.product} pin source (lowest version wins — see conflict_sources)`));
       }
+    }
+    for (const d of discountedSources.sort((a, b) => a.pin_source.localeCompare(b.pin_source))) {
+      pointers.push(filePointer(d.pin_source.split(':')[0], `${d.product} ${d.version} pin from a vendored SDK/sample project — discounted (first-party pin wins)`));
     }
     pointers.push(basisPointer('eol-snapshot', `vendored eol dataset ${snapshotVersions()['eol-snapshot']}`));
 

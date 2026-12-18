@@ -807,6 +807,59 @@ describe('4.1 runtime-pin extraction (ECOS-01)', () => {
     }
   });
 
+  it('ProjectVersion 19.5 resolves to Delphi 11 (11.2 / 11.3 Alexandria)', async () => {
+    const dir = dirWith({
+      'App/Main.dproj': '<Project><PropertyGroup><ProjectVersion>19.5</ProjectVersion></PropertyGroup></Project>\n',
+      'App/Main.dpr': 'program Main;\n',
+    });
+    try {
+      const fact = await detectEcos01(await makeScanCtx(dir), SIG);
+      const e = (fact.facts as Record<string, unknown>).ecos01 as { runtimes: Array<Record<string, unknown>>; unmapped_pins: string[] };
+      expect(e.unmapped_pins).toEqual([]);
+      expect(e.runtimes).toEqual([
+        expect.objectContaining({ product: 'delphi', version: '11', cycle: '11', pin_source: 'App/Main.dproj#ProjectVersion 19.5' }),
+      ]);
+    } finally {
+      cleanup(dir);
+    }
+  });
+
+  it('a vendored SDK sample project never outranks the first-party Delphi pin', async () => {
+    const dir = dirWith({
+      'App/Main.dproj': '<Project><PropertyGroup><ProjectVersion>19.5</ProjectVersion></PropertyGroup></Project>\n',
+      'App/Main.dpr': 'program Main;\n',
+      'third_party/Acme_Library/vendor_demo.dproj': '<Project><PropertyGroup><ProjectVersion>18.1</ProjectVersion></PropertyGroup></Project>\n',
+      'third_party/Acme_Library/vendor_update.dproj': '<Project><PropertyGroup><ProjectVersion>18.1</ProjectVersion></PropertyGroup></Project>\n',
+    });
+    try {
+      const fact = await detectEcos01(await makeScanCtx(dir), SIG);
+      const e = (fact.facts as Record<string, unknown>).ecos01 as { runtimes: Array<Record<string, unknown>>; conflict: boolean };
+      expect(e.conflict).toBe(false);
+      expect(e.runtimes).toEqual([
+        expect.objectContaining({ product: 'delphi', version: '11', pin_source: 'App/Main.dproj#ProjectVersion 19.5' }),
+      ]);
+      expect(e.runtimes[0]).not.toHaveProperty('conflict_sources');
+      const details = fact.evidencePointers.map((ptr) => JSON.stringify(ptr));
+      expect(details.some((d) => d.includes('Acme_Library/vendor_demo.dproj') && d.includes('discounted'))).toBe(true);
+    } finally {
+      cleanup(dir);
+    }
+  });
+
+  it('SDK sample pins still decide the runtime when no first-party project exists', async () => {
+    const dir = dirWith({
+      'samples/Demo.dproj': '<Project><PropertyGroup><ProjectVersion>18.1</ProjectVersion></PropertyGroup></Project>\n',
+      'samples/Demo.dpr': 'program Demo;\n',
+    });
+    try {
+      const fact = await detectEcos01(await makeScanCtx(dir), SIG);
+      const e = (fact.facts as Record<string, unknown>).ecos01 as { runtimes: Array<Record<string, unknown>> };
+      expect(e.runtimes).toEqual([expect.objectContaining({ product: 'delphi', version: '10' })]);
+    } finally {
+      cleanup(dir);
+    }
+  });
+
   it('a .dof-only tree resolves the pre-2009 version record', async () => {
     const dir = dirWith({
       'Legacy/Ledger.dpr': 'program Ledger;\n',
