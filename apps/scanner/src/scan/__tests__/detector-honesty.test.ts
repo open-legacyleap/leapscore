@@ -438,6 +438,43 @@ describe('3.2 SEC-01 measures a known-affected locked dependency offline', () =>
   });
 });
 
+describe('SEC-02 Pascal and := assignment coverage', () => {
+  it('flags Delphi credential constants and := assignments; ignores the same text outside Pascal files', async () => {
+    const dir = dirWith({
+      'src/Settings.pas': "unit Settings;\nconst\n MaintBackdoorKey ='Zq7rT2kLm9pXc';\n dbPassword = 'Kx81Lr2';\nimplementation\nprocedure X;\nbegin\n AdminPwd := 'Hn4w9qTz';\nend;\nend.\n",
+      'docs/notes.txt': " MaintBackdoorKey ='Zq7rT2kLm9pXc';\n",
+      'cmd/main.go': "package main\nfunc main() { password := \"Jq9vL2mN8x\" ; _ = password }\n",
+    });
+    try {
+      const fact = await detectSec02(await makeCtx(dir), SIG);
+      const e = (fact.facts as Record<string, unknown>).sec02 as {
+        tree_findings: Array<{ rule: string; file: string; line: number }>;
+        rules_applied: string[];
+      };
+      const pas = e.tree_findings.filter((f) => f.file === 'src/Settings.pas' && f.rule === 'pascal-credential-literal').map((f) => f.line);
+      expect(pas).toEqual([3, 4, 8]);
+      expect(e.tree_findings.some((f) => f.file === 'docs/notes.txt')).toBe(false);
+      expect(e.tree_findings.some((f) => f.file === 'cmd/main.go' && f.rule === 'generic-secret-assignment')).toBe(true);
+      expect(e.rules_applied).toContain('pascal-credential-literal');
+      // findings carry rule + location only, never the literal
+      expect(JSON.stringify(e.tree_findings)).not.toMatch(/Zq7rT2kLm9pXc|Kx81Lr2|Hn4w9qTz|Jq9vL2mN8x/);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('a Pascal placeholder literal is not a finding', async () => {
+    const dir = dirWith({ 'src/Cfg.pas': "const\n DefaultPassword = 'changeme';\n" });
+    try {
+      const fact = await detectSec02(await makeCtx(dir), SIG);
+      const e = (fact.facts as Record<string, unknown>).sec02 as { tree_findings: unknown[] };
+      expect(e.tree_findings).toEqual([]);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+
 describe('4.1 SEC-02 built-in rule set makes G1 evaluable offline', () => {
   it('flags a tree secret, discloses no wider scanner, and G1 is not unevaluable', async () => {
     const dir = dirWith({

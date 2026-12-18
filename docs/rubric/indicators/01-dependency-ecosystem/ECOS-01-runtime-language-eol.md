@@ -65,6 +65,7 @@ The verify-effort tag is defined once in §1 and applies to this remediation pat
 3. A pin the snapshot cannot resolve is retained in `unmapped_pins` — disclosed, never guessed into a supported reading.
 4. Compute `days_until_eol = eol_date − scan_date`; set `is_past_eol`.
 5. Conflicting pins for one product → most conservative (lowest) wins, numeric-aware (`4.10` > `4.9`), and sets `conflict: true`. All pins are recorded: a product with conflicting sources carries `conflict_sources` (every participating pin source, sorted) and each source file appears in the evidence pointers — the losing file is evidence too (legacy-stacks 8.3).
+   - Delphi/VB6 project files inside a vendored SDK, sample or demo tree (e.g. `third_party/`, `<Vendor>_Library/`, `*_demo.dproj`) are *discounted*: they never outrank a first-party pin for the same product and do not raise `conflict`; they are still recorded as evidence pointers, and decide the runtime only when no first-party pin exists. First-party project files are read before discounted ones under the 5-file cap.
 
 Preconditions: none beyond a completed tree enumeration.
 

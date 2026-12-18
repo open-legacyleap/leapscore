@@ -7660,6 +7660,7 @@ __name(resolvePqc, "resolvePqc");
 
 // ../../src/scan/detectors/ecos01.ts
 var WHAT_IT_TAKES = "declare a runtime version pin (.nvmrc / .python-version / .tool-versions / package.json engines / pyproject requires-python / Dockerfile FROM / CI matrix / .NET TargetFramework(Version) or global.json SDK / .vbp / Delphi project version / build.gradle Java level) so the EOL snapshot can resolve it";
+var SDK_SAMPLE_PROJECT = /(^|\/)(vendor|vendored|third[_-]?party|thirdparty|externals?|[^/]*[_-](sdk|library|lib)|sdk|samples?|examples?|demos?)(\/|$)|(^|[\/_-])(demo|sample|example)s?\.(dproj|dof|dpr|vbp)$/i;
 function parseVersionLine(raw) {
   const m = /([0-9]+(?:\.[0-9]+){0,2}(?:[-+][0-9A-Za-z.-]+)?)/.exec(raw);
   return m ? m[1] : null;
@@ -7715,6 +7716,8 @@ var DELPHI_PROJECT_VERSION = {
   "19.2": "10.4",
   "19.3": "11",
   "19.4": "11",
+  "19.5": "11",
+  // 19.5 is 11.2 / 11.3 Alexandria
   "20.0": "12",
   "20.1": "12",
   "20.2": "12",
@@ -7724,8 +7727,8 @@ var DELPHI_PROJECT_VERSION = {
 var DELPHI_DOF_VERSION = { "6.0": "6", "7.0": "7" };
 async function extractPins(ctx, signal, pinReads) {
   const pins = [];
-  const add2 = /* @__PURE__ */ __name((product, version, pin_source) => {
-    if (version) pins.push({ product, version, pin_source });
+  const add2 = /* @__PURE__ */ __name((product, version, pin_source, discounted = false) => {
+    if (version) pins.push({ product, version, pin_source, ...discounted ? { discounted: true } : {} });
   }, "add");
   const read = /* @__PURE__ */ __name((path) => readText(ctx, path, pinReads), "read");
   const vmLines = [
@@ -7829,17 +7832,18 @@ async function extractPins(ctx, signal, pinReads) {
     }
     if (census.delphi.detected) {
       const projects = census.delphi.project_files;
-      const dprojs = projects.filter((p) => /\.dproj$/i.test(p)).slice(0, 5);
+      const firstParty = /* @__PURE__ */ __name((p) => SDK_SAMPLE_PROJECT.test(p) ? 1 : 0, "firstParty");
+      const dprojs = projects.filter((p) => /\.dproj$/i.test(p)).sort((a, b) => firstParty(a) - firstParty(b) || a.localeCompare(b)).slice(0, 5);
       const dofs = dprojs.length ? [] : projects.filter((p) => /\.dof$/i.test(p)).slice(0, 5);
       for (const p of dprojs) {
         const raw = /<ProjectVersion>\s*([^<\s]+)\s*<\/ProjectVersion>/i.exec(await read(p) ?? "")?.[1];
         if (!raw) continue;
-        add2("delphi", DELPHI_PROJECT_VERSION[raw] ?? raw, `${p}#ProjectVersion ${raw}`);
+        add2("delphi", DELPHI_PROJECT_VERSION[raw] ?? raw, `${p}#ProjectVersion ${raw}`, SDK_SAMPLE_PROJECT.test(p));
       }
       for (const p of dofs) {
         const raw = /\[FileVersion\][^\[]*?\bversion\s*=\s*([0-9.]+)/i.exec(await read(p) ?? "")?.[1];
         if (!raw) continue;
-        add2("delphi", DELPHI_DOF_VERSION[raw] ?? raw, `${p}#FileVersion ${raw}`);
+        add2("delphi", DELPHI_DOF_VERSION[raw] ?? raw, `${p}#FileVersion ${raw}`, SDK_SAMPLE_PROJECT.test(p));
       }
       if (!dprojs.length && !dofs.length) {
         const dpr = projects.find((p) => /\.dpr$/i.test(p));
@@ -7890,6 +7894,7 @@ async function detectEcos01(ctx, signal) {
     const sourcesByProduct = /* @__PURE__ */ new Map();
     const mismatched = /* @__PURE__ */ new Set();
     let conflict = false;
+    const discountedSources = [];
     for (const pin of [...pins].sort((a, b) => a.pin_source.localeCompare(b.pin_source))) {
       const sources = sourcesByProduct.get(pin.product) ?? [];
       sources.push(pin.pin_source);
@@ -7899,12 +7904,23 @@ async function detectEcos01(ctx, signal) {
         byProduct.set(pin.product, pin);
         continue;
       }
+      if (existing.discounted && !pin.discounted) {
+        for (const d of pins) if (d.product === pin.product && d.discounted && !discountedSources.includes(d)) discountedSources.push(d);
+        mismatched.delete(pin.product);
+        byProduct.set(pin.product, pin);
+        continue;
+      }
+      if (pin.discounted && !existing.discounted) {
+        discountedSources.push(pin);
+        continue;
+      }
       if (existing.version !== pin.version) {
         conflict = true;
         mismatched.add(pin.product);
         if (cmpVersion(pin.version, existing.version) < 0) byProduct.set(pin.product, pin);
       }
     }
+    conflict = mismatched.size > 0;
     const runtimes = [];
     const unmapped = [];
     const pointers = [];
@@ -7914,7 +7930,8 @@ async function detectEcos01(ctx, signal) {
         unmapped.push(`${pin.product}@${pin.version}`);
         continue;
       }
-      const conflictSources = mismatched.has(pin.product) ? [...new Set(sourcesByProduct.get(pin.product) ?? [])].sort() : [];
+      const discountedSet = new Set(discountedSources.map((d) => d.pin_source));
+      const conflictSources = mismatched.has(pin.product) ? [...new Set(sourcesByProduct.get(pin.product) ?? [])].filter((src) => !discountedSet.has(src)).sort() : [];
       runtimes.push({
         product: res.product,
         version: pin.version,
@@ -7930,6 +7947,9 @@ async function detectEcos01(ctx, signal) {
         if (src === pin.pin_source) continue;
         pointers.push(filePointer(src.split(":")[0], `conflicting ${res.product} pin source (lowest version wins \u2014 see conflict_sources)`));
       }
+    }
+    for (const d of discountedSources.sort((a, b) => a.pin_source.localeCompare(b.pin_source))) {
+      pointers.push(filePointer(d.pin_source.split(":")[0], `${d.product} ${d.version} pin from a vendored SDK/sample project \u2014 discounted (first-party pin wins)`));
     }
     pointers.push(basisPointer("eol-snapshot", `vendored eol dataset ${snapshotVersions()["eol-snapshot"]}`));
     const lookupOk = runtimes.length > 0 && unmapped.length === 0;
@@ -9375,13 +9395,19 @@ var SECRET_RULES = [
   { id: "private-key", description: "PEM private key block", re: /-----BEGIN (?:RSA |EC |OPENSSH |DSA |PGP )?PRIVATE KEY-----/ },
   { id: "jwt", description: "JSON Web Token", re: /\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\b/ },
   { id: "basic-auth-url", description: "Credentials embedded in a URL", re: /\b[a-z][a-z0-9+.-]*:\/\/[^/\s:@'"]+:[^/\s:@'"]+@[A-Za-z0-9.-]+/i },
-  { id: "generic-secret-assignment", description: "Assigned secret/password/token literal", re: /(?:\bpassword|\bpasswd|\bsecret|\bapi[_-]?key|\baccess[_-]?token|\bauth[_-]?token)\b\s*[:=]\s*['"][^'"\s]{8,}['"]/i }
+  // `:=` is accepted as well as `:` / `=` (Go short declarations, Pascal assignment).
+  { id: "generic-secret-assignment", description: "Assigned secret/password/token literal", re: /(?:\bpassword|\bpasswd|\bsecret|\bapi[_-]?key|\baccess[_-]?token|\bauth[_-]?token)\b\s*(?::=|[:=])\s*['"][^'"\s]{8,}['"]/i },
+  // Delphi/Pascal: credentials are typically `const` blocks or `:=` assignments with camelCase
+  // identifiers (`AdminPassword`, `backDoorX`) and single-quoted literals, which the generic
+  // rule's word boundaries and 8-character floor miss.
+  { id: "pascal-credential-literal", description: "Delphi/Pascal credential constant or assignment", paths: /\.(pas|inc|dpr|dpk|lpr|pp)$/i, re: /\b\w*(?:password|passwd|passwrd|pwd|secret|backdoor|masterkey|apikey)\w*\s*(?::=|=)\s*'[^'\s]{4,}'/i }
 ];
 var PLACEHOLDER = /\$\{|\$\(|process\.env|os\.environ|getenv|xxxx|changeme|example|placeholder|your[_-]?|dummy|redacted|<[^>]+>|\.\.\.|test[_-]?secret/i;
 var MAX_BYTES_PER_FILE2 = 256 * 1024;
-function lineMatches(line) {
+function lineMatches(line, path = "") {
   const ids = [];
   for (const rule of SECRET_RULES) {
+    if (rule.paths && !rule.paths.test(path)) continue;
     if (PLACEHOLDER.test(line)) {
       if (!["aws-access-token", "github-pat", "google-api-key", "slack-token", "stripe-secret-key", "private-key", "jwt"].includes(rule.id)) continue;
     }
@@ -9431,7 +9457,7 @@ async function scanSecrets(ctx, signal) {
     if (/\btrufflehog\b/.test(text)) widerDeclared.add("trufflehog");
     const lines = text.split("\n");
     for (let i = 0; i < lines.length; i++) {
-      for (const rule of lineMatches(lines[i])) treeFindings.push({ rule, file: path, line: i + 1, verified: false });
+      for (const rule of lineMatches(lines[i], path)) treeFindings.push({ rule, file: path, line: i + 1, verified: false });
     }
   }
   treeFindings.sort((a, b) => a.file.localeCompare(b.file) || a.line - b.line || a.rule.localeCompare(b.rule));
@@ -9458,7 +9484,7 @@ async function scanSecrets(ctx, signal) {
       }
       if (!raw.startsWith("+") || raw.startsWith("+++")) continue;
       const content = raw.slice(1);
-      for (const rule of lineMatches(content)) {
+      for (const rule of lineMatches(content, file)) {
         if (treeKey.has(`${file}:${rule}`)) continue;
         if (historyOnly.length >= 200) break;
         historyOnly.push({ rule, file, commit });

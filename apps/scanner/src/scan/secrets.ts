@@ -11,7 +11,8 @@ import { gitLogPatch } from './git';
 import type { ScanContext } from './detector';
 import { BOUNDED_VALUES, limitsOf } from './limits';
 
-export type SecretRule = { id: string; description: string; re: RegExp };
+/** `paths`, when set, limits a rule to files whose path matches (language-specific syntax). */
+export type SecretRule = { id: string; description: string; re: RegExp; paths?: RegExp };
 
 /** The documented rule set (id + human description + pattern). */
 export const SECRET_RULES: SecretRule[] = [
@@ -23,7 +24,12 @@ export const SECRET_RULES: SecretRule[] = [
   { id: 'private-key', description: 'PEM private key block', re: /-----BEGIN (?:RSA |EC |OPENSSH |DSA |PGP )?PRIVATE KEY-----/ },
   { id: 'jwt', description: 'JSON Web Token', re: /\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\b/ },
   { id: 'basic-auth-url', description: 'Credentials embedded in a URL', re: /\b[a-z][a-z0-9+.-]*:\/\/[^/\s:@'"]+:[^/\s:@'"]+@[A-Za-z0-9.-]+/i },
-  { id: 'generic-secret-assignment', description: 'Assigned secret/password/token literal', re: /(?:\bpassword|\bpasswd|\bsecret|\bapi[_-]?key|\baccess[_-]?token|\bauth[_-]?token)\b\s*[:=]\s*['"][^'"\s]{8,}['"]/i },
+  // `:=` is accepted as well as `:` / `=` (Go short declarations, Pascal assignment).
+  { id: 'generic-secret-assignment', description: 'Assigned secret/password/token literal', re: /(?:\bpassword|\bpasswd|\bsecret|\bapi[_-]?key|\baccess[_-]?token|\bauth[_-]?token)\b\s*(?::=|[:=])\s*['"][^'"\s]{8,}['"]/i },
+  // Delphi/Pascal: credentials are typically `const` blocks or `:=` assignments with camelCase
+  // identifiers (`AdminPassword`, `backDoorX`) and single-quoted literals, which the generic
+  // rule's word boundaries and 8-character floor miss.
+  { id: 'pascal-credential-literal', description: 'Delphi/Pascal credential constant or assignment', paths: /\.(pas|inc|dpr|dpk|lpr|pp)$/i, re: /\b\w*(?:password|passwd|passwrd|pwd|secret|backdoor|masterkey|apikey)\w*\s*(?::=|=)\s*'[^'\s]{4,}'/i },
 ];
 
 /** Values that look like a secret but are placeholders/env refs — never a finding. */
@@ -45,9 +51,10 @@ export type SecretScan = {
 
 const MAX_BYTES_PER_FILE = 256 * 1024;
 
-function lineMatches(line: string): string[] {
+function lineMatches(line: string, path = ''): string[] {
   const ids: string[] = [];
   for (const rule of SECRET_RULES) {
+    if (rule.paths && !rule.paths.test(path)) continue;
     if (PLACEHOLDER.test(line)) {
       // placeholders still allowed to trip high-signal structured tokens (keys, PEM, JWT)
       if (!['aws-access-token', 'github-pat', 'google-api-key', 'slack-token', 'stripe-secret-key', 'private-key', 'jwt'].includes(rule.id)) continue;
@@ -98,7 +105,7 @@ export async function scanSecrets(ctx: ScanContext, signal?: AbortSignal): Promi
     if (/\btrufflehog\b/.test(text)) widerDeclared.add('trufflehog');
     const lines = text.split('\n');
     for (let i = 0; i < lines.length; i++) {
-      for (const rule of lineMatches(lines[i])) treeFindings.push({ rule, file: path, line: i + 1, verified: false });
+      for (const rule of lineMatches(lines[i], path)) treeFindings.push({ rule, file: path, line: i + 1, verified: false });
     }
   }
   treeFindings.sort((a, b) => a.file.localeCompare(b.file) || a.line - b.line || a.rule.localeCompare(b.rule));
@@ -124,7 +131,7 @@ export async function scanSecrets(ctx: ScanContext, signal?: AbortSignal): Promi
       if (raw.startsWith('+++ ')) { file = raw.slice(4).replace(/^b\//, '').split('\t')[0]; continue; }
       if (!raw.startsWith('+') || raw.startsWith('+++')) continue;
       const content = raw.slice(1);
-      for (const rule of lineMatches(content)) {
+      for (const rule of lineMatches(content, file)) {
         if (treeKey.has(`${file}:${rule}`)) continue;
         if (historyOnly.length >= 200) break;
         historyOnly.push({ rule, file, commit });
